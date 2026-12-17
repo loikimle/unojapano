@@ -27,6 +27,8 @@ class Exclusion
             'ajax'            => __('Ajax', 'wp-statistics'),
             'cronjob'         => __('Cron job', 'wp-statistics'),
             'robot'           => __('Robot', 'wp-statistics'),
+            'headless'        => __('Headless Browser', 'wp-statistics'),
+            'prefetch'        => __('Prefetch', 'wp-statistics'),
             'BrokenFile'      => __('Broken Link', 'wp-statistics'),
             'ip match'        => __('IP Match', 'wp-statistics'),
             'self referral'   => __('Self Referral', 'wp-statistics'),
@@ -42,6 +44,33 @@ class Exclusion
             'cross site'      => __('Cross site Request', 'wp-statistics'),
             'pre flight'      => __('Pre-flight Request', 'wp-statistics'),
         );
+    }
+
+    /**
+     * Translated label of a stored exclusion reason ("robot" -> "Robot", "ip match" -> "IP Match").
+     *
+     * Reasons are stored as the keys of exclusion_list(); other reasons (added with the
+     * wp_statistics_exclusion_list filter) fall back to the key in title case.
+     *
+     * @param string $reason
+     * @return string
+     */
+    public static function get_reason_label($reason)
+    {
+        $reason = (string)$reason;
+        $labels = self::exclusion_list();
+
+        if (isset($labels[$reason])) {
+            return $labels[$reason];
+        }
+
+        foreach ($labels as $key => $label) {
+            if (strcasecmp($key, $reason) === 0) {
+                return $label;
+            }
+        }
+
+        return ucwords(str_replace(['_', '-'], ' ', $reason));
     }
 
     /**
@@ -198,6 +227,10 @@ class Exclusion
      */
     public static function exclusion_user_role()
     {
+        if (empty(self::$options)) {
+            self::$options = Option::getOptions();
+        }
+
         $current_user = false;
 
         if (Helper::is_rest_request() && isset($GLOBALS['wp_statistics_user_id'])) {
@@ -435,6 +468,41 @@ class Exclusion
     }
 
     /**
+     * Detect browser prefetch / prerender requests (Chrome Speculation Rules,
+     * Firefox link prefetching, <link rel="prefetch">). These use the real
+     * browser UA, so bot detection can't catch them.
+     */
+    public static function exclusion_prefetch()
+    {
+        foreach (['HTTP_PURPOSE', 'HTTP_SEC_PURPOSE', 'HTTP_X_MOZ'] as $header) {
+            if (!empty($_SERVER[$header]) && stripos($_SERVER[$header], 'prefetch') !== false) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Detect headless browsers and automation tools. Device Detector
+     * intentionally classifies Headless Chrome / PhantomJS as browsers rather
+     * than bots (matomo-org/device-detector#5691, #7441), so we filter them
+     * here. Puppeteer/Playwright/Selenium aren't in DD, hence the UA fallback.
+     *
+     * @param $visitorProfile VisitorProfile
+     */
+    public static function exclusion_headless($visitorProfile)
+    {
+        $browser = $visitorProfile->getUserAgent()->getBrowser();
+
+        if (in_array($browser, ['Headless Chrome', 'PhantomJS'], true)) {
+            return true;
+        }
+
+        return (bool) preg_match('/Puppeteer|Playwright|Selenium/i', $visitorProfile->getHttpUserAgent());
+    }
+
+    /**
      * Detect if GeoIP include or exclude country.
      *
      * @param VisitorProfile VisitorProfile
@@ -492,10 +560,23 @@ class Exclusion
 
     /**
      * Detect if Cross Site
+     *
+     * A page load from a link on another site (search results, social apps,
+     * ads) is a cross-site navigation. That is a real visit, so only
+     * cross-site background requests (fetch, XHR, beacon) and pages framed
+     * by another site (iframe, embed) are excluded.
      */
     public static function exclusion_cross_site()
     {
-        return isset($_SERVER['HTTP_SEC_FETCH_SITE']) && 'cross-site' === $_SERVER['HTTP_SEC_FETCH_SITE'];
+        if (!isset($_SERVER['HTTP_SEC_FETCH_SITE']) || 'cross-site' !== $_SERVER['HTTP_SEC_FETCH_SITE']) {
+            return false;
+        }
+
+        if (!isset($_SERVER['HTTP_SEC_FETCH_MODE']) || 'navigate' !== $_SERVER['HTTP_SEC_FETCH_MODE']) {
+            return true;
+        }
+
+        return isset($_SERVER['HTTP_SEC_FETCH_DEST']) && 'document' !== $_SERVER['HTTP_SEC_FETCH_DEST'];
     }
 
     /**

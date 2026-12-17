@@ -6,7 +6,10 @@ use WP_Statistics\Components\Assets;
 use WP_Statistics\Components\AssetNameObfuscator;
 use WP_Statistics\Components\RemoteRequest;
 use WP_STATISTICS\Helper;
+use WP_STATISTICS\Hits;
 use WP_STATISTICS\Option;
+use WP_STATISTICS\RestAPI;
+use WP_Statistics\Utils\Signature;
 use WP_Statistics\Service\Debugger\AbstractDebuggerProvider;
 
 /**
@@ -43,6 +46,13 @@ class TrackerProvider extends AbstractDebuggerProvider
     private $args = [];
 
     /**
+     * Details of the last hit endpoint check.
+     *
+     * @var array
+     */
+    private $hitRecordingDetails = [];
+
+    /**
      * Initialize tracker provider with necessary setup
      */
     public function __construct()
@@ -56,59 +66,106 @@ class TrackerProvider extends AbstractDebuggerProvider
     }
 
     /**
-     * Check if AJAX hit recording is blocked.
+     * Check whether the hit endpoint accepts a visit.
      *
-     * @return bool
+     * Sends a signed test hit with the same parameters tracker.js sends, marked
+     * as a debugger test so it is not recorded. The check passes only when the
+     * endpoint answers with a success status and `"status": true`.
+     *
+     * @return bool|null Null when client-side tracking and its hit endpoint are disabled.
      */
     public function checkHitRecording()
     {
+        if (!Option::get('use_cache_plugin')) {
+            return null;
+        }
+
         $adBlocker = Option::get('bypass_ad_blockers', false);
 
         return $adBlocker ? $this->checkAjaxHit() : $this->checkRestHit();
     }
 
     /**
-     * Check AJAX endpoint for hit recording
+     * Returns the details of the last hit endpoint check.
      *
-     * @return bool Returns true if request works, false if blocked or invalid
+     * @return array {
+     *     @type string   $url          The endpoint that was called.
+     *     @type int|null $responseCode The HTTP status code, or null when there was no response.
+     *     @type string   $message      The error reported by the endpoint or the HTTP client, if any.
+     * }
      */
-    private function checkAjaxHit()
+    public function getHitRecordingDetails()
     {
-        $ajax_url      = admin_url('admin-ajax.php');
-        $remoteRequest = new RemoteRequest(
-            $ajax_url,
-            'POST',
-            [
-                'action' => 'wp_statistics_hit_record'
-            ],
-            $this->args
-        );
-
-        $remoteRequest->execute(false, false);
-
-        $response     = $remoteRequest->getResponse();
-        $responseCode = $remoteRequest->getResponseCode();
-
-        if ($this->isCloudflareChallenge($response) && 403 === $responseCode) {
-            return true;
-        }
-
-        return $remoteRequest->isValidJsonResponse();
+        return $this->hitRecordingDetails;
     }
 
     /**
-     * Check REST API endpoint for hit recording
+     * Check AJAX endpoint for hit recording ("Bypass Ad Blockers" enabled).
      *
-     * @return bool Returns true if request works, false if blocked or invalid
+     * @return bool Returns true if a test hit is accepted, false otherwise.
+     */
+    private function checkAjaxHit()
+    {
+        $params = array_merge($this->getTestHitParams(), [
+            'action' => 'wp_statistics_hit_record',
+        ]);
+
+        return $this->sendTestHit(admin_url('admin-ajax.php'), $params);
+    }
+
+    /**
+     * Check REST API endpoint for hit recording.
+     *
+     * Uses the same URL that tracker.js posts to.
+     *
+     * @return bool Returns true if a test hit is accepted, false otherwise.
      */
     private function checkRestHit()
     {
-        $rest_url      = site_url('index.php?rest_route=/wp-statistics/v2/hit');
+        return $this->sendTestHit(get_rest_url(null, RestAPI::$namespace . '/hit'), $this->getTestHitParams());
+    }
+
+    /**
+     * Builds the parameters of a test hit, the same way the frontend builds them for tracker.js.
+     *
+     * @return array
+     */
+    private function getTestHitParams()
+    {
+        $sourceType = 'home';
+        $sourceId   = 0;
+
+        $params = [
+            Hits::$rest_hits_key     => 1,
+            Hits::$debugger_test_key => 1,
+            'source_type'            => $sourceType,
+            'source_id'              => $sourceId,
+            'search_query'           => '',
+            'page_uri'               => base64_encode('/'),
+            'referred'               => '',
+        ];
+
+        if (Helper::isRequestSignatureEnabled()) {
+            $params['signature'] = Signature::generate([$sourceType, $sourceId]);
+        }
+
+        return $params;
+    }
+
+    /**
+     * Sends a test hit and checks that the endpoint accepted it.
+     *
+     * @param string $url
+     * @param array $params
+     * @return bool
+     */
+    private function sendTestHit($url, $params)
+    {
         $remoteRequest = new RemoteRequest(
-            $rest_url,
+            $url,
             'POST',
             [],
-            $this->args
+            array_merge($this->args, ['body' => $params])
         );
 
         $remoteRequest->execute(false, false);
@@ -116,11 +173,61 @@ class TrackerProvider extends AbstractDebuggerProvider
         $response     = $remoteRequest->getResponse();
         $responseCode = $remoteRequest->getResponseCode();
 
+        $this->hitRecordingDetails = [
+            'url'          => $url,
+            'responseCode' => $responseCode ? (int)$responseCode : null,
+            'message'      => '',
+        ];
+
+        if (is_wp_error($response)) {
+            $this->hitRecordingDetails['message'] = $response->get_error_message();
+            return false;
+        }
+
+        // A Cloudflare challenge blocks this server-side request, but real visitors pass it.
         if ($this->isCloudflareChallenge($response) && 403 === $responseCode) {
             return true;
         }
 
-        return $remoteRequest->isValidJsonResponse();
+        $body = json_decode((string)$remoteRequest->getResponseBody(), true);
+
+        if (!is_array($body)) {
+            $this->hitRecordingDetails['message'] = __('The endpoint did not return a valid JSON response.', 'wp-statistics');
+            return false;
+        }
+
+        $isAccepted = $responseCode >= 200
+            && $responseCode < 300
+            && isset($body['status'], $body['test'])
+            && true === $body['status']
+            && true === $body['test'];
+
+        if (!$isAccepted) {
+            $this->hitRecordingDetails['message'] = $this->getErrorMessage($body);
+        }
+
+        return $isAccepted;
+    }
+
+    /**
+     * Reads the error message from a hit endpoint reply.
+     *
+     * Handles both the WP Statistics format (`data`) and the WordPress REST error format (`message`).
+     *
+     * @param array $body
+     * @return string
+     */
+    private function getErrorMessage($body)
+    {
+        if (!empty($body['message']) && is_string($body['message'])) {
+            return $body['message'];
+        }
+
+        if (!empty($body['data']) && is_string($body['data'])) {
+            return $body['data'];
+        }
+
+        return '';
     }
 
     /**
@@ -164,11 +271,137 @@ class TrackerProvider extends AbstractDebuggerProvider
         $fileExists = $this->executeTrackerCheck();
 
         $this->trackerStatus = [
-            'exists'             => $fileExists,
-            'path'               => $this->trackerPath,
-            'cacheStatus'        => $this->getCacheStatus(),
-            'hitRecordingStatus' => $this->checkHitRecording()
+            'exists'              => $fileExists,
+            'path'                => $this->trackerPath,
+            'frontendStatus'      => $this->checkFrontendTracker(),
+            'cacheStatus'         => $this->getCacheStatus(),
+            'hitRecordingStatus'  => $this->checkHitRecording(),
+            'hitRecordingDetails' => $this->getHitRecordingDetails(),
         ];
+    }
+
+    /**
+     * Checks the tracker URL included in the public homepage response.
+     *
+     * @return array
+     */
+    private function checkFrontendTracker()
+    {
+        $status = [
+            'checked'      => false,
+            'found'        => false,
+            'url'          => '',
+            'responseCode' => null,
+            'isAccessible' => null,
+        ];
+
+        $response = wp_safe_remote_get(home_url('/'), array_merge($this->args, [
+            'redirection' => 3,
+        ]));
+
+        if (is_wp_error($response) || wp_remote_retrieve_response_code($response) !== 200) {
+            return $status;
+        }
+
+        $status['checked'] = true;
+        $trackerUrl        = $this->extractFrontendTrackerUrl(wp_remote_retrieve_body($response));
+
+        if (empty($trackerUrl)) {
+            if (!Option::get('use_cache_plugin')) {
+                $status['isAccessible'] = true;
+            }
+
+            return $status;
+        }
+
+        $status['found'] = true;
+        $status['url']   = $trackerUrl;
+
+        $trackerResponse = wp_safe_remote_get($trackerUrl, array_merge($this->args, [
+            'redirection'         => 3,
+            'limit_response_size' => 1024,
+        ]));
+
+        if (is_wp_error($trackerResponse)) {
+            return $status;
+        }
+
+        $status['responseCode'] = wp_remote_retrieve_response_code($trackerResponse);
+        $status['isAccessible'] = $status['responseCode'] === 200;
+
+        return $status;
+    }
+
+    /**
+     * Extracts the WP Statistics tracker URL from frontend HTML.
+     *
+     * @param string $html
+     * @return string
+     */
+    private function extractFrontendTrackerUrl($html)
+    {
+        if (empty($html) || !class_exists('WP_HTML_Tag_Processor')) {
+            return '';
+        }
+
+        $processor            = new \WP_HTML_Tag_Processor($html);
+        $assetNameObfuscator  = new AssetNameObfuscator();
+        $dynamicAssetKey      = $assetNameObfuscator->getDynamicAssetKey();
+
+        while ($processor->next_tag(['tag_name' => 'SCRIPT'])) {
+            $id  = $processor->get_attribute('id');
+            $src = $processor->get_attribute('src');
+
+            if (!is_string($src) || empty($src)) {
+                continue;
+            }
+
+            $isTrackerHandle = $id === 'wp-statistics-tracker-js';
+            $isTrackerPath   = strpos($src, '/wp-statistics/assets/js/tracker.js') !== false;
+            $isObfuscated    = strpos($src, '?' . $dynamicAssetKey . '=') !== false || strpos($src, '&' . $dynamicAssetKey . '=') !== false;
+
+            if (!$isTrackerHandle && !$isTrackerPath && !$isObfuscated) {
+                continue;
+            }
+
+            return $this->resolveFrontendTrackerUrl($src);
+        }
+
+        return '';
+    }
+
+    /**
+     * Resolves a frontend script source to an absolute URL.
+     *
+     * @param string $src
+     * @return string
+     */
+    private function resolveFrontendTrackerUrl($src)
+    {
+        $homeUrl = home_url('/');
+
+        if (strpos($src, '//') === 0) {
+            $scheme = wp_parse_url($homeUrl, PHP_URL_SCHEME);
+            $src    = $scheme . ':' . $src;
+        } elseif (strpos($src, '/') === 0) {
+            $parts = wp_parse_url($homeUrl);
+
+            if (empty($parts['scheme']) || empty($parts['host'])) {
+                return '';
+            }
+
+            $host = $parts['host'];
+            if (strpos($host, ':') !== false && strpos($host, '[') !== 0) {
+                $host = '[' . $host . ']';
+            }
+
+            $port = isset($parts['port']) ? ':' . $parts['port'] : '';
+            $src  = $parts['scheme'] . '://' . $host . $port . $src;
+        } elseif (empty(wp_parse_url($src, PHP_URL_SCHEME))) {
+            $src = home_url('/' . ltrim($src, '/'));
+        }
+
+        return esc_url_raw($src);
     }
 
     /**
@@ -179,7 +412,7 @@ class TrackerProvider extends AbstractDebuggerProvider
      */
     public function executeTrackerCheck()
     {
-        $parsedUrl = parse_url($this->trackerPath);
+        $parsedUrl = wp_parse_url($this->trackerPath);
 
         if (empty($parsedUrl['path'])) {
             return false;

@@ -1,57 +1,52 @@
 === WP Statistics – Simple, privacy-friendly Google Analytics alternative ===
 Contributors: veronalabs, mostafa.s1990, kashani, GregRoss
 Donate link: https://wp-statistics.com/donate/
-Tags: analytics, google analytics, insights, stats, site visitors
+Tags: analytics, google analytics, gdpr, stats, cookieless
 Requires at least: 6.6
-Tested up to: 6.9
-Stable tag: 14.16
+Tested up to: 7.2
+Stable tag: 14.17.3
 Requires PHP: 7.4
 License: GPL-2.0+
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Get website traffic insights with GDPR/CCPA compliant, privacy-friendly analytics. Includes visitor data, stunning graphs, and no data sharing.
+Cookieless, privacy-friendly WordPress analytics. Clear graphs and visitor data kept on your own server.
 
 == Description ==
-Discover GDPR-compliant analytics with [WP Statistics](https://wp-statistics.com/?utm_source=wporg&utm_medium=link&utm_campaign=website), the top choice for WordPress users seeking an alternative to Google Analytics. No external accounts, unlimited visitor tracking, and full data ownership—all stored directly in your WordPress database.
+Discover privacy-friendly analytics with [WP Statistics](https://wp-statistics.com/?utm_source=wporg&utm_medium=link&utm_campaign=website), the top choice for WordPress users seeking an alternative to Google Analytics. No external accounts, unlimited visitor tracking and full data ownership. Everything is stored in your own WordPress database.
 
 [Checkout Demo](https://wp-statistics.com/demo) | [View Screenshots](#screenshots)
 
-= GDPR Compliant (Data Privacy) =
-WP Statistics is GDPR, CCPA, PECR, and cookie compliance by default.
+= Privacy-Friendly by Default (GDPR and Data Privacy) =
+WP Statistics is privacy-friendly by default. Whether you need consent depends on your country and your settings.
 
-* We do not use cookies
-* We do not store personally identifiable information (PII) by default
+* WP Statistics does not use cookies
+* WP Statistics does not collect names or emails by default. A link's UTM tags are saved as they are.
 * 100% data ownership. Data is entirely created and stored on your server
 * Enhance IP Hashing with Random Daily Salt Mechanism
 * Features to export and delete data for GDPR
-* Respect for User Privacy with Do Not Track (DNT)
-* Privacy Audit Tool for compliance with privacy laws
+* Optional support for the Do Not Track (DNT) signal
+* Privacy Audit Tool to help you review your settings
 
-Your site won't need to have a cookie popup since WP Statistics uses [cookie-less tracking](https://wp-statistics.com/resources/counting-unique-visitors-without-cookies/?utm_source=wporg&utm_medium=link&utm_campaign=doc).
+WP Statistics uses [cookie-less tracking](https://wp-statistics.com/resources/counting-unique-visitors-without-cookies/?utm_source=wporg&utm_medium=link&utm_campaign=doc).
 
 You can find more information in "[What we collect](https://wp-statistics.com/resources/what-we-collect/?utm_source=wporg&utm_medium=link&utm_campaign=doc)".
 
 = Top Features =
-* Fully integrate with your WordPress and your content structure and you have the all reports all in your WP dashboard
-* Content and Category Analytics: Track performance based on your site’s content and categories.
-* Simple analytics dashboard
-* Super easy to install. No coding or technical knowledge needed
-* Advanced data privacy settings that are customizable to fit your needs, in compliance with diverse data protection laws
-* Track URL parameters, including UTMs, for campaign analysis
-* With configurable settings, manage large amounts of data on high-traffic websites
-* Monitor live online user traffic in real-time
-* Fully customized overview dashboard page
-* Shows your most popular posts and pages
-* Referrals Tracking: Track and analyze referrals with five reports: Referred Visitors, Referrers, Search Engines, Social Media, and Source Categories. The new Source Categories report includes support for Organic Search, Paid Search, Organic Social, Paid Social, and more.
-* Lists your top referral sources such as search engines
-* Author Analytics: Measures author performance.
-* Geographic Reports: Location-based analytics, including countries, cities, European countries, US states, and regions within your country.
-* Devices Report: Detailed device-specific analytics covering browsers, operating systems, device categories and device models.
-* Bypass Ad Blockers: Dynamically load the tracking script with a unique name and address to bypass ad blockers.
-* Integrate with WP Consent API: Ensures compatibility with consent plugins like Complianz and Cookiebot.
-* Email reports with customizable content
-* Customize role-based access to view analytics and modify settings.
-* Advanced Filtering & Exceptions: By user roles, IPs, countries, URLs, and more.
+* **Clean, simple dashboard:** Visitors, views, top pages and sources on one Overview screen, with charts that compare now, before and the change.
+* **Visitor Journey:** See where each visit started, where it ended, and who bounced. Open any visitor for their full path.
+* **Visitor card:** Location, browser, system and device for every visitor. With IP hashing on, you see a short hash, never the IP.
+* **Online now:** A green dot marks visitors who are on your site right now.
+* **Traffic sources:** Search engines, social media, AI assistants like ChatGPT and Perplexity, and paid ads from Google, Microsoft, OpenAI and Facebook, each as its own source. UTM campaigns are tracked too.
+* **Content Analytics:** Views, visitors, bounce rate and exit rate for every post, page, category and author, with sortable leaderboards.
+* **Stats in the block editor:** A WP Statistics panel shows each post's views, visitors and latest readers while you write.
+* **Tracking alerts:** Get an email when your site stops recording visits, for example after a cache or cookie banner change, and another when visits come back.
+* **Email reports:** Daily, weekly or monthly reports that look good on phones.
+* **Geographic and Devices reports:** Countries, regions and cities on a map, plus browsers, systems, device types and models.
+* **Multisite:** One sortable, searchable table of all your sites in Network Admin.
+* **Consent plugins:** Works with CookieYes, Real Cookie Banner and Borlabs Cookie, and with any cookie plugin that supports WP Consent API, such as Complianz and Cookiebot.
+* **Bypass ad blockers:** Load the tracking script under a unique name and address so ad blockers do not stop it.
+* **Access and filters:** Choose which roles see reports and change settings. Exclude visits by role, IP, country, URL and more.
+* **Easy to set up:** No coding or external account needed. Built for small blogs and high-traffic sites alike.
 * Premium Add-on: [Data Plus](https://wp-statistics.com/product/wp-statistics-data-plus?utm_source=wporg&utm_medium=link&utm_campaign=dp)
  * **Custom Post Type Tracking**: DataPlus extends WP Statistics' tracking to include all custom post types in addition to Posts and Pages.
  * **Custom Taxonomy Analytics**: In addition to monitoring default taxonomies like Categories and Tags, DataPlus also tracks custom taxonomies.
@@ -65,6 +60,8 @@ You can find more information in "[What we collect](https://wp-statistics.com/re
  * **Google Search Console Integration**: Monitor impressions, clicks, and queries.
  * **Custom Event Tracking**: Create goals based on clicks, pageviews, or events and monitor conversions.
  * **Built-in UTM Link Builder**: Generate and validate campaign URLs inside your dashboard.
+* Premium Add-on: [REST API](https://wp-statistics.com/add-ons/wp-statistics-rest-api/?utm_source=wporg&utm_medium=link&utm_campaign=rest-api)
+ * **Ask AI about your stats**: Connect ChatGPT, Claude and other AI agents to your stats with MCP. Read only, and you can cut off any agent at any time.
 
 **Get the most out of your website analytics by using WP Statistics Premium Add-ons**
 Upgrade your analytics toolkit with our range of premium add-ons, including [Data Plus](https://wp-statistics.com/product/wp-statistics-data-plus?utm_source=wporg&utm_medium=link&utm_campaign=dp), [Advanced Reporting](https://wp-statistics.com/product/wp-statistics-advanced-reporting/?utm_source=wporg&utm_medium=link&utm_campaign=adv-report), [Real-Time Stats](https://wp-statistics.com/product/wp-statistics-realtime-stats/?utm_source=wporg&utm_medium=link&utm_campaign=realtime), [Mini Chart](https://wp-statistics.com/product/wp-statistics-mini-chart/?utm_source=wporg&utm_medium=link&utm_campaign=mini-chart), [Marketing](https://wp-statistics.com/product/wp-statistics-marketing/?utm_source=wporg&utm_medium=link&utm_campaign=marketing), and [more](https://wp-statistics.com/add-ons/?utm_source=wporg&utm_medium=link&utm_campaign=add-ons). Making informed decisions is easier with these powerful tools.
@@ -93,7 +90,7 @@ No, WP Statistics focuses on simplicity. You don't need any coding skills to use
 Your site's loading times will remain quick with WP Statistics. With our "Optimization" settings page, you can fine-tune how data is handled for high-traffic sites, providing you with the tools to optimize performance.
 
 = Is it GDPR compliant? =
-Yes, WP Statistics is GDPR compliant by default. You can find more information in "[What we collect](https://wp-statistics.com/resources/what-we-collect/?utm_source=wporg&utm_medium=link&utm_campaign=doc)".
+WP Statistics is built to be privacy-friendly by default: it sets no cookies, and new installs anonymize and hash IP addresses. Whether your site meets the GDPR depends on your country, your settings and how you use the plugin. You can find more information in "[What we collect](https://wp-statistics.com/resources/what-we-collect/?utm_source=wporg&utm_medium=link&utm_campaign=doc)".
 
 = Are individual page analytics available? =
 Every post, page, and custom post type is tracked in detail.
@@ -110,6 +107,9 @@ Yes, you can run them both at the same time without any problems.
 = Are bot visits counted? =
 We filter out bot visits using best practice techniques. Compared to Google Analytics, your views and visitors are very similar. The "[Enhancing Data Accuracy](https://wp-statistics.com/resources/enhancing-data-accuracy/?utm_source=wporg&utm_medium=link&utm_campaign=doc)" article can help you eliminate bots even further.
 
+= Does WP Statistics show bounce rate? =
+Yes. WP Statistics reports your site-wide bounce rate in Visitor Insights and a bounce rate for each entry page. Bounce rate is the share of visits that recorded a single page view, where a visit is one visitor on one day. No Google Analytics account is needed.
+
 = Can I export data? =
 Data can be exported to XML, CSV, or TSV files for backup or reporting purposes.
 
@@ -117,128 +117,82 @@ Data can be exported to XML, CSV, or TSV files for backup or reporting purposes.
 WP Statistics supports WordPress Multi-Site/Network installations. In the network admin, you can view combined or separate analytics for each subsite.
 
 == Screenshots ==
-1. Overview
-2. Visitors Insights
-3. Online Visitors Monitoring
-4. Optimization
-5. Settings
-6. Real-Time Stats
-7. Download Tracker
-8. Understand Your Traffic Sources
-9. Geographic
-10. Author Analytics
-11. Devices
-12. Link Tracker
-13. Privacy Audit
-14. Content Analytics Dashboard
-15. Category Analytics
-16. Website Performance Report
-17. Mini Chart Quick View
-18. Page Insights
-19. Detailed Visitor Report
-20. Campaign Reports
-21. Google Search Console Reports
-22. Goal and Event Tracking
 
-== Upgrade Notice ==
-= 14.15 =
-To ensure the plugin works correctly, please clear your cache because some request payloads have been updated. Also, review your settings, especially if you use DataPlus, Advanced Reporting, or Customization, as some options have changed.
-Update add-ons DataPlus, Advanced Reporting, and Mini-Chart to the latest version.
+1. Overview: Visitors, views, top pages and sources on one screen.
+2. Visitor Journey: Every page a visitor saw, the campaign that brought them, and what they clicked.
+3. Traffic Sources: Search, social, AI assistants and paid ads, with matching totals.
+4. Visitor Card: Location, device and campaign for any visitor. IP hidden when hashed.
+5. Content Analytics: Views, visitors and bounce rate for every post, page and category.
+6. Privacy Audit: Check every privacy setting in one place and fix issues in one click.
+7. Editor panel: A post's views and visitors, right in the block editor.
+8. Author leaderboard: See which writers bring the most readers.
+9. Geographic: Visitors by country on a map, plus regions and cities.
+10. Devices: Browsers, systems, device types and models, with share bars.
+11. Real-Time Stats: Watch visitors arrive live and see what they read right now.
+12. Campaigns: See which campaign brought each visit.
+13. Search Console: Google clicks, impressions and search terms next to your stats.
+14. Goals: Set a goal, like a sign-up, and see your conversion rate.
+15. Link Tracker: See which outgoing links people click most.
+16. Download Tracker: Count downloads of every file and see who downloaded what.
+17. Email report: A daily, weekly or monthly email report. PDF with Advanced Reporting.
+18. Mini Chart: A small views chart next to each post in your list.
+19. Dashboard widgets: Your key numbers on the WordPress dashboard.
+20. Tracking alert: An email if visits stop being recorded. Checked once a day.
+21. Category Analytics: Find the categories and tags that bring the most readers.
+22. Page Insights: Top pages, entry and exit pages, and 404 pages.
+23. Visitor Insights: Visitors over time, bounce rate, logged-in users and who is online.
+24. Settings: Choose what to track, who sees reports and how long data stays.
+25. Optimization: Clean old data and keep your database small.
 
 == Changelog ==
-= 14.16 - 2025-12-01 =
-- **New:** Added an Export button to all report pages.
-- **New:** Added a new `Summary Totals` table to store daily aggregated data.
-- **Enhancement:** Tested up to v6.9
-- **Enhancement:** Updated PHP requirement to v7.4 and WordPress requires to v6.6
-- **Enhancement:** Redesigned Summary widgets across all report pages.
-- **Enhancement:** Optimized database queries and improved overall performance.
-- **Enhancement:** Improved online tracking system and removed heartbeat online requests for better performance and reduced server load.
-- **Deprecation:** Removed the `Matomo Referrer Spam Blacklist` options from the settings.
+= 14.17.3 - 2026-12-13 =
+- **Security:** General security hardening.
+- **Fix:** The Consent Plugin Integration setting is no longer locked after Borlabs Cookie is removed ([#1300](https://github.com/wp-statistics/wp-statistics/pull/1300)).
+- **Fix:** More texts are translatable, and translated weekly email tips no longer break ([#1295](https://github.com/wp-statistics/wp-statistics/pull/1295), [#1303](https://github.com/wp-statistics/wp-statistics/pull/1303)).
+- **Fix:** The Traffic Overview widget no longer stays on loading when another plugin loads Chart.js ([#1305](https://github.com/wp-statistics/wp-statistics/issues/1305)).
 
-= 14.15.6 - 2025-11-09 =
-- **New:** Introduced a refactored background-process migration system and removed legacy AJAX migrations.
-- **New:** Updated the Single Visitor page and added an "Other Visits" section.
-- **Enhancement:** Converted the Visitor Columns migrator into a background process, added a progress notice, and introduced a "Data Migrations" section on the Optimization page.
-- **Enhancement:** Linked 404 report items directly to the Single Resource page.
-- **Fix:** Fixed unknown location link issue in Visitor Information.
-- **Fix:** Resolved chart display issues with non-Gregorian dates.
-- **Fix:** Fixed external link detection for accurate outbound tracking.
-- **Fix:** Corrected the label displayed for selected filters on the Link Tracker page.
+= 14.17.2 - 2026-12-01 =
+- **New:** See which campaign brought each visit. Visits with UTM tags get a campaign label.
+- **New:** Redesigned Referrals overview with clear cards, matching totals and a Free / Paid switch.
+- **New:** The post report shows channels, where readers go next, and campaigns.
+- **Enhancement:** Easier-to-read visitor pages, with the Visitor column first.
+- **Enhancement:** The visitor card glides from row to row instead of fading out and in.
+- **Enhancement:** Page Insights shows newly published posts, 404 sources and exit rate.
+- **Enhancement:** "Last year" in the date picker.
+- **Fix:** Faster Views columns on big sites.
+- **Fix:** The monthly email report goes out on the 1st.
+- **Fix:** Repair tool fixes crashed tables, right names for Anguilla and Bonaire, no PHP 8.4 notices.
 
-= 14.15.5 - 2025-09-21 =
-- **Enhancement:** Added date range validation on report pages.
-- **Enhancement:** Improved compare style and number formatting in "At a Glance" widgets.
-- **Enhancement:** Updated chart component to show a message when no data is available.
-- **Enhancement:** Limited queue and AJAX migrations (and their notices) to the "Minimum Role to Manage Settings."
-- **Enhancement:** Refactored the migration codebase for better structure, readability, and maintainability.
-- **Enhancement:** Added a "Recheck Schema" button on the optimization page to recheck database health via AJAX.
-- **Fix:** Fixed console warnings on Chromium-based browsers on the settings page.
-- **Fix:** Fixed incorrect "Queue Migration" completion notice after plugin updates.
-- **Fix:** Resolved activation issues on fresh installs.
-- **Dev:** Removed the `wp_statistics_data_export_base_query` and `wp_statistics_data_export_query` filters.
+= 14.17.1 - 2026-11-27 =
+- **Enhancement:** Improved the visitor card: the IP, hash or user name is back on each row, and clicking it opens the visitor's journey.
+- **Enhancement:** A notice when your cookie banner stops visitors from being counted, with a one-click fix.
+- **Enhancement:** Tested with WordPress 7.2.
+- **Fix:** Updating no longer turns on the WP Consent API integration by itself.
+- **Fix:** Posts no longer show 0 views after their address was a 404 earlier the same day.
+- **Fix:** The Privacy Audit now matches the consent notice and names the settings that need consent.
+- **Fix:** "Random post" visits on WordPress 7.2 are no longer counted twice with server-side tracking.
+- **Fix:** No more PHP 8.5 and 8.6 deprecation notices from the search engine and social media charts.
 
-= 14.15.4 - 2025-09-02 =
-- **Enhancement:** Refactored the update process and database schema updates to run on the frontend.
-- **Enhancement:** Optimized the database manager to avoid duplicate queries.
-- **Enhancement:** Improved Visitor Info display logic.
-- **Enhancement:** Refactored install/uninstall code into separate classes for activation, load, and uninstall.
-- **Enhancement:** Optimized schema health checks to run daily on the dashboard and after activation or updates.
-- **Enhancement:** Improved responsiveness by converting "Optimize Page" actions in the Plugin Maintenance tab into asynchronous AJAX requests.
-- **Fix:** Prevented `wp_statistics_tracker_js_errors` option bloat by limiting stored errors and truncating error messages.
-- **Fix:** Fixed sorting issue in the `Top Pages` widget on the Page Insights report.
-- **Fix:** Fixed Region widget issue when a country is not detected on the Geographic page.
-- **Fix:** Prevented false "Queue Migration" notices after updates.
-- **Fix:** Corrected the Filter Modal Reset button redirect.
-- **Fix:** Fixed Visitor Journey not recording repeat visits to the same page.
+= 14.17.0 - 2026-11-25 =
+Read the [14.17 release post](https://wp-statistics.com/blog/wp-statistics-14-17/) for screenshots and details.
+- **New:** Refreshed admin design: cards, share bars, compact tables and new Premium pages.
+- **New:** Visitors card on the Overview with a green dot for online visitors, a visitor card and a visitor journey page.
+- **New:** WP Statistics panel in the block editor sidebar.
+- **New:** REST API add-on: connect ChatGPT, Claude and other AI agents with MCP.
+- **New:** Email alert and notice when visits stop being recorded.
+- **New:** OpenAI Ads, Microsoft Ads and Facebook Ads show as their own sources.
+- **Enhancement:** Network Admin lists all sites in one sortable, searchable table.
+- **Enhancement:** Clearer chart tooltips, sortable leaderboards and Top Posts thumbnails.
+- **Fix:** More accurate totals, filters and online counts; Top Pages works on SQLite.
+- **Fix:** Multisite sets up every site on activation, keeps site tables in step and works on WordPress 6.6.
+- **Fix:** Download Tracker counts files behind a link parameter ([#1202](https://github.com/wp-statistics/wp-statistics/issues/1202)) and file names with %.
+- **Fix:** Any cookie plugin that supports WP Consent API works, no visit is counted before the banner is ready, and the consent setting no longer switches itself off.
+- **Fix:** CookieYes through WP Consent API respects Reject, and Real Cookie Banner's free version is supported.
+- **Fix:** Borlabs Cookie consent is checked before tracking, and withdrawing consent in Complianz no longer counts the page twice.
+- **Fix:** Hits are no longer lost when a visitor opens several tabs at once, and login page visits keep their address.
+- **Fix:** Ad clicks without a referrer (gclid, fbclid) get a source.
+- **Fix:** Visits are counted when a cookie plugin like Borlabs Cookie loads the tracker after consent; no false low-memory warning when PHP has no memory limit.
+- **Fix:** Emails no longer fail when sent together, and they fit phone screens.
+- **Fix:** CSV exports hide raw IPs with IP hashing on; the referrer shortcode counts again.
 
-= 14.15.3 - 2025-08-18 =
-- **Fix:** Fixed a warning by validating geographic location codes are strings or integers before use.
-- **Fix:** Correct redirect URL after clicking 'Start Migration'.
-- **Fix:** Fixed Author Analytics filter issue.
-- **Enhancement:** Added LiteSpeed Cache detection for improved cache-related warning notifications.
-- **Enhancement:** Randomized the execution time of the GeoIP update event to reduce simultaneous load on jsdelivr.
-- **Enhancement:** Improve performance of visitor migration.
-
-= 14.15.2 - 2025-08-10 =
-- **New:** Added compatibility with the `Borlabs Cookie` plugin.
-- **New:** License keys can now be set via `wp-config.php` using constants like `WP_STATISTICS_LICENSE` and are automatically validated on init.
-- **Enhancement:** Visitor data now stores only the major browser version to improve performance and reduce query load.
-- **Enhancement:** Refactored advanced reporting to reduce redundant queries and improve performance.
-- **Enhancement:** Replaced the legacy Robot List with the Device-Detector `isBot` check and renamed the bot detection field.
-- **Fix:** Fixed filter issues on the Visitors and Referred Visitors pages.
-- **Fix:** Adjusted access control for specific plugin actions.
-- **Fix:** Fixed display issues on the single-visitor page when `user_id` is missing.
-- **Fix:** Updated the Top Countries widget to calculate percentages based on all visitors.
-
-= 14.15.1 - 2025-07-29 =
-- **Enhancement:** Numbers in Overview widgets are now abbreviated (e.g., 10k), with full values shown on hover.
-- **Enhancement:** Made integration JS files dependencies of `tracker.js` to avoid cache-related issues.
-- **Enhancement:** Display a notice when a caching plugin is active.
-- **Fix:** Fixed an issue with transient cache duration settings.
-- **Fix:** Corrected color display for period-over-period comparison metrics.
-
-= 14.15 - 2025-07-22 =
-- **New:** Added an `Overview` report for Visitor Insight.
-- **New:** Added an `Overview` report for Page Insights.
-- **New:** Added a `Device Overview` report.
-- **Enhancement:** Improved migration performance by running schema updates synchronously and removing background processes.
-- **Enhancement:** Improved the `Views` report under Visitor Insight.
-- **Enhancement:** Unset the `Consent Integration` setting when integration is deactivated.
-- **Enhancement:** Added country name to flag tooltip in Visitor Info.
-- **Enhancement:** Added unread notification badge to the Help Center menu.
-- **Enhancement:** Merged notification and campaign cron jobs into a single daily schedule.
-- **Enhancement:** Dashboard now shows only the "Traffic Overview" widget by default for a cleaner start.
-- **Enhancement:** Optimized `getTrafficOverviewData` for fewer queries and faster widget loading.
-- **Enhancement:** Skipped GeoIP database download in local environments to speed up setup.
-- **Enhancement:** Removed unused `comments` join from Page Insights query to improve performance.
-- **Enhancement:** Improved "Back" button functionality across pages to return to the previous view accurately.
-- **Enhancement:** Improved warning message for missing consent-management plugin.
-- **Fix:** Fixed report URL issues for custom post types.
-- **Fix:** Resolved zero page view issues for non-'category' taxonomy filters.
-- **Fix:** Fixed incorrect tracking of WooCommerce My Account sub-pages.
-- **Fix:** Prevented `number_format()` warning when value is null in PHP 8.4.5.
-
-For more information about the major update, please [visit our release post](https://wp-statistics.com/release/wp-statistics-v14-15/) or follow [@wp_statistics](https://twitter.com/wp_statistics) on Twitter
-
-[See changelog for all versions](https://raw.githubusercontent.com/wp-statistics/wp-statistics/master/CHANGELOG.md).
+See the full changelog: [CHANGELOG.md](https://github.com/wp-statistics/wp-statistics/blob/master/CHANGELOG.md)

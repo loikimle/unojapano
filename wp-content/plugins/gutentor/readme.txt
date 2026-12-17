@@ -4,11 +4,11 @@ Contributors: gutentor, acmeit, addonspress, codersantosh
 Donate link: https://www.gutentor.com/
 Tags: blocks, gutenberg blocks, page-builder, gutenberg editor, WordPress blocks
 Requires at least: 6.0
-Tested up to: 6.9
-Requires PHP: 5.6.20
-Stable tag: 3.5.6
+Tested up to: 7.2
+Requires PHP: 7.4
+Stable tag: 4.0.8.1
 License: GPLv2 or later
-License URI: http://www.gnu.org/licenses/gpl-2.0.html
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
 Advanced yet easy, Gutenberg editor page builder blocks. Create a masterpiece, pixel perfect website using modern WordPress Gutenberg blocks.
 
@@ -338,6 +338,86 @@ Yes, We provide Free Support via [WordPress Support Forum](https://wordpress.org
 9. Gutentor Blocks: Gutentor provide complete site-building blocks and elements
 
 == Changelog ==
+
+= 4.0.8.1 - 2026-12-14 =
+* Fixed: Removed the prohibited `suppress_filters` argument from the media import attachment lookup.
+
+= 4.0.8 - 2026-12-12 =
+* Security: Hardened permission checks on administrative actions and on how protected post content is handled in listings.
+* Fixed: The template import dialog could remain stuck in a loading state after an error.
+* Added: Plugin data is now cleaned up when the plugin is deleted from the plugins screen.
+* Fixed: Compatibility improvements and tested-up-to update for the latest WordPress release.
+* Changed: YouTube video popups now load from youtube-nocookie.com.
+
+= 4.0.7 - 2026-11-16 =
+* Added: Images in imported Template Library blocks and templates are downloaded into the Media Library, so imported layouts no longer load images from the template site.
+* Added: Re-importing a template reuses the images it already imported instead of creating duplicates.
+* Added: The import dialog now reports how many images could not be downloaded, with the affected URLs, instead of finishing silently.
+* Fixed: Template images could keep the template site's attachment IDs, which pointed at unrelated media on the site doing the import.
+* Fixed: Only users allowed to upload media can now trigger image downloads during a template import.
+* Fixed: Blog and post grid pagination could repeat posts and offer an extra empty page when an offset value was used together with pagination or Load More.
+* Fixed: The Comment Count and Meta Value Number sort options made the editor preview fail to load; both now work.
+* Fixed: Custom meta sorting was ignored and silently fell back to date order.
+* Fixed: Buttons could output duplicated link and target attributes, producing invalid markup.
+* Fixed: PHP 8 compatibility — resolved a fatal error when a button had no saved link settings, and warnings raised during post queries.
+* Fixed: An admin notice could raise PHP warnings about an undefined variable.
+* Fixed: The Advanced List block no longer updates its own state while rendering, which could cause editor warnings.
+* Fixed: The admin notice buttons icon and label are now vertically aligned.
+
+= 4.0.6 - 2026-08-27 =
+* Security: Hardened REST API permission checks on post queries. Thanks to Ezekiel Victor for responsible disclosure.
+* Security: Hardened slider data endpoint to prevent unauthorized access to draft content.
+* Fixed: Slider (m5) bottom spacing regression after 4.0.5 when height was disabled — height now only applied when "Enable Height" is on. Fixes https://wordpress.org/support/topic/sliders-have-an-unwanted-bottom-spacing-since-the-latest-update/
+
+= 4.0.5 - 2026-07-11 =
+* Fixed: Semi-transparent overlay and background colors on Advanced Columns and other module blocks were being lost after reloading or autosaving — they now save and display correctly.
+* Fixed: Unnecessary empty shape markup and block shape styles were always added even when no block shape was selected; image shapes now only appear when a shape image is chosen.
+* Fixed: M5 Slider slides appeared collapsed with no height and the slider did not show on previously created sliders — slides now render with a proper default height.
+* Fixed: The Google Map block's overlay color was not being applied — it now displays correctly. (Also added support for the block's border style and border color options.)
+* Fixed a latent attribute-name mismatch in the Timeline block's template hook for code consistency.
+* Fixed: Security — prevented a stored cross-site scripting (XSS) issue in the Countdown block's expired-message text within the editor.
+
+= 4.0.4 - 2026-06-18 =
+* Fixed: Media picker button not showing on Image, List, Featured, Author Profile, and Video Popup blocks.
+* Fixed: Background images missing on Container/Cover, Module blocks, and other blocks using WordPress 7.0 template editor.
+* Fixed: Template Library import button not visible in the WordPress 7.0 post editor toolbar.
+* Fixed: Item action buttons (gear icon) not clickable in the block editor on WordPress 7.0.
+* Improved: Faster block recovery from validation errors.
+
+= 4.0.3 - 2026-06-12 =
+* Fixed: Button and icon links not being saved correctly when updating an existing page.
+* Fixed: Missing styling and layout options for the Simple Single Column block used inside Columns, Carousel, Slider, and other modules.
+* Fixed: Missing inspector panel controls for the Term (Category) block.
+* Improved: Internal code cleanup — removed leftover debug output and restored filter callbacks for Button, Advanced Text, Icon, Image, Advanced List, and Post read-more links.
+
+= 4.0.2 - 2026-06-10 =
+* Fixed: Button `<a>` tag renders without `href` attribute when link is empty.
+* Fixed: Tabs Module (m7) not showing/hiding tab content properly due to missing child block attributes.
+* Fixed: Copied/duplicated blocks retain the same ID, causing shared CSS issues.
+* Fixed: Deprecated nullable parameter notices in PHP 8.4+ — added explicit `?` type hints.
+* Fixed: Iframe-aware document resolution for block editor (apiVersion 3) — dynamic content click listener, global CSS lookup, and duplicate ID detection now query the correct document context.
+* Updated: Minimum PHP version raised from 7.0 to 7.4.
+
+= 4.0.1 - 2026-06-05 =
+* Fixed: Parse error on PHP 7.0 - removed nullable type hints from REST API parameter handlers.
+* Fixed: "Cannot redeclare WC()" fatal error when WooCommerce or other plugins define the same functions.
+* Fixed: Potential fatal error when WooCommerce product or Easy Digital Downloads download is deleted or unavailable.
+* Fixed: Warning when block attributes are empty during sanitization.
+* Added: Requires PHP header to enforce minimum PHP version.
+
+= 4.0.0 - 2026-06-04 =
+* Added:   Full WordPress 7.0 compatibility.
+* Added:   React 19 support.
+* Updated: Block registration and build system modernized.
+* Fixed:   Editor icons (dashicons, Font Awesome) not loading in the block editor.
+* Fixed:   Advanced Columns layout not applying column widths on initial selection.
+* Fixed:   Blog Post widget styles not loading on the frontend.
+* Fixed:   Post and Term block inspector panels were missing.
+* Fixed:   Editor crashes when block attributes are undefined.
+* Fixed:   Dynamic CSS not loading for some blocks with multiple instances.
+* Fixed:   Block validation errors when opening posts with older saved blocks.
+* Fixed:   Images in blocks displaying with distorted aspect ratios.
+* Security: Improved block content sanitization with per-attribute validation.
 
 = 3.5.6 (Security Release) =
 * Security: Fixed Stored XSS vulnerability (CVE-2026-2951) in Gutentor blocks by replacing fragile regex-based sanitization with strict wp_kses allowlist.

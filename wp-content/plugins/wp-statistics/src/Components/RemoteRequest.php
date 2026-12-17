@@ -120,19 +120,25 @@ class RemoteRequest
      * @param bool $throwFailedHttpCodeResponse Whether or not to throw an exception if the request returns a failed HTTP code.
      * @param bool $useCache Whether or not to use caching.
      * @param int $cacheExpiration Cache expiration time in seconds.
+     * @param string|null $customCacheKey Optional custom cache key. If provided, this key will be used instead of auto-generated one.
      *
      * @return mixed
      *
      * @throws Exception
      */
-    public function execute($throwFailedHttpCodeResponse = true, $useCache = true, $cacheExpiration = HOUR_IN_SECONDS)
+    public function execute($throwFailedHttpCodeResponse = true, $useCache = true, $cacheExpiration = HOUR_IN_SECONDS, $customCacheKey = null)
     {
-        // Generate the cache key
-        $cacheKey = $this->generateCacheKey();
+        // Generate cache key once for reuse
+        $cacheKey = $customCacheKey ?: $this->generateCacheKey();
 
         // Check if cached result exists if caching is enabled
         if ($useCache) {
-            $cachedResponse = $this->getCachedResult($cacheKey);
+            // Use direct transient for custom cache key, trait method for auto-generated key
+            if ($customCacheKey) {
+                $cachedResponse = get_transient($cacheKey);
+            } else {
+                $cachedResponse = $this->getCachedResult($cacheKey);
+            }
             if ($cachedResponse !== false) {
                 return $cachedResponse;
             }
@@ -159,7 +165,8 @@ class RemoteRequest
 
         if ($throwFailedHttpCodeResponse && !$this->isRequestSuccessful()) {
             throw new Exception(sprintf(
-                esc_html__('Failed to get success response. URL: %s, Method: %s, Status Code: %s', 'wp-statistics'),
+                /* translators: %1$s: string value, %2$s: string value, %3$s: string value */
+                esc_html__('Failed to get success response. URL: %1$s, Method: %2$s, Status Code: %3$s', 'wp-statistics'),
                 esc_html($this->requestUrl),
                 esc_html($this->parsedArgs['method'] ?? 'GET'),
                 esc_html($this->responseCode)
@@ -172,7 +179,12 @@ class RemoteRequest
         $resultToCache = ($responseJson === null) ? $this->responseBody : $responseJson;
         if ($useCache) {
             if ($this->isRequestSuccessful() && (is_object($resultToCache) || is_array($resultToCache))) {
-                $this->setCachedResult($cacheKey, $resultToCache, $cacheExpiration);
+                // Use direct transient for custom cache key, trait method for auto-generated key
+                if ($customCacheKey) {
+                    set_transient($cacheKey, $resultToCache, $cacheExpiration);
+                } else {
+                    $this->setCachedResult($cacheKey, $resultToCache, $cacheExpiration);
+                }
             }
         }
 

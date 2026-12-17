@@ -7,7 +7,49 @@
 			$(document).on("click", ".ur-selected-item", function () {
 				URAF_Admin.init_settings();
 			});
+			//GD extension notice.
+			$(document).on(
+				"mousedown",
+				".ur-field-requirements-needed",
+				function (e) {
+					e.preventDefault();
+
+					var icon = '<i class="dashicons dashicons-lock"></i>';
+					var label = $(this).text();
+					var title =
+						icon +
+						'<span class="user-registration-swal2-modal__title">' +
+						" GD Library is disabled !!</span>";
+					var plan = $(this).data("plan");
+					var message =
+						" Enable GD library from your hosting provider to use <strong>" +
+						label +
+						"</strong> field.";
+
+					Swal.fire({
+						title: title,
+						html: message,
+						customClass:
+							"user-registration-swal2-modal user-registration-swal2-modal--centered",
+						showCloseButton: true,
+					}).then(function (result) {});
+				}
+			);
+			URAF_Admin.load_init();
 		},
+
+		/**
+		 * Load initial configurations.
+		 */
+		load_init: function () {
+			URAF_Admin.add_phone_mask_templates();
+
+			$(document.body).on(
+				"ur_new_field_created",
+				URAF_Admin.add_phone_mask_templates
+			);
+		},
+
 		/**
 		 * Initialize settings of advanced fields.
 		 */
@@ -120,7 +162,9 @@
 				switch ($this_obj.attr("data-advance-field")) {
 					case "enable_payment_slider":
 						$this_obj.on("change", function () {
-							URAF_Admin.display_currency();
+							URAF_Admin.enable_payment_slider_change_handler(
+								$this_obj
+							);
 						});
 						break;
 					case "enable_prefix_postfix":
@@ -194,6 +238,12 @@
 							URAF_Admin.render_range_field($(this));
 						});
 						break;
+					// case "valid_file_type":
+					// 	URAF_Admin.take_snapshot_display($(this));
+					// 	$this_obj.on("change", function () {
+					// 		URAF_Admin.take_snapshot_display($(this));
+					// 	});
+					// 	break;
 				}
 			});
 		},
@@ -289,7 +339,7 @@
 						value +
 						'"]'
 				)
-				.attr("selected", "selected");
+				.prop("selected", true);
 
 			wrapper
 				.find(".ur-label")
@@ -356,13 +406,30 @@
 		},
 
 		/**
-		 * Handle range field label display.
+		 * Handle range field value updates.
 		 *
 		 * @since 1.4.0
 		 */
-		display_currency: function () {
+		enable_payment_slider_change_handler: function (obj) {
 			var wrapper = $(".ur-selected-item.ur-item-active");
-			wrapper.find("span.ur-payment-slider-label").toggle();
+
+			if (obj.is(":checked")) {
+				wrapper.find("span.ur-payment-slider-label").show();
+
+				wrapper
+					.find(".ur-input-type-range")
+					.addClass("ur-payment-enabled-slider");
+			} else {
+				wrapper.find("span.ur-payment-slider-label").hide();
+
+				wrapper
+					.find(".ur-input-type-range")
+					.removeClass("ur-payment-enabled-slider");
+			}
+
+			wrapper
+				.find(".ur_advance_setting.ur-settings-enable-payment-slider")
+				.val(obj.is(":checked"));
 		},
 
 		/**
@@ -376,6 +443,20 @@
 		},
 
 		/**
+		 * Take Picture Hide Show according to file type.
+		 */
+		take_snapshot_display: function (selector) {
+			var valid_file_type = selector.val();
+			if (
+				"" !== valid_file_type &&
+				!valid_file_type.includes("image/jpeg")
+			) {
+				$(".wp_uraf_take_snapshot").hide();
+			} else {
+				$(".wp_uraf_take_snapshot").show();
+			}
+		},
+		/**
 		 * Render range field prefix postfix settings.
 		 *
 		 * @since 1.4.0
@@ -386,11 +467,10 @@
 			 * so as to show/hide enable text prefix/postfix div.
 			 */
 			if (
-				"true" ===
 				selector
 					.closest(".ur-advance-setting-block")
-					.find(".ur-settings-enable-prefix-postfix :selected")
-					.val()
+					.find(".ur-settings-enable-prefix-postfix")
+					.is(":checked")
 			) {
 				selector
 					.closest(".ur-advance-setting-block")
@@ -402,13 +482,10 @@
 				 * so as to show/hide range_prefix and range_postfix div.
 				 */
 				if (
-					"true" ===
 					selector
 						.closest(".ur-advance-setting-block")
-						.find(
-							".ur-settings-enable-text-prefix-postfix :selected"
-						)
-						.val()
+						.find(".ur-settings-enable-text-prefix-postfix")
+						.is(":checked")
 				) {
 					selector
 						.closest(".ur-advance-setting-block")
@@ -457,21 +534,17 @@
 			if (selector_field_name === active_field_name) {
 				// Check if prefix and postfix can be displayed or not.
 				if (
-					"true" ===
 					selector
 						.closest(".ur-advance-setting-block")
-						.find(".ur-settings-enable-prefix-postfix :selected")
-						.val()
+						.find(".ur-settings-enable-prefix-postfix")
+						.is(":checked")
 				) {
 					// Check if text prefix and postfix can be displayed or not.
 					if (
-						"true" ===
 						selector
 							.closest(".ur-advance-setting-block")
-							.find(
-								".ur-settings-enable-text-prefix-postfix :selected"
-							)
-							.val()
+							.find(".ur-settings-enable-text-prefix-postfix")
+							.is(":checked")
 					) {
 						prefix = selector
 							.closest(".ur-advance-setting-block")
@@ -521,10 +594,8 @@
 						.val(
 							selector
 								.closest(".ur-advance-setting-block")
-								.find(
-									".ur-settings-enable-text-prefix-postfix :selected"
-								)
-								.val()
+								.find(".ur-settings-enable-text-prefix-postfix")
+								.is(":checked")
 						);
 				}
 
@@ -537,7 +608,7 @@
 							.find(
 								".ur-settings-enable-prefix-postfix :selected"
 							)
-							.val()
+							.is(":checked")
 					);
 			}
 
@@ -573,6 +644,154 @@
 						"</label>"
 				);
 			}
+		},
+
+		/**
+		 * Add Phone Mask Templates Dropdown for Input Mask Setting.
+		 */
+		add_phone_mask_templates: function () {
+			// Available Phone Input Masks.
+			var mask_templates_list = {
+				blank: ["-- Custom Mask --", ""],
+				us_canadian: ["US/Canadian Phone Number", "(999) 999-9999"],
+				us_canadian_int: [
+					"US/Canadian Phone Number (International)",
+					"+1 (999) 999-9999",
+				],
+			};
+
+			// Create templates dropdown element.
+			var templates_container = $(
+				"<select id='user_registration_templates_container'></select>"
+			);
+			for (key in mask_templates_list) {
+				const template = mask_templates_list[key];
+				var option_template = $("<option></option>");
+				option_template.html(template[0]);
+				option_template.val(template[1]);
+				templates_container.append(option_template);
+			}
+			templates_container.hide();
+
+			$(".ur-general-setting-phone input[data-field='input_mask']").each(
+				function (i, field) {
+					if (
+						!$(field)
+							.parent()
+							.find("#user_registration_templates_container")
+							.length
+					) {
+						var templates_box = templates_container.clone();
+						$(field).after(templates_box);
+
+						const selected_template = templates_box.find(
+							'option[value="' + $(field).val() + '"]'
+						);
+						if (selected_template.length) {
+							selected_template.attr("selected", "selected");
+						}
+					}
+				}
+			);
+
+			URAF_Admin.init_phone_mask_triggers();
+		},
+
+		/**
+		 * Triggers for Phone Field Input Mask Template Dropdown.
+		 */
+		init_phone_mask_triggers: function () {
+			var show_templates = true;
+
+			// Function to hide templates dropdown.
+			function hide_template_container(template_container) {
+				show_templates = false;
+				setTimeout(function () {
+					if (!show_templates) {
+						template_container.hide();
+					}
+				}, 100);
+			}
+
+			// Hide/Show templates dropdown.
+			$(document).on(
+				"click focus",
+				"input[data-field='input_mask'], #user_registration_templates_container",
+				function () {
+					show_templates = true;
+					var $this = $(this);
+					$this
+						.parent()
+						.find("#user_registration_templates_container")
+						.show();
+				}
+			);
+
+			$(document).on(
+				"blur",
+				"input[data-field='input_mask'], #user_registration_templates_container",
+				function () {
+					var $this = $(this);
+					var template_container = $this
+						.parent()
+						.find("#user_registration_templates_container");
+					hide_template_container(template_container);
+				}
+			);
+
+			// Change input mask according to selected template.
+			$(document).on(
+				"change",
+				"#user_registration_templates_container",
+				function () {
+					var select_field = $(this);
+					var input_field = select_field.siblings("input").first();
+					var clicked_template = select_field
+						.find(":selected")
+						.first();
+					var field = $(".ur-selected-item.ur-item-active").find(
+						"input[data-field='input_mask']"
+					);
+					var hidden_templates_container = field
+						.parent()
+						.find("#user_registration_templates_container");
+
+					input_field.val(clicked_template.val());
+					field.val(clicked_template.val());
+
+					hidden_templates_container
+						.find("option:selected")
+						.removeAttr("selected", "selected");
+					hidden_templates_container
+						.find('option[value="' + $(field).val() + '"]')
+						.attr("selected", "selected");
+				}
+			);
+
+			// Update selected template when user inputs custom mask.
+			$(document).on(
+				"change",
+				"input[data-field='input_mask']",
+				function (el) {
+					var input_mask_field = $(el.target);
+					var select_field = input_mask_field
+						.parent()
+						.find("#user_registration_templates_container");
+					select_field.find("option:selected").removeAttr("selected");
+
+					var custom_mask_template = select_field.find(
+						'option[value="' + input_mask_field.val() + '"]'
+					);
+					if (custom_mask_template.length) {
+						select_field.val(input_mask_field.val());
+					} else {
+						select_field
+							.find("option")
+							.first()
+							.attr("selected", "selected");
+					}
+				}
+			);
 		},
 	};
 

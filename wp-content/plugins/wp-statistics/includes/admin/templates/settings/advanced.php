@@ -1,5 +1,7 @@
 <?php
 
+if (!defined('ABSPATH')) exit; // Exit if accessed directly
+
 use WP_Statistics\Components\DateTime;
 use WP_Statistics\Components\Event;
 use WP_STATISTICS\Option;
@@ -86,7 +88,7 @@ add_thickbox();
                         <?php endif; ?>
                         dataType: 'json',
                         beforeSend: function () {
-                            jQuery("#js-ipService").val('<?php _e('Loading...', 'wp-statistics'); ?>');
+                            jQuery("#js-ipService").val('<?php esc_html_e('Loading...', 'wp-statistics'); ?>');
                         },
                         error: function (jqXHR) {
                             if (jqXHR.status == 0) {
@@ -121,7 +123,7 @@ add_thickbox();
     <table class="form-table">
         <tbody>
         <tr class="wps-settings-box_head">
-            <th scope="row" colspan="2"><h3><?php esc_html_e('Main IP Detection Method', 'wp-statistics'); ?> <span class="wps-tooltip" title="<?php esc_html_e('Select the preferred method for determining the visitor\'s IP address. The method should correspond to the way your server and network infrastructure relay IP information. Choose the option that reflects the correct IP in your server environment.', 'wp-statistics'); ?>"><i class="wps-tooltip-icon"></i></span></h3></th>
+            <th scope="row" colspan="2"><h3><?php esc_html_e('Main IP Detection Method', 'wp-statistics'); ?> <span class="wps-tooltip" title="<?php esc_html_e('Pick the method your server uses to pass on the visitor\'s real IP.', 'wp-statistics'); ?>"><i class="wps-tooltip-icon"></i></span></h3></th>
         </tr>
 
         <tr data-id="detection_method_tr">
@@ -139,7 +141,7 @@ add_thickbox();
                 </select>
                 <div class="js-wps-show_if_ip_method_equal_sequential">
                     <p class="description">
-                        <?php _e('Automatically detects the user\'s IP address by checking a sequence of server variables. The detection order is: <code>HTTP_X_FORWARDED_FOR</code>, <code>HTTP_X_FORWARDED</code>, <code>HTTP_FORWARDED_FOR</code>, <code>HTTP_FORWARDED</code>, <code>REMOTE_ADDR</code>, <code>HTTP_CLIENT_IP</code>, <code>HTTP_X_CLUSTER_CLIENT_IP</code>, <code>HTTP_X_REAL_IP</code>, <code>HTTP_INCAP_CLIENT_IP</code>. Stops at the first valid IP found.', 'wp-statistics') ?>
+                        <?php echo wp_kses_post(__('Automatically detects the user\'s IP address by checking a sequence of server variables. The detection order is: <code>HTTP_X_FORWARDED_FOR</code>, <code>HTTP_X_FORWARDED</code>, <code>HTTP_FORWARDED_FOR</code>, <code>HTTP_FORWARDED</code>, <code>REMOTE_ADDR</code>, <code>HTTP_CLIENT_IP</code>, <code>HTTP_X_CLUSTER_CLIENT_IP</code>, <code>HTTP_X_REAL_IP</code>, <code>HTTP_INCAP_CLIENT_IP</code>. Stops at the first valid IP found.', 'wp-statistics')); ?>
                     </p>
                 </div>
 
@@ -149,10 +151,10 @@ add_thickbox();
                     </div>
 
                     <p class="description">
-                        <?php _e('If your server uses a custom key in <code>$_SERVER</code> for IP detection (e.g., <code>HTTP_CF_CONNECTING_IP</code> for CloudFlare), specify it here.', 'wp-statistics');  // phpcs:ignore WordPress.Security.EscapeOutput.UnsafePrintingFunction  ?>
-                        <a aria-label="<?php esc_attr_e('Open modal to view available headers on your server', 'wp-statistics'); ?>" href="#TB_inline?&width=950&height=600&inlineId=list-of-php-server" class="thickbox"><?php _e('View available headers on your server.', 'wp-statistics');   // phpcs:ignore WordPress.Security.EscapeOutput.UnsafePrintingFunction  ?></a>
+                        <?php echo wp_kses_post(__('If your server uses a custom key in <code>$_SERVER</code> for IP detection (e.g., <code>HTTP_CF_CONNECTING_IP</code> for CloudFlare), specify it here.', 'wp-statistics'));  // phpcs:ignore WordPress.Security.EscapeOutput.UnsafePrintingFunction  ?>
+                        <a aria-label="<?php esc_attr_e('Open modal to view available headers on your server', 'wp-statistics'); ?>" href="#TB_inline?&width=950&height=600&inlineId=list-of-php-server" class="thickbox"><?php esc_html_e('View available headers on your server.', 'wp-statistics');   // phpcs:ignore WordPress.Security.EscapeOutput.UnsafePrintingFunction  ?></a>
                     </p>
-                    <p class="description"><?php _e('Refer to our <a href="https://wp-statistics.com/resources/how-to-configure-ip-detection-in-wp-statistics-for-accurate-visitor-tracking/?utm_source=wp-statistics&utm_medium=link&utm_campaign=settings" target="_blank">Documentation</a> for more info and how to configure IP Detection properly.', 'wp-statistics');  // phpcs:ignore WordPress.Security.EscapeOutput.UnsafePrintingFunction  ?></p>
+                    <p class="description"><?php echo wp_kses_post(__('Refer to our <a href="https://wp-statistics.com/resources/how-to-configure-ip-detection-in-wp-statistics-for-accurate-visitor-tracking/?utm_source=wp-statistics&utm_medium=link&utm_campaign=settings" target="_blank">Documentation</a> for more info and how to configure IP Detection properly.', 'wp-statistics'));  // phpcs:ignore WordPress.Security.EscapeOutput.UnsafePrintingFunction  ?></p>
                 </div>
             </td>
         </tr>
@@ -186,6 +188,24 @@ add_thickbox();
                     );
                     ?>
                 </p>
+                <p class="description" id="wps-geoip-credit"<?php echo WP_STATISTICS\Option::get('geoip_location_detection_method', 'maxmind') === 'cf' ? ' style="display:none"' : ''; ?>>
+                    <?php
+                    echo wp_kses(
+                        __('This product includes GeoLite2 Data created by MaxMind, available from <a href="https://www.maxmind.com" target="_blank">https://www.maxmind.com</a>. <a href="https://db-ip.com" target="_blank">IP Geolocation by DB-IP</a>.', 'wp-statistics'),
+                        ['a' => ['href' => [], 'target' => []]]
+                    );
+                    ?>
+                </p>
+                <script>
+                    jQuery(function ($) {
+                        const $locationMethod = $('#wps_settings\\[geoip_location_detection_method\\]');
+                        const $credit = $('#wps-geoip-credit');
+
+                        $locationMethod.on('change', function () {
+                            $credit.toggle($(this).val() !== 'cf');
+                        });
+                    });
+                </script>
             </td>
         </tr>
 
@@ -217,6 +237,7 @@ add_thickbox();
                     /* translators: %s: Link to maxmind */
                     echo sprintf(
                         wp_kses(
+                            /* translators: %s: string value */
                             __('Enter your <strong>MaxMind license key</strong> to enable the <strong>premium MaxMind GeoIP database</strong>, which provides more precise location data. The plugin uses the free database by default. %s', 'wp-statistics'),
                             [
                                 'strong' => [],
@@ -248,6 +269,7 @@ add_thickbox();
                     /* translators: %s: Link to dbip */
                     echo sprintf(
                         wp_kses(
+                            /* translators: %s: string value */
                             __('Enter your DB-IP license key to enable the premium DB-IP database, replacing the free version with a more detailed dataset.<br /> The premium DB-IP database is <strong>1.1GB</strong> in size. Make sure your server has enough storage space before enabling it, as the plugin downloads and stores this database. %s', 'wp-statistics'),
                             [
                                 'br'     => [],
@@ -278,7 +300,7 @@ add_thickbox();
                     </button>
                 </div>
 
-                <p class="description"><?php esc_html_e('Click here to update the Geolocation database immediately for the database.', 'wp-statistics'); ?></p>
+                <p class="description"><?php esc_html_e('Click here to update the Geolocation database immediately.', 'wp-statistics'); ?></p>
             </td>
         </tr>
 
@@ -374,13 +396,22 @@ add_thickbox();
                             'wps_nonce': '<?php echo wp_create_nonce('wp_rest'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped	 ?>',
                             'geoip_location_detection_method': selectedLocationMethod,
                         },
-                        datatype: 'json',
-                    }).success(function (result) {
-                        geoip_clicked_button.classList.remove('wps-loading-button')
-                        jQuery(geoip_clicked_button).after("<div class='wps-alert wps-alert-box wps-alert__success'><span>" + result + "</span></div>")
-                    }).error(function (result) {
-                        geoip_clicked_button.classList.remove('wps-loading-button')
-                        jQuery(geoip_clicked_button).after("<div class='wps-alert wps-alert-box wps-alert__danger'><span>" + _e('Oops! Something went wrong. Please try again. For more details, check the <b>PHP Error Log</b>.', 'wp-statistics') + "</span></div>")
+                        dataType: 'json',
+                    }).done(function (result) {
+                        geoipClickedButton.classList.remove('wps-loading-button');
+                        var alertClass = result.success ? 'wps-alert__success' : 'wps-alert__danger';
+                        var message = result.data && result.data.message ? result.data.message : '';
+                        var alert = jQuery("<div class='wps-alert wps-alert-box " + alertClass + "'><span></span></div>");
+                        alert.find('span').text(message);
+                        jQuery(geoipClickedButton).after(alert);
+                    }).fail(function (xhr) {
+                        geoipClickedButton.classList.remove('wps-loading-button');
+                        var message = xhr.responseJSON && xhr.responseJSON.data && xhr.responseJSON.data.message
+                            ? xhr.responseJSON.data.message
+                            : '<?php echo esc_js(__('Oops! Something went wrong. Please try again. For more details, check the PHP Error Log.', 'wp-statistics')); ?>';
+                        var alert = jQuery("<div class='wps-alert wps-alert-box wps-alert__danger'><span></span></div>");
+                        alert.find('span').text(message);
+                        jQuery(geoipClickedButton).after(alert);
                     });
                 });
             });
@@ -462,8 +493,9 @@ add_thickbox();
                 <p class="description">
                     <?php
                     echo sprintf(
+                        /* translators: %s: string value */
                         esc_html__(
-                            'Reduce database size and speed up reports. Each night at 00:00 (your WordPress timezone), data older than the period below is aggregated: we keep total Visitors and Views for the whole site and for each page, and delete the detailed rows. This cannot be undone. All-time reports still show Visitors/Views. %s',
+                            'Reduce database size and speed up reports. Each night at 00:00 (your WordPress timezone), data older than the period below is aggregated: WP Statistics keeps total Visitors and Views for the whole site and total Views for each page, and delete the detailed rows. This cannot be undone. All-time reports still show Visitors/Views. %s',
                             'wp-statistics'
                         ),
                         '<a href="' . esc_url( WP_STATISTICS_SITE_URL . '/resources/aggregation-and-data-retention/?utm_source=wp-statistics&utm_medium=link&utm_campaign=settings' ) . '" target="_blank">' . esc_html__( 'Learn more in the Aggregation guide', 'wp-statistics' ) . '</a>'
@@ -509,7 +541,7 @@ Modal::render('enable-automatic-data-deletion');
             <td>
                 <input id="wps_share_anonymous_data" type="checkbox" name="wps_share_anonymous_data" <?php echo WP_STATISTICS\Option::get('share_anonymous_data') == true ? "checked='checked'" : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>'>
                 <label for="wps_share_anonymous_data"><?php esc_html_e('Enable', 'wp-statistics'); ?></label>
-                <p class="description"><?php printf(esc_html__('Sends non-personal, anonymized data to help us improve WP Statistics. No personal or identifying information is collected or shared. %s', 'wp-statistics'), '<a href="https://wp-statistics.com/resources/sharing-your-data-with-us/?utm_source=wp-statistics&utm_medium=link&utm_campaign=settings" target="_blank">' . esc_html__('Learn more.', 'wp-statistics') . '</a>'); ?></p>
+                <p class="description"><?php /* translators: %s: string value */ printf(esc_html__('Sends non-personal, anonymized data to help us improve WP Statistics. No personal or identifying information is collected or shared. %s', 'wp-statistics'), '<a href="https://wp-statistics.com/resources/sharing-your-data-with-us/?utm_source=wp-statistics&utm_medium=link&utm_campaign=settings" target="_blank">' . esc_html__('Learn more.', 'wp-statistics') . '</a>'); ?></p>
             </td>
         </tr>
         </tbody>

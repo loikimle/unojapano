@@ -4,6 +4,8 @@ declare( strict_types=1 );
 namespace WP_Rocket\Engine\Common\Queue;
 
 use ActionScheduler_Store;
+use Exception;
+use WP_Rocket\Logger\Logger;
 
 abstract class AbstractASQueue implements QueueInterface {
 
@@ -19,10 +21,20 @@ abstract class AbstractASQueue implements QueueInterface {
 	 *
 	 * @param string $hook The hook to trigger.
 	 * @param array  $args Arguments to pass when the hook triggers.
-	 * @return string The action ID.
+	 * @return int The action ID.
 	 */
 	public function add_async( $hook, $args = [] ) {
-		return as_enqueue_async_action( $hook, $args, $this->group );
+		try {
+			if ( function_exists( 'as_enqueue_async_action' ) ) {
+				return as_enqueue_async_action( $hook, $args, $this->group );
+			}
+
+			return $this->schedule_single( time() + MINUTE_IN_SECONDS, $hook, $args );
+		} catch ( Exception $exception ) {
+			Logger::error( $exception->getMessage(), [ 'Action Scheduler Queue' ] );
+
+			return 0;
+		}
 	}
 
 	/**
@@ -31,10 +43,16 @@ abstract class AbstractASQueue implements QueueInterface {
 	 * @param int    $timestamp When the job will run.
 	 * @param string $hook The hook to trigger.
 	 * @param array  $args Arguments to pass when the hook triggers.
-	 * @return string The action ID.
+	 * @return int The action ID.
 	 */
 	public function schedule_single( $timestamp, $hook, $args = [] ) {
-		return as_schedule_single_action( $timestamp, $hook, $args, $this->group );
+		try {
+			return as_schedule_single_action( $timestamp, $hook, $args, $this->group );
+		} catch ( Exception $exception ) {
+			Logger::error( $exception->getMessage(), [ 'Action Scheduler Queue' ] );
+
+			return 0;
+		}
 	}
 
 	/**
@@ -44,9 +62,11 @@ abstract class AbstractASQueue implements QueueInterface {
 	 * @param int    $interval_in_seconds How long to wait between runs.
 	 * @param string $hook The hook to trigger.
 	 * @param array  $args Arguments to pass when the hook triggers.
-	 * @return string The action ID.
+	 * @param int    $priority Lower values take precedence over higher values. Defaults to 10, with acceptable values falling in the range 0-255.
+	 * @param bool   $unique Whether the action should be unique. Defaults to true to prevent duplicates.
+	 * @return int The action ID.
 	 */
-	public function schedule_recurring( $timestamp, $interval_in_seconds, $hook, $args = [] ) {
+	public function schedule_recurring( $timestamp, $interval_in_seconds, $hook, $args = [], $priority = 10, $unique = true ) {
 		if ( $this->is_scheduled( $hook, $args ) ) {
 			// TODO: When v3.3.0 from Action Scheduler is commonly used use the array notation for status to reduce search queries to one.
 			$pending_actions = $this->search(
@@ -59,7 +79,7 @@ abstract class AbstractASQueue implements QueueInterface {
 
 			if ( 1 < count( $pending_actions ) ) {
 				$this->cancel_all( $hook, $args );
-				return '';
+				return 0;
 			}
 
 			$running_actions = $this->search(
@@ -71,13 +91,19 @@ abstract class AbstractASQueue implements QueueInterface {
 			);
 
 			if ( 1 === count( $pending_actions ) + count( $running_actions ) ) {
-				return '';
+				return 0;
 			}
 
 			$this->cancel_all( $hook, $args );
 		}
 
-		return as_schedule_recurring_action( $timestamp, $interval_in_seconds, $hook, $args, $this->group );
+		try {
+			return as_schedule_recurring_action( $timestamp, $interval_in_seconds, $hook, $args, $this->group, $unique, $priority );
+		} catch ( Exception $exception ) {
+			Logger::error( $exception->getMessage(), [ 'Action Scheduler Queue' ] );
+
+			return 0;
+		}
 	}
 
 	/**
@@ -93,7 +119,13 @@ abstract class AbstractASQueue implements QueueInterface {
 			return ! is_null( $this->get_next( $hook, $args ) );
 		}
 
-		return as_has_scheduled_action( $hook, $args, $this->group );
+		try {
+			return as_has_scheduled_action( $hook, $args, $this->group );
+		} catch ( Exception $exception ) {
+			Logger::error( $exception->getMessage(), [ 'Action Scheduler Queue' ] );
+
+			return false;
+		}
 	}
 
 	/**
@@ -113,14 +145,20 @@ abstract class AbstractASQueue implements QueueInterface {
 	 *   +------------------------- min (0 - 59)
 	 * @param string $hook The hook to trigger.
 	 * @param array  $args Arguments to pass when the hook triggers.
-	 * @return string The action ID
+	 * @return int The action ID
 	 */
 	public function schedule_cron( $timestamp, $cron_schedule, $hook, $args = [] ) {
 		if ( $this->is_scheduled( $hook, $args ) ) {
-			return '';
+			return 0;
 		}
 
-		return as_schedule_cron_action( $timestamp, $cron_schedule, $hook, $args, $this->group );
+		try {
+			return as_schedule_cron_action( $timestamp, $cron_schedule, $hook, $args, $this->group );
+		} catch ( Exception $exception ) {
+			Logger::error( $exception->getMessage(), [ 'Action Scheduler Queue' ] );
+
+			return 0;
+		}
 	}
 
 	/**
@@ -139,7 +177,25 @@ abstract class AbstractASQueue implements QueueInterface {
 	 * @param array  $args Args that would have been passed to the job.
 	 */
 	public function cancel( $hook, $args = [] ) {
-		as_unschedule_action( $hook, $args, $this->group );
+		try {
+			as_unschedule_action( $hook, $args, $this->group );
+		} catch ( Exception $exception ) {
+			Logger::error( $exception->getMessage(), [ 'Action Scheduler Queue' ] );
+		}
+	}
+
+	/**
+	 * Deprecate action without any args or group.
+	 *
+	 * @param string $hook Action hook name.
+	 * @return void
+	 */
+	public function deprecate_action( $hook ) {
+		try {
+			as_unschedule_action( $hook );
+		} catch ( Exception $exception ) {
+			Logger::error( $exception->getMessage(), [ 'Action Scheduler Queue' ] );
+		}
 	}
 
 	/**
@@ -149,11 +205,15 @@ abstract class AbstractASQueue implements QueueInterface {
 	 * @param array  $args Args that would have been passed to the job.
 	 */
 	public function cancel_all( $hook, $args = [] ) {
-		as_unschedule_all_actions( $hook, $args, $this->group );
+		try {
+			as_unschedule_all_actions( $hook, $args, $this->group );
+		} catch ( Exception $exception ) {
+			Logger::error( $exception->getMessage(), [ 'Action Scheduler Queue' ] );
+		}
 	}
 
 	/**
-	 * Get the date and time for the next scheduled occurence of an action with a given hook
+	 * Get the date and time for the next scheduled occurrence of an action with a given hook
 	 * (an optionally that matches certain args and group), if any.
 	 *
 	 * @param string $hook The hook that the job will trigger.
@@ -161,14 +221,19 @@ abstract class AbstractASQueue implements QueueInterface {
 	 * @return int|null The date and time for the next occurrence, or null if there is no pending, scheduled action for the given hook.
 	 */
 	public function get_next( $hook, $args = null ) {
+		try {
+			$next_timestamp = as_next_scheduled_action( $hook, $args, $this->group );
 
-		$next_timestamp = as_next_scheduled_action( $hook, $args, $this->group );
+			if ( is_numeric( $next_timestamp ) ) {
+				return $next_timestamp;
+			}
 
-		if ( is_numeric( $next_timestamp ) ) {
-			return $next_timestamp;
+			return null;
+		} catch ( Exception $exception ) {
+			Logger::error( $exception->getMessage(), [ 'Action Scheduler Queue' ] );
+
+			return null;
 		}
-
-		return null;
 	}
 
 	/**
@@ -193,7 +258,12 @@ abstract class AbstractASQueue implements QueueInterface {
 	 * @return array
 	 */
 	public function search( $args = [], $return_format = OBJECT ) {
-		return as_get_scheduled_actions( $args, $return_format );
-	}
+		try {
+			return as_get_scheduled_actions( $args, $return_format );
+		} catch ( Exception $exception ) {
+			Logger::error( $exception->getMessage(), [ 'Action Scheduler Queue' ] );
 
+			return [];
+		}
+	}
 }

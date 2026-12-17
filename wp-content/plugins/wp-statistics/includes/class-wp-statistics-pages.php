@@ -2,6 +2,8 @@
 
 namespace WP_STATISTICS;
 
+if (!defined('ABSPATH')) exit; // Exit if accessed directly
+
 use WP_Statistics\Service\Analytics\VisitorProfile;
 
 class Pages
@@ -31,12 +33,17 @@ class Pages
             $current_page['id'] = $id;
         }
 
+        // Search term, if any. An empty search (?s=) does not count as a search.
+        $search_query = trim(sanitize_text_field(get_search_query(false)));
+
         //WooCommerce Product
         if (class_exists('WooCommerce')) {
             if (is_product()) {
                 return wp_parse_args(array("type" => "product"), $current_page);
             }
-            if (is_shop()) {
+            // A product search (/?post_type=product&s=...) is also the shop archive;
+            // leave it to the search check below so the search term is recorded.
+            if (is_shop() && $search_query === '') {
                 // Get Shop Page ID
                 $shopPageID = wc_get_page_id('shop');
 
@@ -99,8 +106,7 @@ class Pages
         }
 
         //is search page
-        $search_query = sanitize_text_field(get_search_query(false));
-        if (trim($search_query) != "") {
+        if ($search_query !== '') {
             return array("type" => "search", "id" => 0, "search_query" => $search_query);
         }
 
@@ -253,10 +259,10 @@ class Pages
 
         // Update Exist Page
         if (null !== $exist) {
-            $query = $wpdb->prepare("UPDATE `{$tablePage}` SET `count` = `count` + 1 WHERE `date` = %s {$search_query} AND `type` = %s AND `id` = %d",
-                TimeZone::getCurrentDate('Y-m-d'),
-                $current_page['type'],
-                $current_page['id']
+            // Update the row the SELECT found, by its key: another request may have just handed a 404
+            // row over to the real page (type and id changed), and that must not lose this view.
+            $query = $wpdb->prepare("UPDATE `{$tablePage}` SET `count` = `count` + 1 WHERE `page_id` = %d",
+                $exist['page_id']
             );
 
             $wpdb->query($query);
@@ -276,6 +282,30 @@ class Pages
 
             // Added to DB
             $page_id = self::save_page($pages);
+
+            // The (date, uri) unique key already holds a row for this URI today: either two first
+            // views arrived at the same moment, or the URI was a 404 earlier today (e.g. the post
+            // was a draft). Count this view on that row, and hand a 404 row over to the real page
+            // so its views are not filed under the 404 (#1256). `id` is set before `type` so
+            // MySQL, which applies SET left to right, still compares against the old type.
+            if (empty($page_id)) {
+                $wpdb->query($wpdb->prepare(
+                    "UPDATE `{$tablePage}` SET `count` = `count` + 1,
+                        `id` = CASE WHEN `type` = '404' THEN %d ELSE `id` END,
+                        `type` = CASE WHEN `type` = '404' THEN %s ELSE `type` END
+                    WHERE `date` = %s AND `uri` = %s",
+                    $pages['id'],
+                    $pages['type'],
+                    $pages['date'],
+                    $pages['uri']
+                ));
+
+                $page_id = $wpdb->get_var($wpdb->prepare(
+                    "SELECT `page_id` FROM `{$tablePage}` WHERE `date` = %s AND `uri` = %s LIMIT 1",
+                    $pages['date'],
+                    $pages['uri']
+                ));
+            }
         }
 
         return (isset($page_id) ? $page_id : false);
@@ -364,9 +394,9 @@ class Pages
                     if (!is_wp_error($term) and $term !== null) {
                         $arg = array(
                             'title'     => esc_html($term->name),
-                            'link'      => (is_wp_error(get_term_link($page_id)) === true ? '' : get_term_link($page_id)),
+                            'link'      => (is_wp_error(get_term_link($term)) === true ? '' : get_term_link($term)),
                             'edit_link' => get_edit_term_link($page_id),
-                            'report'    => Menus::admin_url('category-analytics', ['type' => 'single', 'term_id' => $term->term_taxonomy_id]),
+                            'report'    => Menus::admin_url('category-analytics', ['type' => 'single', 'term_id' => $term->term_id]),
                             'meta'      => array(
                                 'taxonomy'         => $term->taxonomy,
                                 'term_taxonomy_id' => $term->term_taxonomy_id,
@@ -377,6 +407,7 @@ class Pages
                     break;
                 case "home":
                     $arg = array(
+                        /* translators: %s: string value */
                         'title' => $page_id ? sprintf(__('Home Page: %s', 'wp-statistics'), get_the_title($page_id)) : __('Home Page', 'wp-statistics'),
                         'link'  => get_site_url(),
                         'meta'  => array(
@@ -410,6 +441,7 @@ class Pages
                     $arg['title'] = __('Search Page', 'wp-statistics');
                     break;
                 case "404":
+                    /* translators: %s: string value */
                     $arg['title'] = sprintf(__('404 not found (%s)', 'wp-statistics'), esc_html(substr($slug, 0, 20)));
                     break;
                 case "archive":
@@ -418,9 +450,11 @@ class Pages
                         $post_object = get_post_type_object($post_type);
 
                         if ($post_object instanceof \WP_Post_Type) {
+                            /* translators: %s: string value */
                             $arg['title'] = sprintf(__('Post Archive: %s', 'wp-statistics'), $post_object->labels->name);
                             $arg['link']  = get_post_type_archive_link($post_type);
                         } else {
+                            /* translators: %s: string value */
                             $arg['title'] = sprintf(__('Post Archive: %s', 'wp-statistics'), $slug);
                             $arg['link']  = home_url($slug);
                         }
@@ -522,17 +556,18 @@ class Pages
         // Generate SQL
         $selectSql = "SELECT `pages`.`date`,`pages`.`uri`,`pages`.`id`,`pages`.`type`, SUM(`pages`.`count`) AS `count_sum` FROM `" . DB::table('pages') . "` `pages` {$DateTimeSql} {$postTypeSql}";
 
-        // Group pages with ID of 0 by type and URI, and group the rest of pages by ID
+        // Group pages with ID of 0 by type and URI, and group the rest of pages by ID.
+        // No parentheses around the parts: SQLite (e.g. WordPress Playground) rejects "(SELECT ...) UNION (SELECT ...)".
         $sql = "
-            ($selectSql AND `pages`.`id` != 0 GROUP BY `pages`.`id`)
+            $selectSql AND `pages`.`id` != 0 GROUP BY `pages`.`id`
             UNION
-            ($selectSql AND `pages`.`id` = 0 GROUP BY `pages`.`uri`, `pages`.`type`)
+            $selectSql AND `pages`.`id` = 0 GROUP BY `pages`.`uri`, `pages`.`type`
             ORDER BY `count_sum` DESC
         ";
 
         // Get List Of Pages
         $list   = array();
-        $result = $wpdb->get_results($sql . " LIMIT " . ($args['paged'] - 1) * $args['per_page'] . "," . $args['per_page']); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+        $result = $wpdb->get_results($sql . $wpdb->prepare(' LIMIT %d, %d', max(0, ((int) $args['paged'] - 1) * (int) $args['per_page']), max(1, (int) $args['per_page']))); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- $sql is built from prepared fragments and table names; LIMIT is prepared.
 
         foreach ($result as $item) {
             // Lookup the post title.
@@ -540,8 +575,8 @@ class Pages
 
             $reportUrl = '';
             if (isset($page_info['meta']['term_taxonomy_id'])) {
-                $reportUrl = Menus::admin_url('category-analytics', ['type' => 'single', 'term_id' => $page_info['meta']['term_taxonomy_id']]);
-            } else if (isset($page_info['meta']['author_id'])) {
+                $reportUrl = Menus::admin_url('category-analytics', ['type' => 'single', 'term_id' => $item->id]);
+            } else if (!empty($page_info['meta']['author_id'])) {
                 $reportUrl = Menus::admin_url('author-analytics', ['type' => 'single-author', 'author_id' => $page_info['meta']['author_id']]);
             } else if (isset($page_info['meta']['post_type'])) {
                 $reportUrl = Menus::admin_url('content-analytics', ['type' => 'single', 'post_id' => $item->id]);

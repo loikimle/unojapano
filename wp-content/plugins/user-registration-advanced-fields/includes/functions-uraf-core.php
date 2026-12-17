@@ -23,21 +23,23 @@ function user_registration_list_advanced_fields() {
 				'multi_select2',
 				'profile_picture',
 				'range',
+				'custom_url',
+				'hidden',
 			)
 		);
 }
 
-
-
-function uraf_get_valid_file_type(){
+/**
+ * Valid file types.
+ */
+function uraf_get_valid_file_type() {
 
 	return apply_filters(
 		'user_registration_profile_picture_valid_file_type',
 		array(
-			'image/jpg'         => __( 'jpg', 'user-registration-advanced-fields' ),
-			'image/jpeg'         => __( 'jpeg', 'user-registration-advanced-fields' ),
-			'image/gif'          => __( 'gif', 'user-registration-advanced-fields' ),
-			'image/png'          => __( 'png', 'user-registration-advanced-fields' ),
+			'image/jpeg' => __( 'jpg/jpeg', 'user-registration-advanced-fields' ),
+			'image/gif'  => __( 'gif', 'user-registration-advanced-fields' ),
+			'image/png'  => __( 'png', 'user-registration-advanced-fields' ),
 		)
 	);
 }
@@ -48,14 +50,14 @@ function uraf_get_valid_file_type(){
  */
 function uraf_is_compatible() {
 
-	$ur_plugins_path = WP_PLUGIN_DIR . URAF_DS . 'user-registration' . URAF_DS . 'user-registration.php';
+	$ur_plugins_path     = WP_PLUGIN_DIR . URAF_DS . 'user-registration' . URAF_DS . 'user-registration.php';
 	$ur_pro_plugins_path = WP_PLUGIN_DIR . URAF_DS . 'user-registration-pro' . URAF_DS . 'user-registration.php';
 
 	if ( ! file_exists( $ur_plugins_path ) && ! file_exists( $ur_pro_plugins_path ) ) {
 			return __( 'Please install <code>user-registration-pro</code> plugin to use <code>user-registration-advanced_fields</code> addon.', 'user-registration-advanced-fields' );
 	}
 
-	$ur_plugin_file_path = 'user-registration/user-registration.php';
+	$ur_plugin_file_path     = 'user-registration/user-registration.php';
 	$ur_pro_plugin_file_path = 'user-registration-pro/user-registration.php';
 
 	include_once ABSPATH . 'wp-admin/includes/plugin.php';
@@ -155,6 +157,12 @@ function uraf_advanced_field_keys( $field_type, $field_key ) {
 		case 'range':
 			$field_type = 'range';
 			break;
+		case 'custom_url':
+			$field_type = 'custom_url';
+			break;
+		case 'hidden':
+			$field_type = 'hidden';
+			break;
 	}
 
 	return $field_type;
@@ -170,9 +178,10 @@ function uraf_get_wp_editor( $args ) {
 	$settings = array(
 		'media_buttons' => false,
 		'editor_class'  => 'wysiwyg input-text ' . implode( ' ', $args['input_class'] ),
+		'textarea_name' => $args['id']
 	);
 	ob_start();
-	wp_editor( $value, $args['id'], $settings );
+	wp_editor( $value, $args['id'] . '_wp_editor', $settings );
 	return ob_get_clean();
 }
 
@@ -200,16 +209,17 @@ function uraf_sanitize_fields( $form_data, $field_key ) {
 		case 'html':
 			$form_data->value = sanitize_text_field( $form_data->value );
 			break;
+		case 'custom_url':
+			$form_data->value = sanitize_text_field( $form_data->value );
+			break;
 	}
 		return $form_data;
 }
 
-add_filter( 'user_registration_profile_account_filter_html', 'uraf_profile_fields_data', 10, 2 );
-add_filter( 'user_registration_profile_account_filter_phone', 'uraf_profile_fields_data', 10, 2 );
-add_filter( 'user_registration_profile_account_filter_select2', 'uraf_profile_fields_data', 10, 2 );
-add_filter( 'user_registration_profile_account_filter_multi_select2', 'uraf_profile_fields_data', 10, 2 );
-add_filter( 'user_registration_profile_account_filter_section_title', 'uraf_profile_fields_data', 10, 2 );
-add_filter( 'user_registration_profile_account_filter_profile_picture', 'uraf_profile_fields_data', 10, 2 );
+$uraf_fields = array( 'html', 'phone', 'select2', 'multi_select2', 'section_title', 'profile_picture', 'range', 'custom_url', 'wysiwyg', 'timepicker', 'hidden' );
+foreach ( $uraf_fields as $field ) {
+	add_filter( 'user_registration_profile_account_filter_' . $field, 'uraf_profile_fields_data', 10, 2 );
+}
 
 /**
  * Hook field type for access in profile page

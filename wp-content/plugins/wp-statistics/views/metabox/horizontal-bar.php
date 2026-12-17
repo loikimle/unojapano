@@ -1,5 +1,7 @@
 <?php
 
+if (!defined('ABSPATH')) exit; // Exit if accessed directly
+
 use WP_Statistics\Components\View;
 
 ?>
@@ -17,7 +19,8 @@ use WP_Statistics\Components\View;
     }
     View::load("components/objects/no-data", [
         'url'   => $data['url'],
-        'title' => $title
+        'title' => $title,
+        'date'  => $filters['date'] ?? null
     ]);
     ?>
 <?php endif; ?>

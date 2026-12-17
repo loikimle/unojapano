@@ -7,7 +7,7 @@
  * @since 4.0.0
  */
 
-defined( 'ABSPATH' ) || die( 'Cheatin\' uh?' );
+defined( 'ABSPATH' ) || die( 'Cheating uh?' );
 
 class HMWP_Models_Cookies {
 
@@ -34,10 +34,10 @@ class HMWP_Models_Cookies {
 			global $blog_id;
 			ms_cookie_constants();
 
-			// Set current site path
+			//Set current site path
 			$site_path = wp_parse_url( get_site_url( $blog_id ), PHP_URL_PATH );
 
-			// Is path based and path exists
+			//is path based and path exists
 			if ( ! is_subdomain_install() || is_string( $site_path ) && trim( $site_path, '/' ) ) {
 				$this->_admin_cookie_path = SITECOOKIEPATH;
 			} else {
@@ -60,8 +60,8 @@ class HMWP_Models_Cookies {
 	/**
 	 * Set the cookies for saving posts process
 	 *
-	 * @param  string  $location
-	 * @param  int  $post_id
+	 * @param string $location
+	 * @param int $post_id
 	 *
 	 * @return string
 	 */
@@ -78,9 +78,9 @@ class HMWP_Models_Cookies {
 	}
 
 	/**
-	 * Check if the authentication cookie is set and return its value.
+	 * Get the test cookie
 	 *
-	 * @return bool|string The value of the authentication cookie if set, otherwise false.
+	 * @return bool
 	 */
 	public function testCookies() {
 		$secure = is_ssl();
@@ -90,21 +90,36 @@ class HMWP_Models_Cookies {
 			$auth_cookie_name = AUTH_COOKIE;
 		}
 
-		return ( isset( $_COOKIE[ $auth_cookie_name ] ) && $_COOKIE[ $auth_cookie_name ] );
+		return ( isset( $_COOKIE[ $auth_cookie_name ] ) && $_COOKIE[ $auth_cookie_name ] ); //phpcs:ignore
 	}
 
 	/**
-	 * Sets authentication cookies for the current path based on the current user's ID.
+	 * Set the secured current path for the plugin cookies
 	 *
-	 * @return bool True if the cookies are set and verified, false otherwise.
+	 * @return bool
 	 */
 	public function setCookiesCurrentPath() {
 		global $current_user;
 
 		if ( $current_user->ID ) {
-			wp_set_auth_cookie( $current_user->ID );
+			// Reuse the current session token so re-issuing the cookie for the
+			// new path doesn't rotate it and invalidate nonces already on the page.
+			$token    = wp_get_session_token();
+			$remember = false;
+			if ( $token ) {
+				$session = WP_Session_Tokens::get_instance( $current_user->ID )->get( $token );
+				// Keep a remember-me login long-lived instead of dropping it to a session cookie
+				if ( ! empty( $session['expiration'] ) && ( (int) $session['expiration'] - time() ) > ( 3 * DAY_IN_SECONDS ) ) {
+					$remember = true;
+				}
+			}
+			wp_set_auth_cookie( $current_user->ID, $remember, '', $token );
 
 			if ( $this->testCookies() ) {
+
+				//trigger action after apply the cookies
+				do_action( 'hmwp_cookies_changes' );
+
 				return true;
 			}
 		}
@@ -113,7 +128,7 @@ class HMWP_Models_Cookies {
 	}
 
 	/**
-	 * Sets a test cookie to check if cookies are supported in the user's browser.
+	 * Add the test cookie in the login form
 	 *
 	 * @return void
 	 */
@@ -137,8 +152,8 @@ class HMWP_Models_Cookies {
 	/**
 	 * Set the plugin cookies for the custom admin path
 	 *
-	 * @param  string  $auth_cookie
-	 * @param  int  $expire
+	 * @param string $auth_cookie
+	 * @param int $expire
 	 *
 	 * @return void
 	 */
@@ -173,8 +188,8 @@ class HMWP_Models_Cookies {
 	/**
 	 * Set the login cookie for the custom path
 	 *
-	 * @param  string  $logged_in_cookie
-	 * @param  int  $expire
+	 * @param string $logged_in_cookie
+	 * @param int $expire
 	 *
 	 * @return void
 	 */
@@ -209,13 +224,13 @@ class HMWP_Models_Cookies {
 	 * Check if the current user IP is always the same
 	 * If not, request a relogin
 	 *
-	 * @param  array  $response
+	 * @param array $response
 	 *
 	 * @return array
 	 */
 	public function checkLoggedIP( $response ) {
 		if ( isset( $_SERVER['REMOTE_ADDR'] ) && isset( $_COOKIE['wordpress_logged_address'] ) ) {
-			if ( md5( $_SERVER['REMOTE_ADDR'] ) <> $_COOKIE['wordpress_logged_address'] ) {
+			if ( md5( $_SERVER['REMOTE_ADDR'] ) <> $_COOKIE['wordpress_logged_address'] ) { //phpcs:ignore
 				global $current_user;
 				$current_user->ID          = null;
 				$response['wp-auth-check'] = false;
@@ -226,9 +241,7 @@ class HMWP_Models_Cookies {
 	}
 
 	/**
-	 * Clears the plugin cookies for both the custom admin path and plugin path.
-	 *
-	 * @return void
+	 * Clean the user cookies on logout
 	 */
 	public function setCleanCookie() {
 
@@ -302,5 +315,161 @@ class HMWP_Models_Cookies {
 
 		return COOKIE_DOMAIN;
 	}
+
+	/**
+	 * Checks if the logged-in cookie is valid and determines the user's logged-in status.
+	 *
+	 * @return bool|false|string Returns the cookie validation result or false if the user is not logged in or ineligible contexts.
+	 */
+	public function isLoggedInCookie() {
+
+		// If pluggable is already available, use the canonical check.
+		if ( function_exists( 'is_user_logged_in' ) ) {
+			return is_user_logged_in();
+		}
+
+		// Ensure cookie constants if possible (default-constants.php).
+		if ( ! defined( 'LOGGED_IN_COOKIE' ) && function_exists( 'wp_cookie_constants' ) ) {
+			// A network sets its own cookie paths first, as WordPress does
+			if ( is_multisite() && function_exists( 'ms_cookie_constants' ) ) {
+				ms_cookie_constants();
+			}
+			wp_cookie_constants();
+		}
+
+		// Most reliable if constant exists.
+		if ( defined( 'LOGGED_IN_COOKIE' ) && ! empty( $_COOKIE[ LOGGED_IN_COOKIE ] ) ) {
+			if ( self::isAuthCookieShape( $_COOKIE[ LOGGED_IN_COOKIE ] ) ) { //phpcs:ignore
+				return true;
+			}
+		}
+
+		// Your custom cookie (if you use it). It holds a copy of the logged in cookie
+		if ( defined( 'HMWP_LOGGED_IN_COOKIE' ) && ! empty( $_COOKIE[ HMWP_LOGGED_IN_COOKIE . 'login' ] ) ) {
+			if ( self::isAuthCookieShape( $_COOKIE[ HMWP_LOGGED_IN_COOKIE . 'login' ] ) ) { //phpcs:ignore
+				return true;
+			}
+		}
+
+		// Fallback for very early bootstrap / edge cases:
+		// Multisite + normal installs use wordpress_logged_in_{hash}.
+		foreach ( $_COOKIE as $name => $val ) {
+			if ( $val === '' ) {
+				continue;
+			}
+
+			if ( strpos( $name, 'wordpress_logged_in_' ) === 0 && self::isAuthCookieShape( $val ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Logged-in check for the early firewall and brute force gates.
+	 * Verified by signature once pluggable.php is loaded, shape-only before that.
+	 *
+	 * @return bool
+	 */
+	public function isLoggedInRequest() {
+
+		if ( function_exists( 'wp_validate_auth_cookie' ) ) {
+			return $this->isValidLoggedInCookie();
+		}
+
+		return $this->isLoggedInCookie();
+	}
+
+	/**
+	 * Before pluggable.php a logged-in cookie can't be verified. Re-run the
+	 * callback at plugins_loaded instead and report that it was deferred.
+	 *
+	 * @param  callable  $callback
+	 *
+	 * @return bool True when the caller should stop and wait for the deferred run
+	 */
+	public function deferUntilVerified( $callback ) {
+
+		if ( did_action( 'plugins_loaded' ) || function_exists( 'wp_validate_auth_cookie' ) ) {
+			return false;
+		}
+
+		if ( ! $this->isLoggedInCookie() ) {
+			return false;
+		}
+
+		add_action( 'plugins_loaded', $callback, -9999 );
+
+		return true;
+	}
+
+	/**
+	 * Validate the logged-in cookie signature with WordPress without setting the current user
+	 *
+	 * @return bool
+	 */
+	public function isValidLoggedInCookie() {
+
+		if ( ! function_exists( 'wp_validate_auth_cookie' ) ) {
+			return false;
+		}
+
+		if ( ! defined( 'LOGGED_IN_COOKIE' ) && function_exists( 'wp_cookie_constants' ) ) {
+			// A network sets its own cookie paths first, as WordPress does
+			if ( is_multisite() && function_exists( 'ms_cookie_constants' ) ) {
+				ms_cookie_constants();
+			}
+			wp_cookie_constants();
+		}
+
+		$names = array();
+		if ( defined( 'LOGGED_IN_COOKIE' ) ) {
+			$names[] = LOGGED_IN_COOKIE;
+		}
+		if ( defined( 'HMWP_LOGGED_IN_COOKIE' ) ) {
+			$names[] = HMWP_LOGGED_IN_COOKIE . 'login';
+		}
+
+		foreach ( $_COOKIE as $name => $value ) {
+			if ( ! is_string( $value ) || $value === '' ) {
+				continue;
+			}
+
+			if ( in_array( $name, $names, true ) || strpos( $name, 'wordpress_logged_in_' ) === 0 ) {
+				if ( wp_validate_auth_cookie( $value, 'logged_in' ) ) { //phpcs:ignore
+					return true;
+				}
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Check that a cookie value has the shape of a WordPress auth cookie
+	 *
+	 * Runs before pluggable.php, so the cookie is rejected on shape, not validated.
+	 *
+	 * @param  mixed  $value  The cookie value to check
+	 *
+	 * @return bool
+	 */
+	private static function isAuthCookieShape( $value ) {
+
+		if ( ! is_string( $value ) || $value === '' ) {
+			return false;
+		}
+
+		// WordPress stores username|expiration|token|hmac
+		$parts = explode( '|', $value );
+
+		if ( count( $parts ) !== 4 ) {
+			return false;
+		}
+
+		return ( is_numeric( $parts[1] ) && (int) $parts[1] > time() );
+	}
+
 
 }

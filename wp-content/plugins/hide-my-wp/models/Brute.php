@@ -8,7 +8,7 @@
  * @since 4.2.0
  */
 
-defined( 'ABSPATH' ) || die( 'Cheatin\' uh?' );
+defined( 'ABSPATH' ) || die( 'Cheating uh?' );
 
 class HMWP_Models_Brute {
 
@@ -19,6 +19,10 @@ class HMWP_Models_Brute {
 	public function getName() {
 		if ( HMWP_Classes_Tools::getOption( 'brute_use_math' ) ) {
 			return 'Math';
+		}
+
+		if ( HMWP_Classes_Tools::getOption( 'brute_use_turnstile' ) ) {
+			return 'Turnstile';
 		}
 
 		if ( HMWP_Classes_Tools::getOption( 'brute_use_google_enterprise' ) ) {
@@ -35,9 +39,21 @@ class HMWP_Models_Brute {
 	}
 
 	/**
+	 * Generate a unique Request ID for this request.
+	 *
+	 * @return false|string
+	 */
+	public function getRid() {
+		/** @var HMWP_Models_Firewall_Threats $threats */
+		$threats = HMWP_Classes_ObjController::getClass( 'HMWP_Models_Firewall_Threats' );
+
+		return $threats->getRid();
+	}
+
+	/**
 	 * Get the name of the active Brute Force protection
 	 *
-	 * @return HMWP_Models_Bruteforce_Math|HMWP_Models_Bruteforce_GoogleV2|HMWP_Models_Bruteforce_GoogleV3 of the selected Brute Force protection type
+	 * @return false|object of the selected Brute Force protection type
 	 *
 	 * @throws Exception
 	 */
@@ -45,6 +61,7 @@ class HMWP_Models_Brute {
 
 		// Get the active Brute Force name
 		if ( ! $this->getName() ) {
+
 			return HMWP_Classes_ObjController::getClass( 'HMWP_Models_Bruteforce_Math' );
 		}
 
@@ -54,7 +71,7 @@ class HMWP_Models_Brute {
 	/**
 	 * Process the brute call
 	 *
-	 * @param  string  $action  'check_ip', 'clear_ip', or 'failed_attempt'
+	 * @param string $action 'check_ip', 'clear_ip', or 'failed_attempt'
 	 *
 	 * @return array|mixed
 	 * @throws Exception
@@ -75,11 +92,11 @@ class HMWP_Models_Brute {
 
 				$response['status'] = ( $response['status'] ?? 'ok' );
 
-				// Never block login from whitelisted IPs
-				if ( HMWP_Classes_Tools::isWhitelistedIP( $ip ) ) {
+				// Never block login from whitelisted IPs (an unknown visitor behind a proxy is not the server)
+				if ( ! HMWP_Classes_ObjController::getClass( 'HMWP_Models_Firewall_Server' )->isUnknownIp() && HMWP_Classes_ObjController::getClass( 'HMWP_Models_Firewall_Rules' )->isWhitelistedIP( $ip ) ) {
 					$response['status'] = 'whitelist';
-				}elseif ( HMWP_Classes_Tools::isBlacklistedIP( $ip ) ) {
-					// Check if the IP address is already banned by the admin
+				} elseif ( HMWP_Classes_ObjController::getClass( 'HMWP_Models_Firewall_Rules' )->isBlacklistedIP( $ip ) ) {
+					// Check if the admin already bans the IP address
 					$response['status'] = 'blocked';
 				}
 
@@ -87,37 +104,107 @@ class HMWP_Models_Brute {
 
 			case 'failed_attempt':
 
-				// Get attempts
-				$attempts = (int) ( $response['attempts'] ?? 1 );
+				/** @var HMWP_Models_Bruteforce_Database $database */
+				$database = HMWP_Classes_ObjController::getClass( 'HMWP_Models_Bruteforce_Database' );
+				/** @var HMWP_Models_Firewall_Rules $firewallRules */
+				$firewallRules = HMWP_Classes_ObjController::getClass( 'HMWP_Models_Firewall_Rules' );
 
-				// If reached the maximum number of fail attempts
-				if ( ! HMWP_Classes_Tools::isWhitelistedIP( $ip ) &&
-				     $attempts >= HMWP_Classes_Tools::getOption( 'brute_max_attempts' ) ) {
+				$blocked = false;
+				$limit   = false;
 
-					// Block current IP address
-					$this->blockIp( $ip );
+				// One request at a time counts for this IP, on the record as it is saved now
+				$lock = $database->lock( $ip );
 
-					// Show blocked message
+				try {
+
+					if ( ! $response = $database->getFresh( $ip ) ) {
+						$response = array();
+					}
+
+					// Get attempts
+					$attempts    = (int) ( $response['attempts'] ?? 1 );
+					$whitelisted = $firewallRules->isWhitelistedIP( $ip );
+
+					if ( ! $whitelisted && ( $response['status'] ?? 'ok' ) == 'blocked' ) {
+
+						// The IP is blocked already, the record stays as it is
+						$blocked = true;
+
+					} elseif ( ! $whitelisted && $attempts >= HMWP_Classes_Tools::getOption( 'brute_max_attempts' ) ) {
+
+						// If reached the maximum number of fail attempts
+						if ( ! $firewallRules->checkWhitelistRule( 'BF_LOGIN_EXCEEDED' ) ) {
+							// Block the current IP address
+							$this->saveBlockedIp( $ip, $response );
+
+							$blocked = true;
+							$limit   = true;
+						}
+
+					} else {
+
+						// Increase fail attempts
+						$attempts = $attempts + 1;
+
+						// Save the attempt in database for this IP address
+						$response['ip']       = $ip;
+						$response['attempts'] = $attempts;
+						$response['status']   = 'ok';
+
+						$database->save( $ip, $response );
+
+					}
+
+				} finally {
+					$database->unlock( $lock );
+				}
+
+				if ( $limit ) {
+
+					$this->logBlockedIp( $ip );
+
+					do_action( 'hmwp_threat_detected', array(
+						'code'    => 'BF_LOGIN_EXCEEDED',
+						'area'    => 'login',
+					) );
+
+				}
+
+				if ( $blocked ) {
+					// Show a blocked message
 					$this->bruteForceBlock();
-
-				} else {
-
-					// Increase fail attempts
-					$attempts = $attempts + 1;
-
-					// Save the attempt in database for this IP address
-					$response['ip'] = $ip;
-					$response['attempts'] = $attempts;
-					$response['status']   = 'ok';
-
-					HMWP_Classes_ObjController::getClass( 'HMWP_Models_Bruteforce_Database' )->save( $ip, $response );
 				}
 
 				break;
 
 			case 'clear_ip':
 
-				HMWP_Classes_ObjController::getClass( 'HMWP_Models_Bruteforce_Database' )->delete( $ip );
+				/** @var HMWP_Models_Bruteforce_Database $database */
+				$database = HMWP_Classes_ObjController::getClass( 'HMWP_Models_Bruteforce_Database' );
+
+				$blocked = false;
+
+				$lock = $database->lock( $ip );
+
+				try {
+
+					$saved = $database->getFresh( $ip );
+
+					// A blocked IP stays blocked until the ban ends, a good login doesn't remove the ban
+					if ( is_array( $saved ) && ( $saved['status'] ?? 'ok' ) == 'blocked' && ! HMWP_Classes_ObjController::getClass( 'HMWP_Models_Firewall_Rules' )->isWhitelistedIP( $ip ) ) {
+						$blocked = true;
+					} else {
+						$database->delete( $ip );
+					}
+
+				} finally {
+					$database->unlock( $lock );
+				}
+
+				if ( $blocked ) {
+					// Show a blocked message
+					$this->bruteForceBlock();
+				}
 
 				break;
 
@@ -136,22 +223,81 @@ class HMWP_Models_Brute {
 	 */
 	public function blockIp( $ip ) {
 
-		// Get current IP info from database
-		if ( ! $response = HMWP_Classes_ObjController::getClass( 'HMWP_Models_Bruteforce_Database' )->get( $ip ) ) {
+		// 127.0.0.1 is the server itself or the placeholder every unknown visitor shares, never ban it
+		if ( in_array( $ip, array( '127.0.0.1', '::1' ), true ) ) {
+			return;
+		}
+
+		/** @var HMWP_Models_Bruteforce_Database $database */
+		$database = HMWP_Classes_ObjController::getClass( 'HMWP_Models_Bruteforce_Database' );
+
+		// One request at a time changes the record of this IP
+		$lock = $database->lock( $ip );
+
+		try {
+			$this->saveBlockedIp( $ip, $database->getFresh( $ip ) );
+		} finally {
+			$database->unlock( $lock );
+		}
+
+		$this->logBlockedIp( $ip );
+
+	}
+
+	/**
+	 * Save the IP as blocked, with the attempts counted so far
+	 *
+	 * @param string $ip
+	 * @param array|false $response The saved record of this IP
+	 *
+	 * @return void
+	 * @throws Exception
+	 */
+	private function saveBlockedIp( $ip, $response ) {
+
+		// 127.0.0.1 is the server itself or the placeholder every unknown visitor shares, never ban it
+		if ( in_array( $ip, array( '127.0.0.1', '::1' ), true ) ) {
+			return;
+		}
+
+		if ( ! is_array( $response ) ) {
 			$response = array();
 		}
 
 		// Get the attempts
 		$attempts = (int) ( $response['attempts'] ?? 1 );
 
+		/** @var HMWP_Models_Firewall_Server $server */
+		$server = HMWP_Classes_ObjController::getClass( 'HMWP_Models_Firewall_Server' );
+
 		// Add all the info needed for this IP address
 		$response['ip']       = $ip;
-		$response['headers']  = json_encode( HMWP_Classes_ObjController::getClass( 'HMWP_Controllers_Firewall' )->getServerVariableIPs() );
+		$response['headers']  = json_encode( $server->getServerVariableIPs() );
 		$response['attempts'] = $attempts;
 		$response['status']   = 'blocked';
 
 		// Save the info into database
 		HMWP_Classes_ObjController::getClass( 'HMWP_Models_Bruteforce_Database' )->save( $ip, $response );
+
+	}
+
+	/**
+	 * Log the blocked IP if the Events Log is active
+	 *
+	 * @param string $ip
+	 *
+	 * @return void
+	 * @throws Exception
+	 */
+	private function logBlockedIp( $ip ) {
+
+		if ( in_array( $ip, array( '127.0.0.1', '::1' ), true ) ) {
+			return;
+		}
+
+		if ( HMWP_Classes_Tools::getOption( 'hmwp_activity_log' ) ) {
+			HMWP_Classes_ObjController::getClass( 'HMWP_Models_EventsLog' )->save( 'block_ip', array( 'ip' => $ip ) );
+		}
 
 	}
 
@@ -181,19 +327,57 @@ class HMWP_Models_Brute {
 	 */
 	public function bruteForceBlock() {
 
-		do_action( 'hmwp_kill_login', HMWP_Classes_ObjController::getClass( 'HMWP_Models_Bruteforce_IpAddress' )->getIp() );
+		// Avoid showing load_textdomain_just_in_time on block page
+		global $wp_actions;
+		$wp_actions['after_setup_theme'] = 1;
 
-		wp_ob_end_flush_all();
-		wp_die( HMWP_Classes_Tools::getOption( 'hmwp_brute_message' ), esc_html( 'IP Blocked by' . ' ' . HMWP_Classes_Tools::getOption( 'hmwp_plugin_name' ) ), array( 'response' => 403 ) );
+		// Load the Multilingual support for frontend
+		HMWP_Classes_Tools::loadMultilanguage();
+
+		// Get current IP
+		$ip      = HMWP_Classes_ObjController::getClass( 'HMWP_Models_Bruteforce_IpAddress' )->getIp();
+		$rid     = $this->getRid();
+		$name    = __( 'Brute Force Protection', 'hide-my-wp' );
+		$message = (string) HMWP_Classes_Tools::getOption( 'hmwp_brute_message' );
+
+		$uri  = isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : ''; //phpcs:ignore
+		$path = (string) wp_parse_url( $uri, PHP_URL_PATH );
+		if ( $path === '' ) {
+			$path = '/';
+		}
+
+		// Trim and sanitize displayed path
+		$path = wp_strip_all_tags( $path );
+		if ( strlen( $path ) > 120 ) {
+			$path = substr( $path, 0, 120 ) . '...';
+		}
+
+		// Set threat as prevented
+		add_filter( 'hmwp_threat_prevented', '__return_true');
+
+		/** @var HMWP_Controllers_Firewall $firewall */
+		$firewall = HMWP_Classes_ObjController::getClass( 'HMWP_Controllers_Firewall' );
+		$firewall->renderFirewallBlockPage( array(
+			'title'      => esc_html__( 'This IP was blocked for security reasons', 'hide-my-wp' ),
+			'message'     => esc_html( $message ),
+			'name'        => esc_html( $name),
+			'ip'          => esc_attr( $ip ),
+			'path'        => esc_attr( $path ),
+			'rid'         => esc_attr( $rid ),
+			'statusCode'  => 403,
+		) );
+
+		exit;
+
 	}
 
 	/**
 	 * Process the IP and call Brute Force
 	 *
-	 * @deprecated since 8.2
-	 *
 	 * @return void
 	 * @throws Exception
+	 * @deprecated since 8.2
+	 *
 	 */
 	public function brute_call( $action = 'check_ip' ) {
 		$this->processIp( $action );

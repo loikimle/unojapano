@@ -13,17 +13,16 @@ if ( ! defined( 'ABSPATH' ) ) {
 $editor_args = array(
 	'wpautop'       => false, // use wpautop ?
 	'media_buttons' => true, // show insert/upload button(s).
-	'textarea_name' => $id . '_' . $endpoint . '[content]', // set the textarea name to something different, square brackets [] can be used here.
-	'textarea_rows' => 7, // rows="..." .
+	'textarea_rows' => 10, // rows="..." .
 	'tabindex'      => '',
 	'editor_css'    => '', // intended for extra styles for both visual and HTML editors buttons, needs to include the <style> tags, can use "scoped".
 	'editor_class'  => '', // add extra class(es) to the editor textarea.
 	'teeny'         => false, // output the minimal editor config used in Press This.
 	'dfw'           => false, // replace the default fullscreen with DFW (needs specific DOM elements and css).
-	'tinymce'       => true, // load TinyMCE, can be used to pass settings directly to TinyMCE using an array().
 	'quicktags'     => true, // load Quicktags, can be used to pass settings directly to Quicktags using an array().
 );
 
+$options['modify_default_content'] = isset( $options['modify_default_content'] ) ? ur_string_to_bool( $options['modify_default_content'] ) : false;
 ?>
 
 <div class="urcma-endpoint-content" id="<?php echo $endpoint; ?>">
@@ -133,33 +132,114 @@ $editor_args = array(
 				</td>
 			</tr>
 
-			<!-- Check to see if the endpoint is default or other plugin endpoint and place the override content settings-->
-			<?php if ( urcma_is_default_item( $endpoint ) || urcma_is_plugin_item( $endpoint ) ) : ?>
-				<tr>
-					<th>
-						<label class="ur-label" for="<?php echo $id . '_' . $endpoint; ?>_override_content"><?php echo __( 'Override Endpoint Content', 'user-registration-customize-my-account' ); ?></label>
-						<span class="user-registration-help-tip" data-tip="<?php esc_attr_e( 'Override endpoint content for "My Account" menu option', 'user-registration-customize-my-account' ); ?>"></span>
-					</th>
-					<td>
-						<input id="<?php echo $id . '_' . $endpoint; ?>_override_content" type="checkbox" class="override-content-select" name="<?php echo $id . '_' . $endpoint; ?>[override_content]" <?php checked( ( isset(  $options['override_content'] ) && "on" === $options['override_content'] ) ? true : false );?>>
-					</td>
-				</tr>
-			<?php endif; ?>
-
+			<?php if ( 'dashboard' === $endpoint ) { ?>
 			<tr>
 				<th>
-					<label class="ur-label"><?php echo __( 'Endpoint custom content', 'user-registration-customize-my-account' ); ?></label>
+					<label class="ur-label" for="<?php echo $id . '_' . $endpoint; ?>_usr_roles">
+						<?php
+						echo __(
+							'Modify default content',
+							'user-registration-customize-my-account'
+						);
+						?>
+					</label>
 					<span class="user-registration-help-tip" data-tip="
 						<?php
 						esc_attr_e(
-							'Custom endpoint content. Leave it black to use default content.',
+							'Modify default content of the ednpoint.',
 							'user-registration-customize-my-account'
 						)
 						?>
 							" ></span>
 				</th>
 				<td>
-					<div class="editor"><?php wp_editor( stripslashes( $options['content'] ), $id . '_' . $endpoint . '_content', $editor_args ); ?></div>
+				<div class="user-registration-switch">
+					<input name="<?php echo $id . '_' . $endpoint; ?>[modify_default_content]" id="<?php echo $id . '_' . $endpoint; ?>_modify_default_content" type="checkbox" class="user-registration-switch__control urcma-modify-default-content" <?php echo esc_attr( checked( true, ur_string_to_bool( isset( $options['modify_default_content'] ) ? $options['modify_default_content'] : false ), false ) ); ?> >
+				</div>
+				</td>
+			</tr>
+				<?php
+				$editor_args['textarea_name'] = $id . '_' . $endpoint . '[modified_default_content]';
+				$modified_content             = '';
+				if ( ! isset( $options['modify_default_content'] ) || ( isset( $options['modify_default_content'] ) && ! $options['modify_default_content'] ) ) {
+					$modified_content = 'display:none;';
+				}
+				?>
+
+			<tr style="<?php echo $modified_content; ?>">
+				<th>
+					<label class="ur-label"><?php echo __( 'Endpoint content', 'user-registration-customize-my-account' ); ?></label>
+					<span class="user-registration-help-tip" data-tip="
+						<?php
+						esc_attr_e(
+							'Default endpoint content. Modify this to modify default content.',
+							'user-registration-customize-my-account'
+						)
+						?>
+							" ></span>
+				</th>
+				<td>
+					<?php
+					if ( ! isset( $options['modified_default_content'] ) ) {
+						ob_start();
+						include UR_ABSPATH . 'templates/myaccount/dashboard.php';
+						$options['modified_default_content'] = ob_get_clean();
+					}
+					?>
+					<div class="editor urcma-modified-content"><?php wp_editor( stripslashes( $options['modified_default_content'] ), $id . '_' . $endpoint . '_modified_default_content', $editor_args ); ?></div>
+				</td>
+			</tr>
+			<?php } ?>
+
+			<?php
+				$modify_default_enable = '';
+			if ( 'dashboard' === $endpoint && isset( $options['modify_default_content'] ) && $options['modify_default_content'] ) {
+				$modify_default_enable = 'display: none;';
+			}
+			?>
+
+			<!-- Check to see if the endpoint is default or other plugin endpoint and place the override content settings-->
+			<?php if ( urcma_is_default_item( $endpoint ) || urcma_is_plugin_item( $endpoint ) ) : ?>
+				<?php
+				$custom_content_postion = 'bottom';
+				if ( isset( $options['custom_content_postion'] ) ) {
+					$custom_content_postion = $options['custom_content_postion'];
+				} elseif ( isset( $options['override_content'] ) && 'on' === $options['override_content'] ) {
+					$custom_content_postion = 'override';
+				}
+				?>
+			<tr style="<?php echo $modify_default_enable; ?>">
+				<th>
+					<label class="ur-label" for="<?php echo $id . '_' . $endpoint; ?>_custom_content_postion"><?php echo __( 'Custom content placement', 'user-registration-customize-my-account' ); ?></label>
+					<span class="user-registration-help-tip" data-tip="<?php esc_attr_e( 'Custom endpoint content display position', 'user-registration-customize-my-account' ); ?>"></span>
+				</th>
+				<td>
+					<select name="<?php echo $id . '_' . $endpoint; ?>[custom_content_postion]" id="<?php echo $id . '_' . $endpoint; ?>_custom_content_postion" class="urcma-custom-content-placement">
+						<option value="override" <?php selected( 'override' === $custom_content_postion, true ); ?>><?php esc_html_e( 'Override default content', 'user-registration-customize-my-account' ); ?></option>
+						<option value="top" <?php selected( 'top' === $custom_content_postion, true ); ?>><?php esc_html_e( 'Before default content', 'user-registration-customize-my-account' ); ?></option>
+						<option value="bottom" <?php selected( 'bottom' === $custom_content_postion, true ); ?>><?php esc_html_e( 'After default content', 'user-registration-customize-my-account' ); ?></option>
+					</select>
+				</td>
+			</tr>
+			<?php endif; ?>
+
+			<tr style="<?php echo $modify_default_enable; ?>">
+				<th>
+					<label class="ur-label"><?php echo __( 'Endpoint custom content', 'user-registration-customize-my-account' ); ?></label>
+					<span class="user-registration-help-tip" data-tip="
+						<?php
+						esc_attr_e(
+							'Custom endpoint content. Leave it blank to use default content.',
+							'user-registration-customize-my-account'
+						)
+						?>
+							" ></span>
+				</th>
+				<td>
+					<?php
+						$editor_args['textarea_name'] = $id . '_' . $endpoint . '[content]';
+					?>
+					<div class="editor urcma-custom-content"><?php wp_editor( stripslashes( $options['content'] ), $id . '_' . $endpoint . '_content', $editor_args ); ?></div>
 				</td>
 			</tr>
 

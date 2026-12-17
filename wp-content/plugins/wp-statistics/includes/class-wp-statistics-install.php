@@ -2,6 +2,8 @@
 
 namespace WP_STATISTICS;
 
+if (!defined('ABSPATH')) exit; // Exit if accessed directly
+
 use WP_Statistics\Service\Database\Managers\TableHandler;
 
 /**
@@ -181,13 +183,15 @@ class Install
     /**
      * Remove Table On Delete Blog WordPress
      *
+     * @deprecated 14.17.0 Kept for code that still calls it. The `wpmu_drop_tables` filter is handled by
+     *             \WP_Statistics\Core\Operations\Loader::removeTableOnDeleteBlog().
+     *
      * @param $tables
      * @return array
      */
     public function remove_table_on_delete_blog($tables)
     {
-        $tables[] = array_merge($tables, DB::table('all'));
-        return $tables;
+        return \WP_Statistics\Core\Operations\Loader::addSiteTables($tables);
     }
 
     /**
@@ -236,7 +240,7 @@ class Install
                     jQuery(document).ready(function () {
 
                         // Check Page is complete Loaded
-                        jQuery(window).load(function () {
+                        jQuery(window).on('load', function () {
                             jQuery("#wp-statistics-update-page-area").fadeIn(2000);
                             jQuery("#wp-statistics-update-page-area button.notice-dismiss").hide();
                         });
@@ -247,7 +251,7 @@ class Install
                             //Complete Progress
                             let wps_end_progress = `<div id="wps_end_process" style="display:none;">`;
                             wps_end_progress += `<p>`;
-                            wps_end_progress += `<?php esc_html__('Database Upgrade Completed Successfully!', 'wp-statistics'); ?>`;
+                            wps_end_progress += <?php echo wp_json_encode(esc_html__('Database Upgrade Completed Successfully!', 'wp-statistics')); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>;
                             wps_end_progress += `</p>`;
                             wps_end_progress += `</div>`;
                             wps_end_progress += `<button type="button" class="notice-dismiss"><span class="screen-reader-text">Dismiss this notice.</span></button>`;
@@ -297,9 +301,9 @@ class Install
 
                             // Added Progress Html
                             let wps_progress = `<div id="wps_process_upgrade" style="display:none;"><p>`;
-                            wps_progress += `<?php esc_html_e('Please don\'t close the browser window until the database operation was completed.', 'wp-statistic'); ?>`;
+                            wps_progress += <?php echo wp_json_encode(esc_html__('Please don\'t close the browser window until the database operation was completed.', 'wp-statistics')); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>;
                             wps_progress += `</p><p><b>`;
-                            wps_progress += `<?php echo esc_html_e('Item processed', 'wp-statistics'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>`;
+                            wps_progress += <?php echo wp_json_encode(esc_html__('Item processed', 'wp-statistics')); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>;
                             wps_progress += ` : <span id="wps_num_page_process">0</span> / <?php echo esc_html(number_format(self::get_require_number_update())); ?> &nbsp;<span class="wps-text-warning">(<span id="wps_num_percentage">0</span>%)</span></b></p>`;
                             wps_progress += '<p><progress id="wps_upgrade_html_progress" value="0" max="100" style="height: 20px;width: 100%;"></progress></p></div>';
 

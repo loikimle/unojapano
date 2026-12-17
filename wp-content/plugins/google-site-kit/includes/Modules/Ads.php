@@ -6,6 +6,8 @@
  * @copyright 2024 Google LLC
  * @license   https://www.apache.org/licenses/LICENSE-2.0 Apache License 2.0
  * @link      https://sitekit.withgoogle.com
+ *
+ * phpcs:disable PHPCS.Commenting.RequireDocTagDescription -- Pre-existing violations; tracked for follow-up cleanup.
  */
 
 namespace Google\Site_Kit\Modules;
@@ -16,6 +18,7 @@ use Google\Site_Kit\Core\Assets\Assets;
 use Google\Site_Kit\Core\Assets\Script;
 use Google\Site_Kit\Core\Assets\Script_Data;
 use Google\Site_Kit\Core\Authentication\Authentication;
+use Google\Site_Kit\Core\Intents\Intents;
 use Google\Site_Kit\Core\Modules\Module;
 use Google\Site_Kit\Core\Modules\Module_Settings;
 use Google\Site_Kit\Core\Modules\Module_With_Assets;
@@ -35,6 +38,7 @@ use Google\Site_Kit\Core\Site_Health\Debug_Data;
 use Google\Site_Kit\Core\Storage\Options;
 use Google\Site_Kit\Core\Storage\User_Options;
 use Google\Site_Kit\Core\Util\Plugin_Status;
+use Google\Site_Kit\Modules\Ads\Ads_Conversion_Tracking_Intent;
 use Google\Site_Kit\Modules\Ads\PAX_Config;
 use Google\Site_Kit\Modules\Ads\Settings;
 use Google\Site_Kit\Modules\Ads\Has_Tag_Guard;
@@ -42,13 +46,10 @@ use Google\Site_Kit\Modules\Ads\Tag_Matchers;
 use Google\Site_Kit\Modules\Ads\Web_Tag;
 use Google\Site_Kit\Core\Tags\Guards\Tag_Environment_Type_Guard;
 use Google\Site_Kit\Core\Tags\Guards\Tag_Verify_Guard;
-use Google\Site_Kit\Core\Util\Feature_Flags;
 use Google\Site_Kit\Core\Util\Method_Proxy_Trait;
 use Google\Site_Kit\Core\Util\URL;
 use Google\Site_Kit\Modules\Ads\AMP_Tag;
 use Google\Site_Kit\Core\Conversion_Tracking\Conversion_Tracking;
-use Google\Site_Kit\Core\Modules\Module_With_Inline_Data;
-use Google\Site_Kit\Core\Modules\Module_With_Inline_Data_Trait;
 use Google\Site_Kit\Core\Tracking\Feature_Metrics_Trait;
 use Google\Site_Kit\Core\Tracking\Provides_Feature_Metrics;
 
@@ -59,13 +60,12 @@ use Google\Site_Kit\Core\Tracking\Provides_Feature_Metrics;
  * @access private
  * @ignore
  */
-final class Ads extends Module implements Module_With_Inline_Data, Module_With_Assets, Module_With_Debug_Fields, Module_With_Scopes, Module_With_Settings, Module_With_Tag, Module_With_Deactivation, Module_With_Persistent_Registration, Provides_Feature_Metrics {
+final class Ads extends Module implements Module_With_Assets, Module_With_Debug_Fields, Module_With_Scopes, Module_With_Settings, Module_With_Tag, Module_With_Deactivation, Module_With_Persistent_Registration, Provides_Feature_Metrics {
 	use Module_With_Assets_Trait;
 	use Module_With_Scopes_Trait;
 	use Module_With_Settings_Trait;
 	use Module_With_Tag_Trait;
 	use Method_Proxy_Trait;
-	use Module_With_Inline_Data_Trait;
 	use Feature_Metrics_Trait;
 
 	/**
@@ -108,7 +108,6 @@ final class Ads extends Module implements Module_With_Inline_Data, Module_With_A
 	 */
 	public function register() {
 		$this->register_scopes_hook();
-		$this->register_inline_data();
 		$this->register_feature_metrics();
 
 		// Ads tag placement logic.
@@ -130,6 +129,7 @@ final class Ads extends Module implements Module_With_Inline_Data, Module_With_A
 	 */
 	public function register_persistent() {
 		add_filter( 'googlesitekit_inline_modules_data', fn ( $data ) => $this->persistent_inline_modules_data( $data ) );
+		add_action( 'googlesitekit_intents_register', $this->get_method_proxy( 'register_conversion_tracking_intent' ) );
 	}
 
 	/**
@@ -163,23 +163,17 @@ final class Ads extends Module implements Module_With_Inline_Data, Module_With_A
 						'googlesitekit-vendor',
 						'googlesitekit-api',
 						'googlesitekit-data',
+						'googlesitekit-feature-discovery',
 						'googlesitekit-modules',
 						'googlesitekit-notifications',
+						'googlesitekit-intents',
 						'googlesitekit-datastore-site',
 						'googlesitekit-datastore-user',
 						'googlesitekit-components',
 					),
 				)
 			),
-		);
-
-		if ( Feature_Flags::enabled( 'adsPax' ) ) {
-			$input                      = $this->context->input();
-			$is_googlesitekit_dashboard = 'googlesitekit-dashboard' === $input->filter( INPUT_GET, 'page' );
-			$is_ads_slug                = 'ads' === $input->filter( INPUT_GET, 'slug' );
-			$is_re_auth                 = $input->filter( INPUT_GET, 'reAuth' );
-
-			$assets[] = new Script_Data(
+			new Script_Data(
 				'googlesitekit-ads-pax-config',
 				array(
 					'global'        => '_googlesitekitPAXConfig',
@@ -193,65 +187,74 @@ final class Ads extends Module implements Module_With_Inline_Data, Module_With_A
 						return $config->get();
 					},
 				)
-			);
-			// Integrator should be included if either Ads module is connected already,
-			// or we are on the Ads module setup screen.
-			if (
-				current_user_can( Permissions::VIEW_AUTHENTICATED_DASHBOARD ) &&
-				(
-					// Integrator should be included if either:
-					// The Ads module is already connected.
-					$this->is_connected() ||
-					// Or the user is on the Ads module setup screen.
-					( ( ( is_admin() && $is_googlesitekit_dashboard ) && $is_ads_slug ) && $is_re_auth )
+			),
+		);
+
+		$input                      = $this->context->input();
+		$is_googlesitekit_dashboard = 'googlesitekit-dashboard' === $input->filter( INPUT_GET, 'page' ); // @phpstan-ignore siteKit.nonceVerification (Read-only; changes nothing on the site.)
+		$is_ads_slug                = 'ads' === $input->filter( INPUT_GET, 'slug' ); // @phpstan-ignore siteKit.nonceVerification (Read-only; changes nothing on the site.)
+		$is_re_auth                 = $input->filter( INPUT_GET, 'reAuth' ); // @phpstan-ignore siteKit.nonceVerification (Read-only; changes nothing on the site.)
+
+		// Integrator should be included if either Ads module is connected already,
+		// or we are on the Ads module setup screen.
+		if (
+			current_user_can( Permissions::VIEW_AUTHENTICATED_DASHBOARD ) &&
+			(
+				// Integrator should be included if either:
+				// The Ads module is already connected.
+				$this->is_connected() ||
+				// Or the user is on the Ads module setup screen.
+				( ( ( is_admin() && $is_googlesitekit_dashboard ) && $is_ads_slug ) && $is_re_auth )
+			)
+		) {
+			$assets[] = new Script(
+				'googlesitekit-ads-pax-integrator',
+				array(
+					// When updating, mirror the fixed version for google-pax-sdk in package.json.
+					'src'          => 'https://www.gstatic.com/pax/1.1.10/pax_integrator.js',
+					'execution'    => 'async',
+					'dependencies' => array(
+						'googlesitekit-ads-pax-config',
+						'googlesitekit-modules-data',
+					),
+					'version'      => null,
 				)
-			) {
-				$assets[] = new Script(
-					'googlesitekit-ads-pax-integrator',
-					array(
-						// When updating, mirror the fixed version for google-pax-sdk in package.json.
-						'src'          => 'https://www.gstatic.com/pax/1.1.10/pax_integrator.js',
-						'execution'    => 'async',
-						'dependencies' => array(
-							'googlesitekit-ads-pax-config',
-							'googlesitekit-modules-data',
-						),
-						'version'      => null,
-					)
-				);
-			}
+			);
 		}
 
 		return $assets;
 	}
 
 	/**
+	 * Registers the intent to set up Ads conversion tracking.
+	 *
+	 * @since 1.188.0
+	 *
+	 * @param Intents $intents Intents registry.
+	 */
+	protected function register_conversion_tracking_intent( Intents $intents ) {
+		$intents->register_intent( new Ads_Conversion_Tracking_Intent() );
+	}
+
+	/**
 	 * Populates module data needed independent of Ads module activation.
 	 *
 	 * @since 1.148.0
+	 * @since 1.190.0 Removed the WooCommerce plugin status, now provided via the base inline data.
 	 *
 	 * @param array $modules_data Inline modules data.
 	 * @return array Inline modules data.
 	 */
 	protected function persistent_inline_modules_data( $modules_data ) {
-		if ( ! Feature_Flags::enabled( 'adsPax' ) ) {
-			return $modules_data;
+		if ( empty( $modules_data[ self::MODULE_SLUG ] ) ) {
+			$modules_data[ self::MODULE_SLUG ] = array();
 		}
 
-		if ( empty( $modules_data['ads'] ) ) {
-			$modules_data['ads'] = array();
-		}
-
-		$active_wc  = class_exists( 'WooCommerce' );
 		$active_gla = defined( 'WC_GLA_VERSION' );
 
 		$gla_ads_conversion_action = get_option( 'gla_ads_conversion_action' );
 
-		$modules_data['ads']['plugins'] = array(
-			'woocommerce'             => array(
-				'active'    => $active_wc,
-				'installed' => $active_wc || Plugin_Status::is_plugin_installed( 'woocommerce/woocommerce.php' ),
-			),
+		$modules_data[ self::MODULE_SLUG ]['plugins'] = array(
 			'google-listings-and-ads' => array(
 				'active'       => $active_gla,
 				'installed'    => $active_gla || Plugin_Status::is_plugin_installed( 'google-listings-and-ads/google-listings-and-ads.php' ),
@@ -259,6 +262,8 @@ final class Ads extends Module implements Module_With_Inline_Data, Module_With_A
 				'conversionID' => is_array( $gla_ads_conversion_action ) ? $gla_ads_conversion_action['conversion_id'] : '',
 			),
 		);
+
+		$modules_data[ self::MODULE_SLUG ]['supportedConversionEvents'] = $this->conversion_tracking->get_supported_conversion_events();
 
 		return $modules_data;
 	}
@@ -272,13 +277,11 @@ final class Ads extends Module implements Module_With_Inline_Data, Module_With_A
 	 * @return array List of Google OAuth scopes.
 	 */
 	public function get_scopes() {
-		if ( Feature_Flags::enabled( 'adsPax' ) ) {
-			$granted_scopes = $this->authentication->get_oauth_client()->get_granted_scopes();
-			$options        = $this->get_settings()->get();
+		$granted_scopes = $this->authentication->get_oauth_client()->get_granted_scopes();
+		$options        = $this->get_settings()->get();
 
-			if ( in_array( self::SCOPE, $granted_scopes, true ) || ! empty( $options['extCustomerID'] ) ) {
-				return array( self::SCOPE, self::SUPPORT_CONTENT_SCOPE );
-			}
+		if ( in_array( self::SCOPE, $granted_scopes, true ) || ! empty( $options['extCustomerID'] ) ) {
+			return array( self::SCOPE, self::SUPPORT_CONTENT_SCOPE );
 		}
 
 		return array();
@@ -295,7 +298,7 @@ final class Ads extends Module implements Module_With_Inline_Data, Module_With_A
 		return array(
 			'slug'        => 'ads',
 			'name'        => _x( 'Ads', 'Service name', 'google-site-kit' ),
-			'description' => Feature_Flags::enabled( 'adsPax' ) ? __( 'Grow sales, leads or awareness for your business by advertising with Google Ads', 'google-site-kit' ) : __( 'Track conversions for your existing Google Ads campaigns', 'google-site-kit' ),
+			'description' => __( 'Grow sales, leads, or awareness for your business by advertising with Google Ads', 'google-site-kit' ),
 			'homepage'    => __( 'https://google.com/ads', 'google-site-kit' ),
 		);
 	}
@@ -323,16 +326,7 @@ final class Ads extends Module implements Module_With_Inline_Data, Module_With_A
 	 */
 	public function is_connected() {
 		$options = $this->get_settings()->get();
-
-		if ( Feature_Flags::enabled( 'adsPax' ) ) {
-			if ( empty( $options['conversionID'] ) && empty( $options['paxConversionID'] ) && empty( $options['extCustomerID'] ) ) {
-				return false;
-			}
-
-			return parent::is_connected();
-		}
-
-		if ( empty( $options['conversionID'] ) ) {
+		if ( empty( $options['conversionID'] ) && empty( $options['paxConversionID'] ) && empty( $options['extCustomerID'] ) ) {
 			return false;
 		}
 
@@ -359,7 +353,7 @@ final class Ads extends Module implements Module_With_Inline_Data, Module_With_A
 
 		// The PAX-supplied Conversion ID should take precedence over the
 		// user-supplied one, if both exist.
-		if ( Feature_Flags::enabled( 'adsPax' ) && ! empty( $pax_conversion_id ) ) {
+		if ( ! empty( $pax_conversion_id ) ) {
 			$ads_conversion_id = $pax_conversion_id;
 		}
 
@@ -416,29 +410,6 @@ final class Ads extends Module implements Module_With_Inline_Data, Module_With_A
 	}
 
 	/**
-	 * Gets required inline data for the module.
-	 *
-	 * @since 1.158.0
-	 * @since 1.160.0 Include $modules_data parameter to match the interface.
-	 *
-	 * @param array $modules_data Inline modules data.
-	 * @return array An array of the module's inline data.
-	 */
-	public function get_inline_data( $modules_data ) {
-		if ( ! Feature_Flags::enabled( 'adsPax' ) ) {
-			return $modules_data;
-		}
-
-		if ( empty( $modules_data['ads'] ) ) {
-			$modules_data['ads'] = array();
-		}
-
-		$modules_data[ self::MODULE_SLUG ]['supportedConversionEvents'] = $this->conversion_tracking->get_supported_conversion_events();
-
-		return $modules_data;
-	}
-
-	/**
 	 * Gets an array of internal feature metrics.
 	 *
 	 * @since 1.162.0
@@ -456,7 +427,7 @@ final class Ads extends Module implements Module_With_Inline_Data, Module_With_A
 
 		$settings = $this->get_settings()->get();
 
-		if ( Feature_Flags::enabled( 'adsPax' ) && ! empty( $settings['paxConversionID'] ) ) {
+		if ( ! empty( $settings['paxConversionID'] ) ) {
 			return array(
 				'ads_connection' => 'pax',
 			);

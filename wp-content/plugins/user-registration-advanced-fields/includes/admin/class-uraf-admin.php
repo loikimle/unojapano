@@ -46,6 +46,7 @@ class URAF_Admin {
 
 		// Frontend message settings.
 		add_filter( 'user_registration_frontend_messages_settings', array( $this, 'add_advanced_fields_frontend_message' ) );
+
 	}
 
 
@@ -153,21 +154,8 @@ class URAF_Admin {
 				$general_settings = array_merge( $general_settings, $new_settings );
 				break;
 
-			case 'user_registration_timepicker':
 			case 'user_registration_wysiwyg':
 				unset( $general_settings['placeholder'] );
-				$input_mask       = array(
-					'input_mask' => array(
-						'setting_id'  => 'input-mask',
-						'type'        => 'text',
-						'label'       => __( 'Input Mask', 'user-registration-advanced-fields' ),
-						'name'        => 'ur_general_setting[input_mask]',
-						'placeholder' => '',
-						'required'    => true,
-						'tip'         => __( 'Set mask to allow users input only in the specified format.', 'user-registration-advanced-fields' ),
-					),
-				);
-				$general_settings = array_merge( $general_settings, $input_mask );
 				break;
 
 			case 'user_registration_phone':
@@ -225,18 +213,19 @@ class URAF_Admin {
 
 				$new_settings     = array(
 					'options' => array(
-						'setting_id'  => 'options',
-						'type'        => 'radio',
-						'label'       => __( 'Options', 'user-registration-advanced-fields' ),
-						'name'        => 'ur_general_setting[options]',
-						'placeholder' => '',
-						'required'    => true,
-						'options'     => array(
+						'setting_id'       => 'options',
+						'type'             => 'radio',
+						'label'            => __( 'Options', 'user-registration-advanced-fields' ),
+						'name'             => 'ur_general_setting[options]',
+						'placeholder'      => '',
+						'required'         => true,
+						'options'          => array(
 							__( 'First Choice', 'user-registration' ),
 							__( 'Second Choice', 'user-registration' ),
 							__( 'Third Choice', 'user-registration' ),
 						),
-						'tip'         => __( 'Add options to let users select from.', 'user-registration-advanced-fields' ),
+						'tip'              => __( 'Add options to let users select from.', 'user-registration-advanced-fields' ),
+						'add_bulk_options' => sprintf( '<a href="#" class="ur-toggle-bulk-options after-label-description" data-bulk-options-label="%s" data-bulk-options-tip="%s" data-bulk-options-button="%s">%s</a>', esc_attr__( 'Add Bulk Options', 'user-registration' ), esc_attr__( 'To add multiple options at once, press enter key after each option.', 'user-registration' ), esc_attr__( 'Add New Options', 'user-registration' ), esc_html__( 'Bulk Add', 'user-registration' ) ),
 					),
 				);
 				$general_settings = ur_insert_after_helper( $general_settings, $new_settings, 'field_name' );
@@ -249,18 +238,19 @@ class URAF_Admin {
 
 				$new_settings     = array(
 					'options' => array(
-						'setting_id'  => 'options',
-						'type'        => 'checkbox',
-						'label'       => __( 'Options', 'user-registration-advanced-fields' ),
-						'name'        => 'ur_general_setting[options]',
-						'placeholder' => '',
-						'required'    => true,
-						'options'     => array(
+						'setting_id'       => 'options',
+						'type'             => 'checkbox',
+						'label'            => __( 'Options', 'user-registration-advanced-fields' ),
+						'name'             => 'ur_general_setting[options]',
+						'placeholder'      => '',
+						'required'         => true,
+						'options'          => array(
 							__( 'First Choice', 'user-registration' ),
 							__( 'Second Choice', 'user-registration' ),
 							__( 'Third Choice', 'user-registration' ),
 						),
-						'tip'         => __( 'Add options to let users select from.', 'user-registration-advanced-fields' ),
+						'tip'              => __( 'Add options to let users select from.', 'user-registration-advanced-fields' ),
+						'add_bulk_options' => sprintf( '<a href="#" class="ur-toggle-bulk-options after-label-description" data-bulk-options-label="%s" data-bulk-options-tip="%s" data-bulk-options-button="%s">%s</a>', esc_attr__( 'Add Bulk Options', 'user-registration' ), esc_attr__( 'To add multiple options at once, press enter key after each option.', 'user-registration' ), esc_attr__( 'Add New Options', 'user-registration' ), esc_html__( 'Bulk Add', 'user-registration' ) ),
 					),
 				);
 				$general_settings = ur_insert_after_helper( $general_settings, $new_settings, 'field_name' );
@@ -279,6 +269,37 @@ class URAF_Admin {
 					unset( $general_settings[ $remove_key ] );
 				}
 				break;
+			case 'user_registration_custom_url':
+				break;
+			case 'user_registration_hidden':
+				$remove_keys = array( 'placeholder', 'hide_label', 'required', 'description' );
+				foreach ( $remove_keys as $remove_key ) {
+					unset( $general_settings[ $remove_key ] );
+				}
+				$new_settings     = array(
+					'hidden_value' => array(
+						'setting_id'  => 'hidden-value',
+						'label'       => __( 'Default Value', 'user-registration-advanced-fields' ),
+						'name'        => 'ur_general_setting[default_value]',
+						'class'       => 'ur-general-setting ur-settings-default-value',
+						'type'        => 'text',
+						'required'    => false,
+						'placeholder' => __( 'Default Value', 'user-registration-advanced-fields' ),
+						'tip'         => __( 'Default value for this field.', 'user-registration-advanced-fields' ),
+					),
+					'custom_class' => array(
+						'setting_id'  => 'custom-class',
+						'label'       => esc_html__( 'Custom Class', 'user-registration-advanced-fields' ),
+						'name'        => 'ur_general_setting[custom_class]',
+						'class'       => 'ur-general-setting ur-settings-custom-class',
+						'type'        => 'text',
+						'required'    => false,
+						'placeholder' => esc_html__( 'Custom Class', 'user-registration-advanced-fields' ),
+						'tip'         => __( 'Custom CSS class to embed in this field.', 'user-registration-advanced-fields' ),
+					),
+				);
+				$general_settings = array_merge( $general_settings, $new_settings );
+				break;
 		}
 
 		return $general_settings;
@@ -292,11 +313,11 @@ class URAF_Admin {
 	 * @return array
 	 */
 	public function add_advanced_fields_frontend_message( $settings ) {
-		$settings['sections']["advanced_fields_messages_settings"] = array(
-			"title"    => 'Advanced Fields Messages',
-			"type"     => 'card',
-			"desc"     => '',
-			"settings" => array(
+		$settings['sections']['advanced_fields_messages_settings'] = array(
+			'title'    => __( 'Advanced Fields Messages', 'user-registration-advanced-fields' ),
+			'type'     => 'card',
+			'desc'     => '',
+			'settings' => array(
 				array(
 					'title'    => __( 'Phone Number', 'user-registration-advanced-fields' ),
 					'desc'     => __( 'Enter the error message in form submission on Phone Number.', 'user-registration-advanced-fields' ),

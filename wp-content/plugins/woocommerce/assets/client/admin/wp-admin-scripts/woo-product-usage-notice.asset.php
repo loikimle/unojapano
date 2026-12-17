@@ -1,1 +1,1 @@
-<?php return array('dependencies' => array('react', 'wc-experimental', 'wc-settings', 'wc-tracks', 'wp-api-fetch', 'wp-components', 'wp-element', 'wp-i18n', 'wp-primitives', 'wp-url'), 'version' => '9ee32b87fa52bc99c5de');
+<?php return array('dependencies' => array('react', 'wc-experimental', 'wc-settings', 'wc-tracks', 'wp-api-fetch', 'wp-components', 'wp-element', 'wp-i18n', 'wp-primitives', 'wp-url'), 'version' => '9224921ad3a93e1af21d');

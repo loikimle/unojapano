@@ -89,7 +89,6 @@ if ( ! class_exists( 'URCMA_Frontend' ) ) {
 
 			// mem if is my account page.
 			add_action( 'shutdown', array( $this, 'save_is_my_account' ) );
-
 		}
 
 		/**
@@ -124,6 +123,12 @@ if ( ! class_exists( 'URCMA_Frontend' ) ) {
 
 				// Check if user is registered through any payment method.
 				if ( 'payment' === $endpoint && '' === $payment_method ) {
+					unset( $this->_menu_endpoints[ $endpoint ] );
+					continue;
+				}
+
+				// unset private notes if plugin is not active.
+				if ( ! function_exists( 'user_registration_private_notes' ) && 'private-notes' === $endpoint ) {
 					unset( $this->_menu_endpoints[ $endpoint ] );
 					continue;
 				}
@@ -171,16 +176,40 @@ if ( ! class_exists( 'URCMA_Frontend' ) ) {
 		 */
 		public function manage_account_content() {
 			global $wp;
+
 			// search for active endpoints.
 			$active = urcma_get_current_endpoint();
+
+			if ( isset( $wp->query_vars['user-logout'] ) ) {
+				$active = array_values( $this->_menu_endpoints )[0]['slug'];
+			}
+
 			// get active endpoint options by slug.
 			$endpoint = urcma_get_endpoint_by( $active, 'key', $this->_menu_endpoints );
 
 			if ( empty( $endpoint ) || ! is_array( $endpoint ) ) {
 				return;
 			}
+
 			// get key.
 			$key = key( $endpoint );
+
+			$user_id   = get_current_user_id();
+			$user_data = get_userdata( $user_id );
+
+			// Print modified default dashboard content.
+			if ( 'dashboard' === $key && isset( $endpoint[ $key ]['modify_default_content'] ) && ur_string_to_bool( $endpoint[ $key ]['modify_default_content'] ) && isset( $endpoint[ $key ]['modified_default_content'] ) ) {
+
+				if ( isset( $wp->query_vars['view-subscription'] ) || isset( $wp->query_vars['view-order'] ) ) {
+					return;
+				}
+
+				remove_action( 'user_registration_account_content', 'user_registration_account_content' );
+				$endpoint[ $key ]['modified_default_content'] = UR_Emailer::parse_smart_tags( $endpoint[ $key ]['modified_default_content'], array( 'email' => $user_data->user_email ), array() );
+
+				echo do_shortcode( stripslashes( $endpoint[ $key ]['modified_default_content'] ) );
+				return;
+			}
 
 			/**
 			 * Check if override endpoint content option is enabled.
@@ -188,31 +217,78 @@ if ( ! class_exists( 'URCMA_Frontend' ) ) {
 			 * @since 1.1.1
 			 */
 			if ( ! empty( $endpoint[ $key ]['content'] ) ) {
-				$endpoint[ $key ]['content']    = ur_string_translation( 0, 'user_registration_' . $key . '_content', $endpoint[ $key ]['content'] );
+				$endpoint[ $key ]['content'] = ur_string_translation( 0, 'user_registration_' . $key . '_content', $endpoint[ $key ]['content'] );
 
 				if ( urcma_is_default_item( $active ) || urcma_is_plugin_item( $active ) ) {
-					if ( isset( $endpoint[ $key ]['override_content'] ) && 'on' === $endpoint[ $key ]['override_content'] ) {
+					$custom_content_postion = '';
+
+					if ( isset( $endpoint[ $key ]['custom_content_postion'] ) ) {
+						$custom_content_postion = $endpoint[ $key ]['custom_content_postion'];
+					} elseif ( isset( $endpoint[ $key ]['override_content'] ) && 'on' === $endpoint[ $key ]['override_content'] ) {
+							$custom_content_postion = 'override';
+					} else {
+						$custom_content_postion = 'bottom';
+					}
+
+					if ( 'override' === $custom_content_postion ) {
 						if ( isset( $wp->query_vars['view-subscription'] ) || isset( $wp->query_vars['view-order'] ) ) {
 							return;
 						} else {
 							remove_action( 'user_registration_account_content', 'user_registration_account_content' );
+							$endpoint[ $key ]['content'] = UR_Emailer::parse_smart_tags( $endpoint[ $key ]['content'], array( 'email' => $user_data->user_email ), array() );
+							$endpoint[ $key ]['content'] = apply_filters( 'user_registration_customize_my_account_parse_endpoint_content', $endpoint[ $key ]['content'] );
+
 							echo do_shortcode( $endpoint[ $key ]['content'] );
 						}
 					} else {
-						$content = $endpoint[ $key ]['content'];
-						add_action(
-							'user_registration_account_content',
-							function( $endpoint_content ) use ( $content ) {
-								echo do_shortcode( $content );
-							}
-						);
+						$endpoint[ $key ]['content'] = UR_Emailer::parse_smart_tags( $endpoint[ $key ]['content'], array( 'email' => $user_data->user_email ), array() );
+						$content                     = $endpoint[ $key ]['content'];
+
+						if ( 'bottom' === $custom_content_postion ) {
+							add_action(
+								'user_registration_account_content',
+								function ( $endpoint_content ) use ( $content ) {
+									$content = apply_filters( 'user_registration_customize_my_account_parse_endpoint_content', $content );
+									echo do_shortcode( $content );
+								}
+							);
+						} else {
+
+							$action = 'user_registration_account_' . $key . '_endpoint';
+
+							remove_action( 'user_registration_account_content', 'user_registration_account_content' );
+
+							add_action(
+								'user_registration_account_content',
+								function ( $endpoint_content ) use ( $content, $action ) {
+									$content = apply_filters( 'user_registration_customize_my_account_parse_endpoint_content', $content );
+									echo do_shortcode( $content );
+									do_action( $action );
+								}
+							);
+						}
 					}
 				} else {
 					remove_action( 'user_registration_account_content', 'user_registration_account_content' );
+					$endpoint[ $key ]['content'] = UR_Emailer::parse_smart_tags( $endpoint[ $key ]['content'], array( 'email' => $user_data->user_email ), array() );
+					$endpoint[ $key ]['content'] = apply_filters( 'user_registration_customize_my_account_parse_endpoint_content', $endpoint[ $key ]['content'] );
+
 					echo do_shortcode( $endpoint[ $key ]['content'] );
 				}
-			} elseif ( ! urcma_is_default_item( $active ) && ! urcma_is_plugin_item( $active ) && empty( $endpoint[ $key ]['content'] ) ) {
+			} elseif ( ( ( ! urcma_is_default_item( $active ) && ! urcma_is_plugin_item( $active ) ) || urcma_is_default_item( $active ) ) && isset( $endpoint[ $key ]['override_content'] ) && empty( $endpoint[ $key ]['content'] ) ) {
+
 				remove_action( 'user_registration_account_content', 'user_registration_account_content' );
+
+				if ( has_action( 'user_registration_account_' . $key . '_endpoint' ) ) {
+					do_action( 'user_registration_account_' . $key . '_endpoint' );
+				}
+			} elseif ( isset( $wp->query_vars['user-logout'] ) ) {
+				if ( ( empty( $endpoint[ $key ]['content'] ) && ! array_key_exists( 'dashboard', $this->_menu_endpoints ) ) ) {
+					remove_action( 'user_registration_account_content', 'user_registration_account_content' );
+					if ( has_action( 'user_registration_account_' . $key . '_endpoint' ) ) {
+						do_action( 'user_registration_account_' . $key . '_endpoint' );
+					}
+				}
 			}
 		}
 
@@ -237,7 +313,7 @@ if ( ! class_exists( 'URCMA_Frontend' ) ) {
 			// get key.
 			$key = key( $endpoint );
 
-			if ( ! empty( $endpoint[ $key ]['label'] ) && 'dashboard' != $active ) {
+			if ( ! empty( $endpoint[ $key ]['label'] ) && 'dashboard' != $active && ! is_null( $post ) ) {
 				$post->post_title = stripslashes( $endpoint[ $key ]['label'] );
 			}
 		}
@@ -295,7 +371,6 @@ if ( ! class_exists( 'URCMA_Frontend' ) ) {
 			if ( file_exists( trailingslashit( $upload_dir['basedir'] ) . 'user_registration_customize_my_account/user-registration-customize-my-account.css' ) ) {
 				wp_enqueue_style( 'user-registration-customize-my-account', trailingslashit( $upload_dir['baseurl'] ) . 'user_registration_customize_my_account/user-registration-customize-my-account.css', array(), filemtime( trailingslashit( $upload_dir['basedir'] ) . 'user_registration_customize_my_account/user-registration-customize-my-account.css' ), 'all' );
 			}
-
 		}
 
 		/**
@@ -311,6 +386,8 @@ if ( ! class_exists( 'URCMA_Frontend' ) ) {
 					if ( 'core/shortcode' === $block['blockName'] && isset( $block['innerHTML'] ) && strpos( $block['innerHTML'], 'user_registration_my_account' ) !== false && is_user_logged_in() ) {
 						$this->_is_myaccount = true;
 					} elseif ( 'user-registration/form-selector' === $block['blockName'] && isset( $block['attrs']['shortcode'] ) && is_user_logged_in() ) {
+						$this->_is_myaccount = true;
+					} elseif ( isset( $block['innerHTML'] ) && strpos( $block['innerHTML'], 'user_registration_my_account' ) !== false && is_user_logged_in() ) {
 						$this->_is_myaccount = true;
 					}
 				}
@@ -337,7 +414,12 @@ if ( ! class_exists( 'URCMA_Frontend' ) ) {
 
 			if ( 'dashboard' === $current_endpoint && empty( $this->_menu_endpoints[ $current_endpoint ] ) ) {
 				$slug = array_values( $this->_menu_endpoints )[0]['slug'];
-				wp_safe_redirect( $url . '/' . $slug );
+
+				if ( '/' !== substr( $url, -1 ) ) {
+					$url = $url . '/';
+				}
+
+				wp_safe_redirect( $url . '' . $slug );
 			} elseif ( empty( $this->_menu_endpoints[ $current_endpoint ] ) ) {
 				wp_safe_redirect( $url );
 			}
@@ -367,7 +449,6 @@ if ( ! class_exists( 'URCMA_Frontend' ) ) {
 			ur_get_template( 'urcma-myaccount-menu.php', $args, '', URCMA_DIR . 'templates/' );
 
 			return ob_get_clean();
-
 		}
 
 		/**
@@ -410,6 +491,5 @@ if ( ! class_exists( 'URCMA_Frontend' ) ) {
 		public function get_menu_endpoints() {
 			return $this->_menu_endpoints;
 		}
-
 	}
 }

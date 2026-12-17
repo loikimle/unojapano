@@ -16,6 +16,11 @@ class WPSEO_Redirect_Validator {
 	 * @var array
 	 */
 	protected $validation_rules = [
+		'control-chars' => [
+			'validation_class' => 'WPSEO_Redirect_Control_Chars_Validation',
+			'exclude_types'    => [],
+			'exclude_format'   => [],
+		],
 		'relative-origin' => [
 			'validation_class' => 'WPSEO_Redirect_Relative_Origin_Validation',
 			'exclude_types'    => [],
@@ -40,6 +45,11 @@ class WPSEO_Redirect_Validator {
 			'validation_class' => 'WPSEO_Redirect_Subdirectory_Validation',
 			'exclude_types'    => [],
 			'exclude_format'   => [],
+		],
+		'wp-json' => [
+			'validation_class' => 'WPSEO_Redirect_Self_Wp_Json_Redirect_Validation',
+			'exclude_types'    => [ WPSEO_Redirect_Types::DELETED, WPSEO_Redirect_Types::UNAVAILABLE ],
+			'exclude_format'   => [ WPSEO_Redirect_Formats::REGEX ],
 		],
 		'accessible' => [
 			'validation_class' => 'WPSEO_Redirect_Accessible_Validation',
@@ -68,7 +78,7 @@ class WPSEO_Redirect_Validator {
 	 *
 	 * @return bool|string
 	 */
-	public function validate( WPSEO_Redirect $redirect, WPSEO_Redirect $current_redirect = null ) {
+	public function validate( WPSEO_Redirect $redirect, ?WPSEO_Redirect $current_redirect = null ) {
 
 		$validators = $this->get_validations( $this->get_filtered_validation_rules( $this->validation_rules, $redirect ) );
 		$redirects  = $this->get_redirects( $redirect->get_format() );
@@ -99,6 +109,8 @@ class WPSEO_Redirect_Validator {
 	 *
 	 * @param array  $validations    Array with the validations.
 	 * @param string $rule_to_remove The rule that will be removed.
+	 *
+	 * @return void
 	 */
 	protected function remove_rule( &$validations, $rule_to_remove ) {
 		if ( array_key_exists( $rule_to_remove, $validations ) ) {

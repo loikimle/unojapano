@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInit74ae2919342e5ccc294d5fb6fdc9a348
+class ComposerStaticInita51bfc456055f541803416773b42ca22
 {
     public static $files = array (
         'c2ea57f92dd459f0857d477589d07a94' => __DIR__ . '/..' . '/symfony/polyfill-intl-normalizer/bootstrap.php',
@@ -110,13 +110,6 @@ class ComposerStaticInit74ae2919342e5ccc294d5fb6fdc9a348
         'Cloudflare\\APO\\Router\\RequestRouter' => __DIR__ . '/../..' . '/src/Router/RequestRouter.php',
         'Cloudflare\\APO\\Router\\RouterInterface' => __DIR__ . '/../..' . '/src/Router/RouterInterface.php',
         'Cloudflare\\APO\\SecurityUtil' => __DIR__ . '/../..' . '/src/SecurityUtil.php',
-        'Cloudflare\\APO\\Test\\API\\PluginTest' => __DIR__ . '/../..' . '/src/Test/API/PluginTest.php',
-        'Cloudflare\\APO\\Test\\WordPress\\DataStoreTest' => __DIR__ . '/../..' . '/src/Test/WordPress/DataStoreTest.php',
-        'Cloudflare\\APO\\Test\\WordPress\\HooksTest' => __DIR__ . '/../..' . '/src/Test/WordPress/HooksTest.php',
-        'Cloudflare\\APO\\Test\\WordPress\\PlansTest' => __DIR__ . '/../..' . '/src/Test/WordPress/PlansTest.php',
-        'Cloudflare\\APO\\Test\\WordPress\\ProxyTest' => __DIR__ . '/../..' . '/src/Test/WordPress/ProxyTest.php',
-        'Cloudflare\\APO\\Test\\WordPress\\UtilsTest' => __DIR__ . '/../..' . '/src/Test/WordPress/UtilsTest.php',
-        'Cloudflare\\APO\\Test\\WordPress\\WordPressAPITest' => __DIR__ . '/../..' . '/src/Test/WordPress/WordPressAPITest.php',
         'Cloudflare\\APO\\Utils' => __DIR__ . '/../..' . '/src/Utils.php',
         'Cloudflare\\APO\\Vendor\\CloudFlare\\IpRewrite' => __DIR__ . '/..' . '/cloudflare/cf-ip-rewrite/src/CloudFlare/IpRewrite.php',
         'Cloudflare\\APO\\Vendor\\CloudFlare\\IpUtils' => __DIR__ . '/..' . '/cloudflare/cf-ip-rewrite/src/CloudFlare/IpUtils.php',
@@ -153,9 +146,9 @@ class ComposerStaticInit74ae2919342e5ccc294d5fb6fdc9a348
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit74ae2919342e5ccc294d5fb6fdc9a348::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit74ae2919342e5ccc294d5fb6fdc9a348::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInit74ae2919342e5ccc294d5fb6fdc9a348::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInita51bfc456055f541803416773b42ca22::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInita51bfc456055f541803416773b42ca22::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInita51bfc456055f541803416773b42ca22::$classMap;
 
         }, null, ClassLoader::class);
     }

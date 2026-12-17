@@ -2,7 +2,7 @@
 
 namespace WP_Rocket\Engine\Preload\Database\Schemas;
 
-use WP_Rocket\Dependencies\Database\Schema;
+use WP_Rocket\Dependencies\BerlinDB\Database\Schema;
 
 class Cache extends Schema {
 
@@ -66,5 +66,17 @@ class Cache extends Schema {
 			'date_query' => true,
 			'sortable'   => true,
 		],
+
+		// IS_LOCKED column.
+		[
+			'name'       => 'is_locked',
+			'type'       => 'tinyint',
+			'length'     => '1',
+			'default'    => 0,
+			'cache_key'  => true,
+			'searchable' => true,
+			'sortable'   => true,
+		],
+
 	];
 }

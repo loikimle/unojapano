@@ -12,11 +12,9 @@ class Flatsome implements Subscriber_Interface {
 	 * @return array
 	 */
 	public static function get_subscribed_events() {
-		if ( ! self::is_flatsome() ) {
-			return [];
-		}
-
-		return [ 'rocket_rucss_inline_content_exclusions' => 'preserve_patterns' ];
+		return [
+			'rocket_rucss_inline_content_exclusions' => 'preserve_patterns',
+		];
 	}
 
 	/**
@@ -57,18 +55,5 @@ class Flatsome implements Subscriber_Interface {
 		];
 
 		return array_merge( $patterns, $preserve );
-	}
-
-	/**
-	 * Checks if the current theme (or parent) is Flatsome
-	 *
-	 * @since 3.11
-	 *
-	 * @param WP_Theme $theme Instance of the theme.
-	 */
-	private static function is_flatsome( $theme = null ) {
-		$theme = $theme instanceof \WP_Theme ? $theme : wp_get_theme();
-
-		return 'flatsome' === strtolower( $theme->get( 'Name' ) ) || 'flatsome' === strtolower( $theme->get_template() );
 	}
 }

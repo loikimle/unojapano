@@ -1,5 +1,7 @@
 <?php
 
+if (!defined('ABSPATH')) exit; // Exit if accessed directly
+
 use WP_Statistics\Components\View;
 
 ?>
@@ -11,6 +13,7 @@ use WP_Statistics\Components\View;
                 <?php
                 $args = [
                     'referrers'     => $data['referrers'],
+                    'total'      => $data['referrals'] ?? 0,
                     'pagination'    => $pagination ?? null
                 ];
                 View::load("components/tables/referrers", $args);

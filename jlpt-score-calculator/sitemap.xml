@@ -1,0 +1,724 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>1.0</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/ja/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/vi/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/id/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/hi/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/ko/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/zh/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/ru/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/n1/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n1/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n1/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n1/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n1/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n1/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n1/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n1/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n1/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n1/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/ja/n1/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n1/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n1/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n1/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n1/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n1/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n1/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n1/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n1/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n1/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/vi/n1/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n1/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n1/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n1/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n1/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n1/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n1/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n1/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n1/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n1/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/id/n1/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n1/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n1/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n1/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n1/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n1/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n1/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n1/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n1/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n1/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/hi/n1/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n1/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n1/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n1/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n1/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n1/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n1/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n1/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n1/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n1/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/ko/n1/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n1/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n1/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n1/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n1/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n1/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n1/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n1/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n1/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n1/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/zh/n1/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n1/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n1/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n1/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n1/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n1/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n1/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n1/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n1/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n1/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/ru/n1/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n1/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n1/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n1/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n1/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n1/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n1/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n1/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n1/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n1/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/n2/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n2/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n2/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n2/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n2/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n2/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n2/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n2/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n2/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n2/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/ja/n2/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n2/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n2/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n2/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n2/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n2/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n2/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n2/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n2/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n2/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/vi/n2/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n2/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n2/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n2/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n2/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n2/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n2/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n2/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n2/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n2/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/id/n2/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n2/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n2/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n2/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n2/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n2/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n2/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n2/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n2/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n2/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/hi/n2/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n2/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n2/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n2/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n2/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n2/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n2/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n2/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n2/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n2/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/ko/n2/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n2/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n2/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n2/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n2/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n2/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n2/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n2/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n2/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n2/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/zh/n2/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n2/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n2/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n2/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n2/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n2/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n2/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n2/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n2/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n2/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/ru/n2/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n2/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n2/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n2/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n2/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n2/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n2/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n2/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n2/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n2/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/n3/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n3/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n3/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n3/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n3/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n3/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n3/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n3/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n3/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n3/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/ja/n3/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n3/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n3/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n3/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n3/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n3/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n3/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n3/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n3/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n3/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/vi/n3/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n3/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n3/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n3/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n3/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n3/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n3/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n3/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n3/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n3/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/id/n3/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n3/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n3/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n3/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n3/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n3/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n3/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n3/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n3/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n3/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/hi/n3/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n3/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n3/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n3/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n3/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n3/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n3/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n3/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n3/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n3/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/ko/n3/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n3/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n3/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n3/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n3/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n3/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n3/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n3/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n3/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n3/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/zh/n3/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n3/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n3/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n3/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n3/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n3/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n3/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n3/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n3/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n3/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/ru/n3/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n3/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n3/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n3/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n3/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n3/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n3/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n3/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n3/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n3/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/n4/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n4/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n4/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n4/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n4/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n4/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n4/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n4/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n4/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n4/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/ja/n4/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n4/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n4/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n4/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n4/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n4/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n4/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n4/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n4/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n4/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/vi/n4/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n4/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n4/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n4/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n4/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n4/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n4/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n4/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n4/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n4/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/id/n4/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n4/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n4/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n4/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n4/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n4/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n4/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n4/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n4/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n4/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/hi/n4/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n4/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n4/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n4/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n4/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n4/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n4/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n4/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n4/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n4/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/ko/n4/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n4/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n4/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n4/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n4/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n4/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n4/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n4/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n4/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n4/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/zh/n4/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n4/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n4/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n4/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n4/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n4/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n4/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n4/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n4/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n4/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/ru/n4/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n4/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n4/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n4/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n4/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n4/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n4/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n4/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n4/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n4/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/n5/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n5/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n5/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n5/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n5/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n5/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n5/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n5/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n5/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n5/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/ja/n5/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n5/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n5/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n5/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n5/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n5/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n5/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n5/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n5/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n5/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/vi/n5/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n5/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n5/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n5/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n5/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n5/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n5/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n5/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n5/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n5/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/id/n5/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n5/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n5/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n5/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n5/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n5/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n5/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n5/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n5/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n5/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/hi/n5/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n5/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n5/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n5/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n5/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n5/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n5/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n5/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n5/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n5/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/ko/n5/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n5/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n5/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n5/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n5/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n5/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n5/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n5/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n5/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n5/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/zh/n5/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n5/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n5/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n5/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n5/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n5/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n5/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n5/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n5/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n5/" />
+  </url>
+  <url>
+    <loc>https://unojapano.com/jlpt-score-calculator/ru/n5/</loc>
+    <lastmod>2026-12-06</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+    <xhtml:link rel="alternate" hreflang="en" href="https://unojapano.com/jlpt-score-calculator/n5/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://unojapano.com/jlpt-score-calculator/ja/n5/" />
+    <xhtml:link rel="alternate" hreflang="vi" href="https://unojapano.com/jlpt-score-calculator/vi/n5/" />
+    <xhtml:link rel="alternate" hreflang="id" href="https://unojapano.com/jlpt-score-calculator/id/n5/" />
+    <xhtml:link rel="alternate" hreflang="hi" href="https://unojapano.com/jlpt-score-calculator/hi/n5/" />
+    <xhtml:link rel="alternate" hreflang="ko" href="https://unojapano.com/jlpt-score-calculator/ko/n5/" />
+    <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://unojapano.com/jlpt-score-calculator/zh/n5/" />
+    <xhtml:link rel="alternate" hreflang="ru" href="https://unojapano.com/jlpt-score-calculator/ru/n5/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://unojapano.com/jlpt-score-calculator/n5/" />
+  </url>
+</urlset>

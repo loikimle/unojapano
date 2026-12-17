@@ -22,6 +22,14 @@ jQuery(document).ready(function ($) {
 		mce.body_class = mce.body_class.replace(mceKey, id);
 		qt.id = id;
 
+		if (id === "urcma_endpoint_dashboard_modified_default_content") {
+			mce.setup = function (editor) {
+				editor.on("init", function () {
+					editor.getBody().style.textAlign = "center";
+				});
+			};
+		}
+
 		tinyMCE.init(mce);
 		tinyMCE.execCommand("mceRemoveEditor", true, id);
 		tinyMCE.execCommand("mceAddEditor", true, id);
@@ -457,6 +465,45 @@ jQuery(document).ready(function ($) {
 		$(".submit").find(".button-primary").removeAttr("disabled");
 	});
 
+	/********************************************
+	 * Dynamically chaneg options for link type
+	 *******************************************/
+	$(document)
+		.find(".urcma_link_endpoint_type")
+		.each(function () {
+			urcma_handle_link_type_option_change($(this));
+		});
+
+	$(document).on("change", ".urcma_link_endpoint_type", function () {
+		urcma_handle_link_type_option_change($(this));
+	});
+
+	function urcma_handle_link_type_option_change(node) {
+		if (node.val() === "internal") {
+			$(node)
+				.closest(".urcma-endpoint-options")
+				.find("#urcma_link_endpoint_select_page")
+				.closest("tr")
+				.show();
+			$(node)
+				.closest(".urcma-endpoint-options")
+				.find(".urcma_url_input")
+				.closest("tr")
+				.hide();
+		} else {
+			$(node)
+				.closest(".urcma-endpoint-options")
+				.find("#urcma_link_endpoint_select_page")
+				.closest("tr")
+				.hide();
+			$(node)
+				.closest(".urcma-endpoint-options")
+				.find(".urcma_url_input")
+				.closest("tr")
+				.show();
+		}
+	}
+
 	/**************************************
 	 * Initialize applyselect2 on select
 	 **************************************/
@@ -472,13 +519,13 @@ jQuery(document).ready(function ($) {
 	}
 	function applySelect2(select, is_endpoint) {
 		if (typeof $.fn.select2 != "undefined") {
-			var data;
 			$.each(select, function () {
+				var data, value;
 				// build data
 				if ($(this).hasClass("icon-select")) {
+					value = $(this).data("value");
 					data = {
 						templateResult: format,
-						templateSelection: format,
 						width: "100%",
 					};
 				} else if (is_endpoint) {
@@ -492,9 +539,49 @@ jQuery(document).ready(function ($) {
 				}
 
 				$(this).select2(data);
+				if (typeof value != "undefined" && value) {
+					$(this).val(value).change();
+				}
 			});
 		}
 	}
 
-	applySelect2(endpoints_container.find("select"), true);
+	applySelect2(
+		endpoints_container.find("select").not(".urcma_link_endpoint_type"),
+		true
+	);
+
+	init_tinyMCE("urcma_endpoint_dashboard_modified_default_content");
+
+	$(".urcma-modify-default-content").each(function () {
+		$(this).on("change", function () {
+			if ($(this).is(":checked")) {
+				$(this)
+					.closest(".urcma-endpoint-options")
+					.find(
+						".urcma-custom-content-placement, .urcma-custom-content"
+					)
+					.closest("tr")
+					.hide();
+				$(this)
+					.closest(".urcma-endpoint-options")
+					.find(".urcma-modified-content")
+					.closest("tr")
+					.show();
+			} else {
+				$(this)
+					.closest(".urcma-endpoint-options")
+					.find(
+						".urcma-custom-content-placement, .urcma-custom-content"
+					)
+					.closest("tr")
+					.show();
+				$(this)
+					.closest(".urcma-endpoint-options")
+					.find(".urcma-modified-content")
+					.closest("tr")
+					.hide();
+			}
+		});
+	});
 });

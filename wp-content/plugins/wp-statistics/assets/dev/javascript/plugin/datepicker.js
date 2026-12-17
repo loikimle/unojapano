@@ -33,7 +33,7 @@ jQuery(document).ready(function () {
     }
     function normalizeDate(date, timezone) {
         if (!date) return null;
-        
+
         let normalizedDate;
         if (timezone && (timezone.startsWith('UTC') || timezone.startsWith('+') || timezone.startsWith('-'))) {
             const offset = timezone.startsWith('UTC') ? timezone.replace('UTC', '') : timezone;
@@ -43,7 +43,7 @@ jQuery(document).ready(function () {
         } else {
             normalizedDate = moment(date).utc();
         }
-        
+
         return normalizedDate.clone().startOf('day');
     }
 
@@ -119,6 +119,11 @@ jQuery(document).ready(function () {
             [wps_js._('str_year')]: [
                 normalizeDate(localTime.clone().startOf('year'), validTimezone),
                 normalizeDate(localTime.clone().endOf('year'), validTimezone)
+            ],
+            // Same choice as the Overview widget filters
+            [wps_js._('str_last_year')]: [
+                normalizeDate(localTime.clone().subtract(1, 'year').startOf('year'), validTimezone),
+                normalizeDate(localTime.clone().subtract(1, 'year').endOf('year'), validTimezone)
             ]
         };
 
@@ -130,13 +135,31 @@ jQuery(document).ready(function () {
         if (datePickerBtn.hasClass('js-date-range-picker-all-time')) {
             let post_date = moment(0);
             if (hasTypeParameter()) {
-                post_date = wps_js.global.post_creation_date ?
-                    normalizeDate(moment(wps_js.global.post_creation_date), validTimezone) :
-                    normalizeDate(moment(0), validTimezone);
+                if (wps_js.global.post_creation_date) {
+                     if (validTimezone && moment.tz.zone(validTimezone)) {
+                        post_date = moment.tz(wps_js.global.post_creation_date, validTimezone).startOf('day');
+                    } else if (validTimezone && (validTimezone.startsWith('UTC') || validTimezone.startsWith('+') || validTimezone.startsWith('-'))) {
+                        const offset = validTimezone.startsWith('UTC') ? validTimezone.replace('UTC', '') : validTimezone;
+                        post_date = moment(wps_js.global.post_creation_date).utcOffset(offset, true).startOf('day');
+                    } else {
+                        post_date = moment(wps_js.global.post_creation_date).startOf('day');
+                    }
+                } else {
+                    post_date = normalizeDate(moment(0), validTimezone);
+                }
             } else {
-                post_date = wps_js.global.initial_post_date ?
-                    normalizeDate(moment(wps_js.global.initial_post_date), validTimezone) :
-                    normalizeDate(moment(0), validTimezone);
+                if (wps_js.global.initial_post_date) {
+                     if (validTimezone && moment.tz.zone(validTimezone)) {
+                        post_date = moment.tz(wps_js.global.initial_post_date, validTimezone).startOf('day');
+                    } else if (validTimezone && (validTimezone.startsWith('UTC') || validTimezone.startsWith('+') || validTimezone.startsWith('-'))) {
+                        const offset = validTimezone.startsWith('UTC') ? validTimezone.replace('UTC', '') : validTimezone;
+                        post_date = moment(wps_js.global.initial_post_date).utcOffset(offset, true).startOf('day');
+                    } else {
+                        post_date = moment(wps_js.global.initial_post_date).startOf('day');
+                    }
+                } else {
+                    post_date = normalizeDate(moment(0), validTimezone);
+                }
             }
             ranges[wps_js._('all_time')] = [
                 post_date,
@@ -164,35 +187,35 @@ jQuery(document).ready(function () {
             }
         }
 
-         if (datePickerBtn.length && datePickerElement.length && datePickerForm.length && !datePickerElement.data('daterangepicker')) {
-             const datePickerOptions = {
-                 "autoApply": true,
-                 "ranges": ranges,
-                 "locale": {
-                     "customRangeLabel": wps_js._('custom_range')
-                 },
-                 startDate: defaultStartDate,
-                 endDate: defaultEndDate,
-                 isInvalidDate: function (date) {
-                     if (!minDate) return false;
-                     const normalizedDate = normalizeDate(date, validTimezone);
-                     const normalizedMinDate = normalizeDate(minDate, validTimezone);
-                     return normalizedDate.isBefore(normalizedMinDate);
-                 }
-             };
+        if (datePickerBtn.length && datePickerElement.length && datePickerForm.length && !datePickerElement.data('daterangepicker')) {
+            const datePickerOptions = {
+                "autoApply": true,
+                "ranges": ranges,
+                "locale": {
+                    "customRangeLabel": wps_js._('custom_range')
+                },
+                startDate: defaultStartDate,
+                endDate: defaultEndDate,
+                isInvalidDate: function (date) {
+                    if (!minDate) return false;
+                    const normalizedDate = normalizeDate(date, validTimezone);
+                    const normalizedMinDate = normalizeDate(minDate, validTimezone);
+                    return normalizedDate.isBefore(normalizedMinDate);
+                }
+            };
 
-             if (minDate) {
-                 datePickerOptions.minDate = minDate;
-             }
+            if (minDate) {
+                datePickerOptions.minDate = minDate;
+            }
 
-             datePickerElement.daterangepicker(datePickerOptions);
+            datePickerElement.daterangepicker(datePickerOptions);
 
             // Hide ranges before createDate
             if (minDate) {
                 const picker = datePickerElement.data('daterangepicker');
                 const rangeList = picker.container.find('.ranges li');
                 const normalizedMinDate = moment(minDate).utcOffset(validTimezone, true).startOf('day');
-                
+
                 rangeList.each(function() {
                     const rangeText = $(this).text();
                     const range = ranges[rangeText];
@@ -230,8 +253,9 @@ jQuery(document).ready(function () {
                         }
                     }
                     // If requestFromDate is not in any range, update it to post_creation_date
+                    // (only when the range ends on or after it, so the label never runs backwards).
                     if (!isInRange) {
-                        requestFromDate = wps_js.global.post_creation_date;
+                        requestFromDate = wpsClampRangeStart(requestFromDate, wps_js.global.request_params.to, wps_js.global.post_creation_date);
                     }
                 }
             }
@@ -240,8 +264,9 @@ jQuery(document).ready(function () {
             datePickerElement.data('daterangepicker').setEndDate(moment(requestToDate).format('MM/DD/YYYY'));
             datePickerElement.data('daterangepicker').updateCalendars();
             const activeText = datePickerElement.data('daterangepicker').chosenLabel;
-            const startMoment = moment(requestFromDate).utcOffset(validTimezone, true);
-            const endMoment = moment(requestToDate).utcOffset(validTimezone, true);
+            // Month names in the admin language (see Admin_Assets::localizeMoment()).
+            const startMoment = moment(requestFromDate).utcOffset(validTimezone, true).locale(window.wpsMomentLocale || moment.locale());
+            const endMoment = moment(requestToDate).utcOffset(validTimezone, true).locale(window.wpsMomentLocale || moment.locale());
             let activeRangeText;
             if (startMoment.year() === endMoment.year()) {
                 const startDateFormat = momentDateFormat.replace(/,?\s?(YYYY|YY)[-/\s]?,?|[-/\s]?(YYYY|YY)[-/\s]?,?/g, "");
@@ -259,8 +284,8 @@ jQuery(document).ready(function () {
             }
             datePickerBtn.find('span').html(activeRangeText);
         } else {
-            const defaultStartMoment = moment(defaultStartDate).utcOffset(validTimezone, true);
-            const defaultEndMoment = moment(defaultEndDate).utcOffset(validTimezone, true);
+            const defaultStartMoment = moment(defaultStartDate).utcOffset(validTimezone, true).locale(window.wpsMomentLocale || moment.locale());
+            const defaultEndMoment = moment(defaultEndDate).utcOffset(validTimezone, true).locale(window.wpsMomentLocale || moment.locale());
             datePickerElement.data('daterangepicker').setStartDate(moment(defaultStartDate).format('MM/DD/YYYY'));
             datePickerElement.data('daterangepicker').setEndDate(moment(defaultEndDate).format('MM/DD/YYYY'));
             datePickerElement.data('daterangepicker').updateCalendars();
@@ -297,7 +322,7 @@ jQuery(document).ready(function () {
         datePickerElement.on('apply.daterangepicker', function (ev, picker) {
             const inputFrom = datePickerForm.find('.js-date-range-picker-input-from').first();
             const inputTo = datePickerForm.find('.js-date-range-picker-input-to').first();
-            
+
             // Get the dates in the target timezone
             const startDate = picker.startDate.clone().startOf('day').format('YYYY-MM-DD');
             const endDate = picker.endDate.clone().startOf('day').format('YYYY-MM-DD');
@@ -353,14 +378,43 @@ jQuery(document).ready(function () {
     }
 });
 
+/**
+ * Start date to show for a range on a single content page.
+ *
+ * The start moves up to the publish date when the range starts before it. When the
+ * whole range ends before the publish date, the range is kept as chosen: moving only
+ * the start would put it after the end and the label would read backwards.
+ *
+ * @param {string} from     Range start, YYYY-MM-DD.
+ * @param {string} to       Range end, YYYY-MM-DD.
+ * @param {string} creation Publish date, YYYY-MM-DD (time is ignored).
+ * @returns {string}
+ */
+function wpsClampRangeStart(from, to, creation) {
+    const day = (value) => String(value || '').slice(0, 10);
+    const start = day(from);
+    const end = day(to);
+    const created = day(creation);
+
+    if (!start || !created || start >= created) {
+        return from;
+    }
+
+    if (end && end < created) {
+        return from;
+    }
+
+    return created;
+}
+
 function fixDatePickerA11y() {
-     const datePickers = document.querySelectorAll('.drp-calendar');
+    const datePickers = document.querySelectorAll('.drp-calendar');
 
     datePickers.forEach((datePicker) => {
-         const headers = datePicker.querySelectorAll('.calendar-table table thead tr:first-child th');
+        const headers = datePicker.querySelectorAll('.calendar-table table thead tr:first-child th');
 
         if (headers.length) {
-             if (headers[0] && headers[0].textContent.trim() === '') {
+            if (headers[0] && headers[0].textContent.trim() === '') {
                 headers[0].innerHTML = '<span class="screen-reader-text">Previous Month</span>';
             }
 
@@ -369,7 +423,7 @@ function fixDatePickerA11y() {
             }
         }
 
-         datePicker.querySelectorAll('.calendar-table thead tr:nth-child(2) th').forEach((th) => {
+        datePicker.querySelectorAll('.calendar-table thead tr:nth-child(2) th').forEach((th) => {
             th.setAttribute('scope', 'col');
         });
     });

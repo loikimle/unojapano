@@ -1,5 +1,8 @@
 <?php
 
+if (!defined('ABSPATH')) exit; // Exit if accessed directly
+
+use WP_STATISTICS\DB;
 use WP_Statistics\Service\Database\Managers\SchemaMaintainer;
 use WP_Statistics\Service\Database\Migrations\BackgroundProcess\BackgroundProcessFactory;
 
@@ -53,7 +56,7 @@ $databaseStatus    = $schemaCheckResult['status'] ?? null;
 
                 <td>
                     <button id="populate-source-channel-submit" class="wps-button wps-button--danger-outline wps-mt-0" type="button" value="1" name="populate-source-channel-submit"><?php esc_html_e('Update Source Channel', 'wp-statistics'); ?></button>
-                    <p class="description"><?php _e('This action updates and corrects any unidentified source channels in the database. Please be patient, as this process might take some time depending on the amount of data. <br> <i>Note: The accuracy of the results may be affected as we only retain whitelisted query parameters.</i>', 'wp-statistics'); ?></p>
+                    <p class="description"><?php echo wp_kses_post(__('This action updates and corrects any unidentified source channels in the database. Please be patient, as this process might take some time depending on the amount of data. <br> <i>Note: The accuracy of the results may be affected as we only retain whitelisted query parameters.</i>', 'wp-statistics')); ?></p>
                     <div id="populate-source-channel-result" class="wps-mt-12"></div>
                 </td>
             </tr>
@@ -112,11 +115,22 @@ $databaseStatus    = $schemaCheckResult['status'] ?? null;
                         <div class="wps-alert wps-alert__danger">
                             <div class="wps-g-0">
                                 <b><?php esc_html_e('Detected Schema Issues', 'wp-statistics'); ?></b>
-                                <p class="description"><?php echo wp_kses(__('We’ve found the following inconsistencies. Click <b>Repair Schema Issues</b> to fix them automatically.', 'wp-statistics'), ['b' => []]); ?></p>
+                                <p class="description"><?php echo wp_kses(__('WP Statistics found the following inconsistencies. Click <b>Repair Schema Issues</b> to fix them automatically.', 'wp-statistics'), ['b' => []]); ?></p>
                                 <ul class="wps-alert-list">
                                     <?php
                                     if (!empty($schemaCheckResult['issues']) && is_array($schemaCheckResult['issues'])) {
                                         foreach ($schemaCheckResult['issues'] as $issue) {
+                                            if ($issue['type'] === 'table_crashed' || $issue['type'] === 'table_unreadable') {
+                                                $message = $issue['type'] === 'table_crashed'
+                                                    /* translators: %s: table name */
+                                                    ? __('Table %s is damaged (crashed). Click Repair to fix it.', 'wp-statistics')
+                                                    /* translators: %s: table name */
+                                                    : __('Table %s cannot be read. Ask your host to check this table.', 'wp-statistics');
+                                                echo '<li><b>' . esc_html(sprintf($message, DB::table($issue['table']))) . '</b><br>';
+                                                /* translators: %s: database error message */
+                                                echo esc_html(sprintf(__('Database said: %s', 'wp-statistics'), $issue['message'])) . '</li>';
+                                            }
+
                                             if ($issue['type'] === 'missing_column') {
                                                 $message = sprintf(
                                                     '%1$s.%2$s — %3$s',
@@ -175,8 +189,6 @@ $databaseStatus    = $schemaCheckResult['status'] ?? null;
                         $jobInstance = new $job();
                         $jobInstance->localizeJobTexts();
 
-                        $isActive = $jobInstance->is_active();
-
                         $label                = $jobInstance->getJobTitle();
                         $btnLabel             = $jobInstance->getJobButtonTitle();
                         $requiresConfirmation = $jobInstance->isConfirmationRequired() ? '1' : '0';
@@ -187,10 +199,9 @@ $databaseStatus    = $schemaCheckResult['status'] ?? null;
                             </th>
                             <td>
                                 <a
-                                    class="button wps-button wps-button--primary wps-mt-0 wps-migration-btn <?php echo !empty($isActive) ? 'disabled' : ''; ?>"
+                                    class="button wps-button wps-button--primary wps-mt-0 wps-migration-btn"
                                     title="<?php echo esc_html($label); ?>"
-                                    href="<?php echo !empty($isActive) ? '#' : esc_url($jobInstance->getActionUrl(true)); ?>"
-                                    aria-disabled="<?php echo !empty($isActive) ? 'true' : 'false'; ?>"
+                                    href="<?php echo esc_url($jobInstance->getActionUrl(true)); ?>"
                                     data-confirmation="<?php echo esc_attr($requiresConfirmation); ?>"
                                 >
                                     <?php echo !empty($btnLabel) ? esc_html($btnLabel) : esc_html__('Run Migration', 'wp-statistics'); ?>

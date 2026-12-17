@@ -8,9 +8,11 @@ use WP_Statistics\Components\View;
 use WP_Statistics\Decorators\VisitorDecorator;
 use WP_Statistics\Exception\SystemErrorException;
 use WP_STATISTICS\Menus;
+use WP_STATISTICS\User;
 use WP_Statistics\Service\Admin\ExportImport\ExportTypes;
 use WP_Statistics\Service\Admin\VisitorInsights\VisitorInsightsDataProvider;
 use WP_Statistics\Utils\Request;
+use WP_Statistics\Service\Admin\PageHeader\SingleHeaders;
 
 class SingleVisitorView extends BaseView
 {
@@ -18,7 +20,11 @@ class SingleVisitorView extends BaseView
 
     public function __construct()
     {
-        $this->visitor_id = Request::get('visitor_id');
+        if (!User::Access('read')) {
+            throw new SystemErrorException(esc_html__('You do not have permission to view this report.', 'wp-statistics'));
+        }
+
+        $this->visitor_id = Request::get('visitor_id', 0, 'number');
 
         if (empty($this->visitor_id)) {
             throw new SystemErrorException(esc_html__('Please provide a valid visitor ID.', 'wp-statistics'));
@@ -38,24 +44,15 @@ class SingleVisitorView extends BaseView
         return $visitorData;
     }
 
+    /**
+     * Short title: the user name, or the IP / hash, following the visitor card privacy rule.
+     */
     public function getTitle($visitorData)
     {
         /** @var VisitorDecorator $visitor */
         $visitor = $visitorData['visitor'];
 
-        $title = esc_html__('Visitor Report - %s: %s', 'wp-statistics');
-
-        if ($visitor->isLoggedInUser()) {
-            $title = sprintf($title, esc_html__('User', 'wp-statistics'), $visitor->getUser()->getDisplayName());
-        } else {
-            $title = sprintf(
-                $title,
-                $visitor->isHashedIP() ? esc_html__('Hash', 'wp-statistics') : esc_html__('IP', 'wp-statistics'),
-                $visitor->getIP()
-            );
-        }
-
-        return $title;
+        return $visitor->getDisplayLabel();
     }
 
     public function render()
@@ -65,6 +62,7 @@ class SingleVisitorView extends BaseView
 
         $args = [
             'title'          => $title,
+            'pageHeader'     => SingleHeaders::visitor($visitorData['visitor']),
             'backUrl'        => Menus::admin_url('visitors'),
             'backTitle'      => esc_html__('Visitor Insights', 'wp-statistics'),
             'searchBoxTitle' => esc_html__('IP, Hash, Username, or Email', 'wp-statistics'),

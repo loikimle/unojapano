@@ -119,6 +119,17 @@ class WC_Site_Tracking {
 					return;
 				}
 
+				// Without this, a missing name is prefixed into a bogus `wcadmin_undefined` event that Tracks rejects.
+				if ( typeof name !== 'string' || ! name ) {
+					if ( <?php echo 'production' !== $environment_type ? 'true' : 'false'; ?> ) {
+						/* eslint-disable no-console */
+						// Pass the value as its own argument: interpolating a Symbol (or null-prototype object) would throw.
+						console.error( 'A valid event name must be specified. Received invalid event name:', name );
+						/* eslint-enable no-console */
+					}
+					return;
+				}
+
 				const eventName = '<?php echo esc_attr( WC_Tracks::PREFIX ); ?>' + name;
 				let eventProperties = properties || {};
 				eventProperties = { ...eventProperties, ...<?php echo json_encode( $filtered_properties, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode ?> };
@@ -234,6 +245,24 @@ class WC_Site_Tracking {
 				call_user_func( $tracker_init_method );
 			}
 		}
+
+		add_filter( 'pre_update_option_woocommerce_allow_tracking', array( __CLASS__, 'maybe_unschedule_deferred_tracks' ) );
+	}
+
+	/**
+	 * When the tracking is getting disabled, unschedules all deferred tracks.
+	 *
+	 * @internal
+	 * @since 10.6.0
+	 *
+	 * @param string $new_option_value The new, unserialized option value.
+	 * @return string
+	 */
+	public static function maybe_unschedule_deferred_tracks( $new_option_value ) {
+		if ( 'yes' !== $new_option_value ) {
+			as_unschedule_all_actions( '', array(), 'woocommerce-tracks' );
+		}
+		return $new_option_value;
 	}
 
 	/**

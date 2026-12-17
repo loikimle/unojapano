@@ -1,0 +1,181 @@
+{
+  "examId": "2026-07",
+  "level": "N5",
+  "passCriteria": {
+    "minTotalScore": 80,
+    "maxTotalScore": 180,
+    "minSectionScores": {
+      "listening": 19
+    },
+    "sectionPassGroups": [
+      {
+        "sectionIds": ["goi", "bunpo", "dokkai"],
+        "minScore": 38
+      }
+    ]
+  },
+  "sections": [
+    {
+      "id": "goi",
+      "title": {
+        "en": "Vocabulary",
+        "ja": "語彙",
+        "vi": "Từ vựng"
+      },
+      "maxScore": 43,
+      "perfectBonus": 1,
+      "mondai": [
+        {
+          "id": "goi-mondai-1",
+          "label": "Mondai 1",
+          "questionCount": 7,
+          "maxScore": 14,
+          "inputType": "correctAnswers",
+          "scoring": { "type": "perCorrect", "pointsPerCorrect": 2, "maxScore": 14 }
+        },
+        {
+          "id": "goi-mondai-2",
+          "label": "Mondai 2",
+          "questionCount": 5,
+          "maxScore": 10,
+          "inputType": "correctAnswers",
+          "scoring": { "type": "perCorrect", "pointsPerCorrect": 2, "maxScore": 10 }
+        },
+        {
+          "id": "goi-mondai-3",
+          "label": "Mondai 3",
+          "questionCount": 6,
+          "maxScore": 12,
+          "inputType": "correctAnswers",
+          "scoring": { "type": "perCorrect", "pointsPerCorrect": 2, "maxScore": 12 }
+        },
+        {
+          "id": "goi-mondai-4",
+          "label": "Mondai 4",
+          "questionCount": 3,
+          "maxScore": 6,
+          "inputType": "correctAnswers",
+          "scoring": { "type": "perCorrect", "pointsPerCorrect": 2, "maxScore": 6 }
+        }
+      ]
+    },
+    {
+      "id": "bunpo",
+      "title": {
+        "en": "Grammar",
+        "ja": "文法",
+        "vi": "Ngữ pháp"
+      },
+      "mondai": [
+        {
+          "id": "bunpo-mondai-1",
+          "label": "Mondai 1",
+          "questionCount": 9,
+          "maxScore": 9,
+          "inputType": "correctAnswers",
+          "scoring": { "type": "perCorrect", "pointsPerCorrect": 1, "maxScore": 9 }
+        },
+        {
+          "id": "bunpo-mondai-2",
+          "label": "Mondai 2",
+          "questionCount": 4,
+          "maxScore": 4,
+          "inputType": "correctAnswers",
+          "scoring": { "type": "perCorrect", "pointsPerCorrect": 1, "maxScore": 4 }
+        },
+        {
+          "id": "bunpo-mondai-3",
+          "label": "Mondai 3",
+          "questionCount": 4,
+          "maxScore": 4,
+          "inputType": "correctAnswers",
+          "scoring": { "type": "perCorrect", "pointsPerCorrect": 1, "maxScore": 4 }
+        }
+      ]
+    },
+    {
+      "id": "dokkai",
+      "title": {
+        "en": "Reading",
+        "ja": "読解",
+        "vi": "Đọc hiểu"
+      },
+      "mondai": [
+        {
+          "id": "dokkai-mondai-4",
+          "label": "Mondai 4",
+          "questionCount": 2,
+          "maxScore": 20,
+          "inputType": "correctAnswers",
+          "scoring": { "type": "perCorrect", "pointsPerCorrect": 10, "maxScore": 20 }
+        },
+        {
+          "id": "dokkai-mondai-5",
+          "label": "Mondai 5",
+          "questionCount": 2,
+          "maxScore": 20,
+          "inputType": "correctAnswers",
+          "scoring": { "type": "perCorrect", "pointsPerCorrect": 10, "maxScore": 20 }
+        },
+        {
+          "id": "dokkai-mondai-6",
+          "label": "Mondai 6",
+          "questionCount": 1,
+          "maxScore": 20,
+          "inputType": "correctAnswers",
+          "scoring": { "type": "perCorrect", "pointsPerCorrect": 20, "maxScore": 20 }
+        }
+      ]
+    },
+    {
+      "id": "listening",
+      "title": {
+        "en": "Listening",
+        "ja": "聴解",
+        "vi": "Nghe hiểu",
+        "id": "Mendengarkan",
+        "hi": "सुनना",
+        "ko": "청해",
+        "zh": "听力",
+        "ru": "Аудирование"
+      },
+      "minPassScore": 19,
+      "maxScore": 60,
+      "perfectBonus": 1,
+      "mondai": [
+        {
+          "id": "listening-mondai-1",
+          "label": "Mondai 1",
+          "questionCount": 7,
+          "maxScore": 14,
+          "inputType": "correctAnswers",
+          "scoring": { "type": "perCorrect", "pointsPerCorrect": 2, "maxScore": 14 }
+        },
+        {
+          "id": "listening-mondai-2",
+          "label": "Mondai 2",
+          "questionCount": 6,
+          "maxScore": 15,
+          "inputType": "correctAnswers",
+          "scoring": { "type": "perCorrect", "pointsPerCorrect": 2.5, "maxScore": 15 }
+        },
+        {
+          "id": "listening-mondai-3",
+          "label": "Mondai 3",
+          "questionCount": 5,
+          "maxScore": 15,
+          "inputType": "correctAnswers",
+          "scoring": { "type": "perCorrect", "pointsPerCorrect": 3, "maxScore": 15 }
+        },
+        {
+          "id": "listening-mondai-4",
+          "label": "Mondai 4",
+          "questionCount": 6,
+          "maxScore": 15,
+          "inputType": "correctAnswers",
+          "scoring": { "type": "perCorrect", "pointsPerCorrect": 2.5, "maxScore": 15 }
+        }
+      ]
+    }
+  ]
+}

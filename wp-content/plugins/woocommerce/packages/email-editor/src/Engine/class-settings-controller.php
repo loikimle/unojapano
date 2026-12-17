@@ -66,9 +66,11 @@ class Settings_Controller {
 		$settings['allowedIframeStyleHandles'] = $this->allowed_iframe_style_handles;
 		$editor_content_styles                 = file_get_contents( __DIR__ . '/content-editor.css' );
 		$shares_content_styles                 = file_get_contents( __DIR__ . '/content-shared.css' );
+		$rich_text_comment_styles              = file_get_contents( __DIR__ . '/rich-text-comment.css' );
 		$settings['styles']                    = array(
 			array( 'css' => $editor_content_styles ),
 			array( 'css' => $shares_content_styles ),
+			array( 'css' => $rich_text_comment_styles ),
 		);
 
 		$settings['autosaveInterval'] = 60;
@@ -78,21 +80,25 @@ class Settings_Controller {
 		$settings['__experimentalFeatures'] = $theme_settings;
 		// Controls which alignment options are available for blocks.
 		$settings['supportsLayout']              = true; // Allow using default layouts.
-		$settings['__unstableIsBlockBasedTheme'] = true; // For default setting this to true disables wide and full alignments.
+		$settings['alignWide']                   = true; // Enable wide and full alignment options.
+		$settings['__unstableIsBlockBasedTheme'] = false; // Setting to true disables wide and full alignments in flow layouts.
 		return $settings;
 	}
 
 	/**
 	 * Returns the layout settings for the email editor.
 	 *
-	 * @return array{contentSize: string, wideSize: string}
+	 * @return array{contentSize: string, wideSize?: string}
 	 */
 	public function get_layout(): array {
 		$layout_settings = $this->theme_controller->get_layout_settings();
-		return array(
+		$layout          = array(
 			'contentSize' => $layout_settings['contentSize'],
-			'wideSize'    => $layout_settings['wideSize'],
 		);
+		if ( isset( $layout_settings['wideSize'] ) ) {
+			$layout['wideSize'] = $layout_settings['wideSize'];
+		}
+		return $layout;
 	}
 
 	/**
@@ -179,10 +185,12 @@ class Settings_Controller {
 	}
 
 	/**
-	 * Translate slug to color.
+	 * Translate a color slug to the color the palette gives it.
 	 *
-	 * @param string $color_slug Color slug.
-	 * @return string
+	 * {@see Theme_Controller::translate_slug_to_color()}.
+	 *
+	 * @param string $color_slug Color slug, or a literal color.
+	 * @return string The color value, or an empty string for a slug the palette does not define.
 	 */
 	public function translate_slug_to_color( string $color_slug ): string {
 		return $this->theme_controller->translate_slug_to_color( $color_slug );
@@ -201,6 +209,7 @@ class Settings_Controller {
 			'wp-block-library-css',
 			'wp-block-editor-content-css',
 			'wp-edit-blocks-css',
+			'wp-base-styles-css', // Admin color scheme variables.
 		);
 
 		foreach ( \WP_Block_Type_Registry::get_instance()->get_all_registered() as $block ) {

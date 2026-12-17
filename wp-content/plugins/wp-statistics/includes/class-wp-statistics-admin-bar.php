@@ -2,6 +2,8 @@
 
 namespace WP_STATISTICS;
 
+if (!defined('ABSPATH')) exit; // Exit if accessed directly
+
 use WP_Admin_Bar;
 use WP_Statistics\Models\HistoricalModel;
 use WP_Statistics\Models\ViewsModel;
@@ -115,7 +117,14 @@ class AdminBar
                 $menu_title .= ' - ';
             }
 
-            $menu_title .= sprintf('Online: %s', number_format(wp_statistics_useronline()));
+            $onlineUsers = wp_statistics_useronline();
+            $menu_title .= sprintf('Online: %s', number_format($onlineUsers));
+
+            // Reuse this render's metrics in both the menu and add-on data.
+            $todayVisitors = wp_statistics_visitor('today');
+            $yesterdayVisitors = wp_statistics_visitor('yesterday');
+            $todayVisits = wp_statistics_visit('today');
+            $yesterdayVisits = wp_statistics_visit('yesterday');
 
             /**
              * List Of Admin Bar WordPress
@@ -141,14 +150,16 @@ class AdminBar
                 'wp-statistics-menu-visitors-today'   => array(
                     'parent' => 'wp-statistic-menu-global-data',
                     'title'  => '<div class="wp-statistics-menu-visitors-today__title">' . __('Visitors Today', 'wp-statistics') . '</div>'
-                        . '<div class="wp-statistics-menu-visitors-today__count">' . wp_statistics_visitor('today') . '</div>'
-                        . '<div class="wp-statistics-menu-todayvisits">' . sprintf(__('was %s last day', 'wp-statistics'), wp_statistics_visitor('yesterday')) . '</div>'
+                        . '<div class="wp-statistics-menu-visitors-today__count">' . $todayVisitors . '</div>'
+                        /* translators: %s: string value */
+                        . '<div class="wp-statistics-menu-todayvisits">' . sprintf(__('was %s last day', 'wp-statistics'), $yesterdayVisitors) . '</div>'
                 ),
                 'wp-statistics-menu-views-today'      => array(
                     'parent' => 'wp-statistic-menu-global-data',
                     'title'  => '<div class="wp-statistics-menu-views-today__title">' . __('Views Today', 'wp-statistics') . '</div>'
-                        . '<div class="wp-statistics-menu-views-today__count">' . wp_statistics_visit('today') . '</div>'
-                        . '<div class="wp-statistics-menu-yesterdayvisits">' . sprintf(__('was %s last day', 'wp-statistics'), wp_statistics_visit('yesterday')) . '</div>'
+                        . '<div class="wp-statistics-menu-views-today__count">' . $todayVisits . '</div>'
+                        /* translators: %s: string value */
+                        . '<div class="wp-statistics-menu-yesterdayvisits">' . sprintf(__('was %s last day', 'wp-statistics'), $yesterdayVisits) . '</div>'
 
                 ),
                 'wp-statistics-menu-page'             => array(
@@ -157,12 +168,10 @@ class AdminBar
                         esc_url(WP_STATISTICS_URL . 'assets/images/mini-chart-lock.png'),
                         __('Unlock the Full Power of WP Statistics', 'wp-statistics'),
                         __('Unlock the Full Power of WP Statistics', 'wp-statistics'),
-                        __('Learn More', 'wp-statistics')
+                        __("See what's included", 'wp-statistics')
                     ),
+                    // The Mini Chart lock page in the admin, same tab (the Premium popup is not on the front end).
                     'href'   =>  esc_url(admin_url('admin.php?page=wps_plugins_page&type=locked-mini-chart')),
-                    'meta'   => [
-                        'target' => '_blank',
-                    ],
                 ),
                 'wp-statistics-footer-page'           => array(
                     'parent' => 'wp-statistic-menu-global-data',
@@ -180,6 +189,11 @@ class AdminBar
                 )
             );
 
+            // White label (or a hidden Add-ons menu): no "Unlock" teaser in the admin bar.
+            if (\WP_Statistics\Service\Admin\LicenseManagement\LicenseHelper::areAddonPromptsHidden()) {
+                unset($admin_bar_list['wp-statistics-menu-page']);
+            }
+
             $data = [
                 'object_id'          => $object_id,
                 'view_type'          => $view_type,
@@ -188,11 +202,11 @@ class AdminBar
                 'footer_text'        => $footerText,
                 'footer_link'        => $footerLink,
                 'menu_href'          => Menus::admin_url('overview'),
-                'today_visits'       => number_format(wp_statistics_visit('today')),
-                'today_visitors'     => number_format(wp_statistics_visitor('today')),
-                'yesterday_visits'   => number_format(wp_statistics_visit('yesterday')),
-                'yesterday_visitors' => number_format(wp_statistics_visitor('yesterday')),
-                'online_users'       => number_format(wp_statistics_useronline()),
+                'today_visits'       => number_format($todayVisits),
+                'today_visitors'     => number_format($todayVisitors),
+                'yesterday_visits'   => number_format($yesterdayVisits),
+                'yesterday_visitors' => number_format($yesterdayVisitors),
+                'online_users'       => number_format($onlineUsers),
             ];
 
             /**

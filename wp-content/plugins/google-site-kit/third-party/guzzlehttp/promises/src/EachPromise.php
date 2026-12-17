@@ -9,7 +9,7 @@ namespace Google\Site_Kit_Dependencies\GuzzleHttp\Promise;
  *
  * @final
  */
-class EachPromise implements \Google\Site_Kit_Dependencies\GuzzleHttp\Promise\PromisorInterface
+class EachPromise implements PromisorInterface
 {
     private $pending = [];
     private $nextPendingIndex = 0;
@@ -25,6 +25,8 @@ class EachPromise implements \Google\Site_Kit_Dependencies\GuzzleHttp\Promise\Pr
     private $aggregate;
     /** @var bool|null */
     private $mutex;
+    /** @var bool */
+    private $stepWhileLocked = \false;
     /**
      * Configuration hash can include the following key value pairs:
      *
@@ -48,7 +50,11 @@ class EachPromise implements \Google\Site_Kit_Dependencies\GuzzleHttp\Promise\Pr
      */
     public function __construct($iterable, array $config = [])
     {
-        $this->iterable = \Google\Site_Kit_Dependencies\GuzzleHttp\Promise\Create::iterFor($iterable);
+        if (!is_iterable($iterable)) {
+            \Google\Site_Kit_Dependencies\trigger_deprecation('guzzlehttp/promises', '2.5', 'Passing a non-iterable to %s::%s() is deprecated; guzzlehttp/promises 3.0 will require an iterable.', __CLASS__, __FUNCTION__);
+            $iterable = [$iterable];
+        }
+        $this->iterable = Create::iterFor($iterable);
         if (isset($config['concurrency'])) {
             $this->concurrency = $config['concurrency'];
         }
@@ -60,7 +66,7 @@ class EachPromise implements \Google\Site_Kit_Dependencies\GuzzleHttp\Promise\Pr
         }
     }
     /** @psalm-suppress InvalidNullableReturnType */
-    public function promise() : \Google\Site_Kit_Dependencies\GuzzleHttp\Promise\PromiseInterface
+    public function promise(): PromiseInterface
     {
         if ($this->aggregate) {
             return $this->aggregate;
@@ -70,6 +76,18 @@ class EachPromise implements \Google\Site_Kit_Dependencies\GuzzleHttp\Promise\Pr
             /** @psalm-assert Promise $this->aggregate */
             $this->iterable->rewind();
             $this->refillPending();
+            if (!$this->pending) {
+                Utils::queue()->add(function (): void {
+                    if (!$this->aggregate || Is::settled($this->aggregate)) {
+                        return;
+                    }
+                    try {
+                        $this->checkIfFinished();
+                    } catch (\Throwable $e) {
+                        $this->aggregate->reject($e);
+                    }
+                });
+            }
         } catch (\Throwable $e) {
             $this->aggregate->reject($e);
         }
@@ -78,33 +96,40 @@ class EachPromise implements \Google\Site_Kit_Dependencies\GuzzleHttp\Promise\Pr
          */
         return $this->aggregate;
     }
-    private function createPromise() : void
+    private function createPromise(): void
     {
         $this->mutex = \false;
-        $this->aggregate = new \Google\Site_Kit_Dependencies\GuzzleHttp\Promise\Promise(function () : void {
-            if ($this->checkIfFinished()) {
-                return;
-            }
-            \reset($this->pending);
-            // Consume a potentially fluctuating list of promises while
-            // ensuring that indexes are maintained (precluding array_shift).
-            while ($promise = \current($this->pending)) {
-                \next($this->pending);
-                $promise->wait();
-                if (\Google\Site_Kit_Dependencies\GuzzleHttp\Promise\Is::settled($this->aggregate)) {
+        $this->aggregate = new Promise(function (): void {
+            while (\true) {
+                if ($this->checkIfFinished()) {
+                    return;
+                }
+                reset($this->pending);
+                // Consume a potentially fluctuating list of promises while
+                // ensuring that indexes are maintained (precluding array_shift).
+                while ($promise = current($this->pending)) {
+                    next($this->pending);
+                    $promise->wait();
+                    if (Is::settled($this->aggregate)) {
+                        return;
+                    }
+                }
+                // Refill and re-sweep; give up only when nothing remains.
+                $this->refillPending();
+                if (Is::settled($this->aggregate) || !$this->pending) {
                     return;
                 }
             }
         });
         // Clear the references when the promise is resolved.
-        $clearFn = function () : void {
+        $clearFn = function (): void {
             $this->iterable = $this->concurrency = $this->pending = null;
             $this->onFulfilled = $this->onRejected = null;
             $this->nextPendingIndex = 0;
         };
         $this->aggregate->then($clearFn, $clearFn);
     }
-    private function refillPending() : void
+    private function refillPending(): void
     {
         if (!$this->concurrency) {
             // Add all pending promises.
@@ -113,8 +138,12 @@ class EachPromise implements \Google\Site_Kit_Dependencies\GuzzleHttp\Promise\Pr
             return;
         }
         // Add only up to N pending promises.
-        $concurrency = \is_callable($this->concurrency) ? ($this->concurrency)(\count($this->pending)) : $this->concurrency;
-        $concurrency = \max($concurrency - \count($this->pending), 0);
+        $concurrency = is_callable($this->concurrency) ? ($this->concurrency)(count($this->pending)) : $this->concurrency;
+        // The callable can settle the aggregate; admit nothing more.
+        if (Is::settled($this->aggregate)) {
+            return;
+        }
+        $concurrency = max($concurrency - count($this->pending), 0);
         // Concurrency may be set to 0 to disallow new promises.
         if (!$concurrency) {
             return;
@@ -128,22 +157,22 @@ class EachPromise implements \Google\Site_Kit_Dependencies\GuzzleHttp\Promise\Pr
         while (--$concurrency && $this->advanceIterator() && $this->addPending()) {
         }
     }
-    private function addPending() : bool
+    private function addPending(): bool
     {
         if (!$this->iterable || !$this->iterable->valid()) {
             return \false;
         }
-        $promise = \Google\Site_Kit_Dependencies\GuzzleHttp\Promise\Create::promiseFor($this->iterable->current());
+        $promise = Create::promiseFor($this->iterable->current());
         $key = $this->iterable->key();
         // Iterable keys may not be unique, so we use a counter to
         // guarantee uniqueness
         $idx = $this->nextPendingIndex++;
-        $this->pending[$idx] = $promise->then(function ($value) use($idx, $key) : void {
+        $this->pending[$idx] = $promise->then(function ($value) use ($idx, $key): void {
             if ($this->onFulfilled) {
                 ($this->onFulfilled)($value, $key, $this->aggregate);
             }
             $this->step($idx);
-        }, function ($reason) use($idx, $key) : void {
+        }, function ($reason) use ($idx, $key): void {
             if ($this->onRejected) {
                 ($this->onRejected)($reason, $key, $this->aggregate);
             }
@@ -151,28 +180,36 @@ class EachPromise implements \Google\Site_Kit_Dependencies\GuzzleHttp\Promise\Pr
         });
         return \true;
     }
-    private function advanceIterator() : bool
+    private function advanceIterator(): bool
     {
         // Place a lock on the iterator so that we ensure to not recurse,
         // preventing fatal generator errors.
         if ($this->mutex) {
+            $this->stepWhileLocked = \true;
             return \false;
         }
         $this->mutex = \true;
         try {
             $this->iterable->next();
             $this->mutex = \false;
-            return \true;
         } catch (\Throwable $e) {
             $this->aggregate->reject($e);
             $this->mutex = \false;
             return \false;
         }
+        // Run the completion check that locked steps skipped.
+        if ($this->stepWhileLocked) {
+            $this->stepWhileLocked = \false;
+            if (!Is::settled($this->aggregate)) {
+                $this->checkIfFinished();
+            }
+        }
+        return \true;
     }
-    private function step(int $idx) : void
+    private function step(int $idx): void
     {
         // If the promise was already resolved, then ignore this step.
-        if (\Google\Site_Kit_Dependencies\GuzzleHttp\Promise\Is::settled($this->aggregate)) {
+        if (Is::settled($this->aggregate)) {
             return;
         }
         unset($this->pending[$idx]);
@@ -184,7 +221,8 @@ class EachPromise implements \Google\Site_Kit_Dependencies\GuzzleHttp\Promise\Pr
             $this->refillPending();
         }
     }
-    private function checkIfFinished() : bool
+    /** @phpstan-impure */
+    private function checkIfFinished(): bool
     {
         if (!$this->pending && !$this->iterable->valid()) {
             // Resolve the promise if there's nothing left to do.

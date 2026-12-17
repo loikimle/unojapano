@@ -24,7 +24,31 @@ class AjaxOptionUpdater
             return;
         }
 
-        Ajax::register('option_updater', [$this, 'optionUpdater']);
+        Ajax::register('option_updater', [$this, 'optionUpdater'], false);
+    }
+
+    /**
+     * Options this endpoint is allowed to change. Capability, email and other
+     * sensitive settings must go through the settings page instead.
+     *
+     * @return array
+     */
+    public static function getAllowedOptions()
+    {
+        return ['share_anonymous_data', 'consent_integration'];
+    }
+
+    /**
+     * Values allowed per option. Options not listed take any value.
+     * The consent fixes (ConsentOnlyTracking) may only switch the integration off; picking a consent plugin stays on the settings page.
+     *
+     * @return array
+     */
+    public static function getAllowedValues()
+    {
+        return [
+            'consent_integration' => [''],
+        ];
     }
 
     /**
@@ -38,15 +62,24 @@ class AjaxOptionUpdater
     {
         try {
             if (Request::isFrom('ajax') && User::Access('manage')) {
-                check_ajax_referer('wp_rest', 'wps_nonce');
+                check_ajax_referer('wp_statistics_option_updater', 'wps_nonce');
 
                 $option = Request::get('option');
-                $value  = Request::get('value');
+                $value  = Request::get('value', '');
+
+                if (!in_array($option, self::getAllowedOptions(), true)) {
+                    wp_send_json_error(__('This option cannot be changed here.', 'wp-statistics'), 403);
+                }
 
                 if ($value === 'true') {
                     $value = true;
                 } elseif ($value === 'false') {
                     $value = false;
+                }
+
+                $allowedValues = self::getAllowedValues();
+                if (isset($allowedValues[$option]) && !in_array($value, $allowedValues[$option], true)) {
+                    wp_send_json_error(__('This value cannot be set here.', 'wp-statistics'), 403);
                 }
 
                 Option::update($option, $value);

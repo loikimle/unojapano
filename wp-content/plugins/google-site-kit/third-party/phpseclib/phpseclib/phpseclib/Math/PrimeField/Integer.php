@@ -19,7 +19,7 @@ use Google\Site_Kit_Dependencies\phpseclib3\Math\Common\FiniteField\Integer as B
  *
  * @author  Jim Wigginton <terrafrost@php.net>
  */
-class Integer extends \Google\Site_Kit_Dependencies\phpseclib3\Math\Common\FiniteField\Integer
+class Integer extends Base
 {
     /**
      * Holds the PrimeField's value
@@ -48,9 +48,27 @@ class Integer extends \Google\Site_Kit_Dependencies\phpseclib3\Math\Common\Finit
     /**
      * Zero
      *
-     * @var BigInteger
+     * @var BigInteger[]
      */
     protected static $zero;
+    /**
+     * One
+     *
+     * @var BigInteger[]
+     */
+    protected static $one;
+    /**
+     * Two
+     *
+     * @var BigInteger[]
+     */
+    protected static $two;
+    /**
+     * Constant Time Mask
+     *
+     * @var BigInteger[]
+     */
+    protected static $mask;
     /**
      * Default constructor
      *
@@ -61,7 +79,7 @@ class Integer extends \Google\Site_Kit_Dependencies\phpseclib3\Math\Common\Finit
     {
         $this->instanceID = $instanceID;
         if (!isset($num)) {
-            $this->value = clone static::$zero[static::class];
+            $this->value = clone static::$zero[$instanceID];
         } else {
             $reduce = static::$reduce[$instanceID];
             $this->value = $reduce($num);
@@ -73,9 +91,11 @@ class Integer extends \Google\Site_Kit_Dependencies\phpseclib3\Math\Common\Finit
      * @param int $instanceID
      * @return void
      */
-    public static function setModulo($instanceID, \Google\Site_Kit_Dependencies\phpseclib3\Math\BigInteger $modulo)
+    public static function setModulo($instanceID, BigInteger $modulo)
     {
         static::$modulo[$instanceID] = $modulo;
+        $one = new BigInteger(1);
+        static::$mask[$instanceID] = [new BigInteger(0), $one->bitwise_leftShift($modulo->getLength())->subtract($one)];
     }
     /**
      * Set the modulo for a given instance
@@ -86,8 +106,8 @@ class Integer extends \Google\Site_Kit_Dependencies\phpseclib3\Math\Common\Finit
     public static function setRecurringModuloFunction($instanceID, callable $function)
     {
         static::$reduce[$instanceID] = $function;
-        if (!isset(static::$zero[static::class])) {
-            static::$zero[static::class] = new \Google\Site_Kit_Dependencies\phpseclib3\Math\BigInteger();
+        if (!isset(static::$zero[$instanceID])) {
+            static::$zero[$instanceID] = new BigInteger();
         }
     }
     /**
@@ -97,6 +117,10 @@ class Integer extends \Google\Site_Kit_Dependencies\phpseclib3\Math\Common\Finit
     {
         unset(static::$modulo[$instanceID]);
         unset(static::$reduce[$instanceID]);
+        unset(static::$zero[$instanceID]);
+        unset(static::$one[$instanceID]);
+        unset(static::$two[$instanceID]);
+        unset(static::$mask[$instanceID]);
     }
     /**
      * Returns the modulo
@@ -118,7 +142,7 @@ class Integer extends \Google\Site_Kit_Dependencies\phpseclib3\Math\Common\Finit
     public static function checkInstance(self $x, self $y)
     {
         if ($x->instanceID != $y->instanceID) {
-            throw new \UnexpectedValueException('The instances of the two PrimeField\\Integer objects do not match');
+            throw new \UnexpectedValueException('The instances of the two PrimeField\Integer objects do not match');
         }
     }
     /**
@@ -142,6 +166,21 @@ class Integer extends \Google\Site_Kit_Dependencies\phpseclib3\Math\Common\Finit
         return $this->value->compare($x->value);
     }
     /**
+     * Conditionally add the modulus, without branching on the value.
+     *
+     * $diff must be in (-modulo, modulo). Returns $diff + modulo when $diff is
+     * negative, $diff otherwise.
+     *
+     * @return static
+     */
+    private function conditionalAddModulo(BigInteger $diff)
+    {
+        $mask = static::$mask[$this->instanceID][(int) $diff->isNegative()];
+        $temp = new static($this->instanceID);
+        $temp->value = $diff->add(static::$modulo[$this->instanceID]->bitwise_and($mask));
+        return $temp;
+    }
+    /**
      * Adds two PrimeFieldIntegers.
      *
      * @return static
@@ -149,12 +188,8 @@ class Integer extends \Google\Site_Kit_Dependencies\phpseclib3\Math\Common\Finit
     public function add(self $x)
     {
         static::checkInstance($this, $x);
-        $temp = new static($this->instanceID);
-        $temp->value = $this->value->add($x->value);
-        if ($temp->value->compare(static::$modulo[$this->instanceID]) >= 0) {
-            $temp->value = $temp->value->subtract(static::$modulo[$this->instanceID]);
-        }
-        return $temp;
+        // $this->value + $x->value is in [0, 2m), so subtracting once lands in [-m, m)
+        return $this->conditionalAddModulo($this->value->add($x->value)->subtract(static::$modulo[$this->instanceID]));
     }
     /**
      * Subtracts two PrimeFieldIntegers.
@@ -164,12 +199,8 @@ class Integer extends \Google\Site_Kit_Dependencies\phpseclib3\Math\Common\Finit
     public function subtract(self $x)
     {
         static::checkInstance($this, $x);
-        $temp = new static($this->instanceID);
-        $temp->value = $this->value->subtract($x->value);
-        if ($temp->value->isNegative()) {
-            $temp->value = $temp->value->add(static::$modulo[$this->instanceID]);
-        }
-        return $temp;
+        // already in (-m, m)
+        return $this->conditionalAddModulo($this->value->subtract($x->value));
     }
     /**
      * Multiplies two PrimeFieldIntegers.
@@ -197,7 +228,7 @@ class Integer extends \Google\Site_Kit_Dependencies\phpseclib3\Math\Common\Finit
      *
      * @return static
      */
-    public function pow(\Google\Site_Kit_Dependencies\phpseclib3\Math\BigInteger $x)
+    public function pow(BigInteger $x)
     {
         $temp = new static($this->instanceID);
         $temp->value = $this->value->powMod($x, static::$modulo[$this->instanceID]);
@@ -211,37 +242,39 @@ class Integer extends \Google\Site_Kit_Dependencies\phpseclib3\Math\Common\Finit
      */
     public function squareRoot()
     {
-        static $one, $two;
-        if (!isset($one)) {
-            $one = new \Google\Site_Kit_Dependencies\phpseclib3\Math\BigInteger(1);
-            $two = new \Google\Site_Kit_Dependencies\phpseclib3\Math\BigInteger(2);
+        if (!isset(static::$one[$this->instanceID])) {
+            static::$one[$this->instanceID] = new BigInteger(1);
+            static::$two[$this->instanceID] = new BigInteger(2);
         }
-        $reduce = static::$reduce[$this->instanceID];
-        $p_1 = static::$modulo[$this->instanceID]->subtract($one);
+        $one =& static::$one[$this->instanceID];
+        $two =& static::$two[$this->instanceID];
+        $modulo =& static::$modulo[$this->instanceID];
+        $reduce =& static::$reduce[$this->instanceID];
+        $p_1 = $modulo->subtract($one);
         $q = clone $p_1;
-        $s = \Google\Site_Kit_Dependencies\phpseclib3\Math\BigInteger::scan1divide($q);
+        $s = BigInteger::scan1divide($q);
         list($pow) = $p_1->divide($two);
-        for ($z = $one; !$z->equals(static::$modulo[$this->instanceID]); $z = $z->add($one)) {
-            $temp = $z->powMod($pow, static::$modulo[$this->instanceID]);
+        for ($z = $one; !$z->equals($modulo); $z = $z->add($one)) {
+            $temp = $z->powMod($pow, $modulo);
             if ($temp->equals($p_1)) {
                 break;
             }
         }
-        $m = new \Google\Site_Kit_Dependencies\phpseclib3\Math\BigInteger($s);
-        $c = $z->powMod($q, static::$modulo[$this->instanceID]);
-        $t = $this->value->powMod($q, static::$modulo[$this->instanceID]);
+        $m = new BigInteger($s);
+        $c = $z->powMod($q, $modulo);
+        $t = $this->value->powMod($q, $modulo);
         list($temp) = $q->add($one)->divide($two);
-        $r = $this->value->powMod($temp, static::$modulo[$this->instanceID]);
+        $r = $this->value->powMod($temp, $modulo);
         while (!$t->equals($one)) {
             for ($i = clone $one; $i->compare($m) < 0; $i = $i->add($one)) {
-                if ($t->powMod($two->pow($i), static::$modulo[$this->instanceID])->equals($one)) {
+                if ($t->powMod($two->pow($i), $modulo)->equals($one)) {
                     break;
                 }
             }
             if ($i->compare($m) == 0) {
                 return \false;
             }
-            $b = $c->powMod($two->pow($m->subtract($i)->subtract($one)), static::$modulo[$this->instanceID]);
+            $b = $c->powMod($two->pow($m->subtract($i)->subtract($one)), $modulo);
             $m = $i;
             $c = $reduce($b->multiply($b));
             $t = $reduce($t->multiply($c));
@@ -279,7 +312,7 @@ class Integer extends \Google\Site_Kit_Dependencies\phpseclib3\Math\Common\Finit
     {
         if (isset(static::$modulo[$this->instanceID])) {
             $length = static::$modulo[$this->instanceID]->getLengthInBytes();
-            return \str_pad($this->value->toBytes(), $length, "\x00", \STR_PAD_LEFT);
+            return str_pad($this->value->toBytes(), $length, "\x00", \STR_PAD_LEFT);
         }
         return $this->value->toBytes();
     }
@@ -290,7 +323,7 @@ class Integer extends \Google\Site_Kit_Dependencies\phpseclib3\Math\Common\Finit
      */
     public function toHex()
     {
-        return \Google\Site_Kit_Dependencies\phpseclib3\Common\Functions\Strings::bin2hex($this->toBytes());
+        return Strings::bin2hex($this->toBytes());
     }
     /**
      * Converts an Integer to a bit string (eg. base-2).
@@ -304,7 +337,7 @@ class Integer extends \Google\Site_Kit_Dependencies\phpseclib3\Math\Common\Finit
         if (!isset($length)) {
             $length = static::$modulo[$this->instanceID]->getLength();
         }
-        return \str_pad($this->value->toBits(), $length, '0', \STR_PAD_LEFT);
+        return str_pad($this->value->toBits(), $length, '0', \STR_PAD_LEFT);
     }
     /**
      * Returns the w-ary non-adjacent form (wNAF)
@@ -315,13 +348,14 @@ class Integer extends \Google\Site_Kit_Dependencies\phpseclib3\Math\Common\Finit
     public function getNAF($w = 1)
     {
         $w++;
-        $mask = new \Google\Site_Kit_Dependencies\phpseclib3\Math\BigInteger((1 << $w) - 1);
-        $sub = new \Google\Site_Kit_Dependencies\phpseclib3\Math\BigInteger(1 << $w);
+        $zero =& static::$zero[$this->instanceID];
+        $mask = new BigInteger((1 << $w) - 1);
+        $sub = new BigInteger(1 << $w);
         //$sub = new BigInteger(1 << ($w - 1));
         $d = $this->toBigInteger();
         $d_i = [];
         $i = 0;
-        while ($d->compare(static::$zero[static::class]) > 0) {
+        while ($d->compare($zero) > 0) {
             if ($d->isOdd()) {
                 // start mods
                 $bigInteger = $d->testBit($w - 1) ? $d->bitwise_and($mask)->subtract($sub) : $d->bitwise_and($mask);
@@ -331,7 +365,7 @@ class Integer extends \Google\Site_Kit_Dependencies\phpseclib3\Math\Common\Finit
             } else {
                 $d_i[$i] = 0;
             }
-            $shift = !$d->equals(static::$zero[static::class]) && $d->bitwise_and($mask)->equals(static::$zero[static::class]) ? $w : 1;
+            $shift = !$d->equals($zero) && $d->bitwise_and($mask)->equals($zero) ? $w : 1;
             // $w or $w + 1?
             $d = $d->bitwise_rightShift($shift);
             while (--$shift > 0) {

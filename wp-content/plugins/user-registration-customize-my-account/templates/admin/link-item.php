@@ -24,6 +24,8 @@ $editor_args = array(
 	'quicktags'     => true, // load Quicktags, can be used to pass settings directly to Quicktags using an array().
 );
 
+$options['link_type'] = isset( $options['link_type'] ) ? $options['link_type'] : 'external';
+$options['page_link'] = isset( $options['page_link'] ) ? $options['page_link'] : '';
 ?>
 
 <div class="urcma-endpoint-content" id="<?php echo $link; ?>">
@@ -60,16 +62,39 @@ $editor_args = array(
 			}
 			?>
 
-				<tr>
-					<th>
-						<label class="ur-label" for="<?php echo $id . '_' . $link; ?>_url"><?php echo __( 'Link URL', 'user-registration-customize-my-account' ); ?></label>
-						<span class="user-registration-help-tip" data-tip="<?php esc_attr_e( 'URL of the link to redirect to when the link tab is clicked', 'user-registration-customize-my-account' ); ?>"></span>
-					</th>
-					<td>
-						<input class="regular-text urcma_url_input" type="text" name="<?php echo $id . '_' . $link; ?>[url]" id="<?php echo $id . '_' . $link; ?>_url" value="<?php echo $options['url']; ?> " <?php echo $disabled; ?>>
-					</td>
-				</tr>
-
+			<tr>
+				<th>
+					<label class="ur-label" for="<?php echo $id . '_' . $link; ?>_type"><?php echo __( 'Link Type', 'user-registration-customize-my-account' ); ?></label>
+					<span class="user-registration-help-tip" data-tip="<?php esc_attr_e( 'Select if the link is from you website or external', 'user-registration-customize-my-account' ); ?>"></span>
+				</th>
+				<td>
+					<select name="<?php echo $id . '_' . $link; ?>[link_type]" id="<?php echo $id . '_' . $link; ?>_link_type" class="urcma_link_endpoint_type" style="width: 25em;">
+						<option value="external" <?php echo 'external' === $options['link_type'] ? "selected='selected'" : '' ?> ><?php _e( 'External Website Link', 'user-registration-customize-my-account' ); ?></option>
+						<option value="internal" <?php echo 'internal' === $options['link_type'] ? "selected='selected'" : '' ?> ><?php _e( 'Internal Page Link', 'user-registration-customize-my-account' ); ?></option>
+					</select>
+				</td>
+			</tr>
+			<tr>
+				<th>
+					<label class="ur-label" for="<?php echo $id . '_' . $link; ?>_url"><?php echo __( 'Link URL', 'user-registration-customize-my-account' ); ?></label>
+					<span class="user-registration-help-tip" data-tip="<?php esc_attr_e( 'URL of the link to redirect to when the link tab is clicked', 'user-registration-customize-my-account' ); ?>"></span>
+				</th>
+				<td>
+					<input class="regular-text urcma_url_input" type="text" name="<?php echo $id . '_' . $link; ?>[url]" id="<?php echo $id . '_' . $link; ?>_url" value="<?php echo $options['url']; ?> " <?php echo $disabled; ?>>
+				</td>
+			</tr>
+			<tr>
+				<th>
+					<label class="ur-label" for="<?php echo $id . '_' . $link; ?>_page_link"><?php echo __( 'Select a page', 'user-registration-customize-my-account' ); ?></label>
+					<span class="user-registration-help-tip" data-tip="<?php esc_attr_e( 'Select a page within the website', 'user-registration-customize-my-account' ); ?>"></span>
+				</th>
+				<td>
+					<?php
+						$args = array( 'id' => 'urcma_link_endpoint_select_page', 'name' => $id . '_' . $link . '[page_link]', 'selected' => absint( $options['page_link'] ) );
+						wp_dropdown_pages( $args ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+					?>
+				</td>
+			</tr>
 			<tr>
 				<th>
 					<label class="ur-label" for="<?php echo $id . '_' . $link; ?>_label"><?php echo __( 'Link label', 'user-registration-customize-my-account' ); ?></label>

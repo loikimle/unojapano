@@ -8,7 +8,7 @@
  * @since 8.1
  */
 
-defined( 'ABSPATH' ) || die( 'Cheatin\' uh?' );
+defined( 'ABSPATH' ) || die( 'Cheating uh?' );
 
 class HMWP_Models_Bruteforce_LostPassword {
 
@@ -35,7 +35,7 @@ class HMWP_Models_Bruteforce_LostPassword {
 	public function call( $errors, $user ) {
 
 		// Check bruteforce only in frontend for not logged users
-		if ( ! function_exists( 'is_user_logged_in' ) || is_user_logged_in() ) {
+		if ( HMWP_Classes_Tools::isLoggedInUser() ) {
 			return $errors;
 		}
 
@@ -44,6 +44,11 @@ class HMWP_Models_Bruteforce_LostPassword {
 
 		// Check bruteforce only in frontend for not logged users
 		$response = $bruteForceModel->bruteForceCheck();
+
+		// AJAX and page builder forms have no captcha field: the IP ban above still applies, the captcha is skipped like on login
+		if ( ! apply_filters( 'hmwp_preauth_captcha_check', true ) ) {
+			return $errors;
+		}
 
 		// Get the active Brute Force class
 		$error = $bruteForceModel->getInstance()->authenticate( false, $response );

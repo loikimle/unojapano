@@ -1,341 +1,694 @@
-﻿=== WP Ghost (Hide My WP Ghost) - Security & Firewall ===
+﻿=== Hide My WP Ghost - Security & Firewall ===
 Contributors: johndarrel
-Tags: hide,security,firewall,login,wp admin
-Requires at least: 5.3
-Tested up to: 6.9
-Requires PHP: 7.0
-Stable tag: 5.5.01
+Tags: security,firewall,brute force,login,hide my wp
+Requires at least: 5.8
+Tested up to: 7.2
+Requires PHP: 7.4
+Stable tag: 7.1.01
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
-Hide and Secure WP paths, wp-login, wp-admin, and more. Hack Prevention, Security, Brute Force protection, 8G Firewall, 2FA Passkey Login, and more.
+Hide My WP Ghost is a WordPress security plugin that hides WP paths and protects your site with Path Security, Firewall, Brute Force Protection, 2FA
 
 == Description ==
 
-Level up your WordPress security with the WP Ghost plugin! <a href="https://wpghost.com/kb/99-fewer-hacker-attacks-on-wordpress-sites/" >99% Fewer Hacker Attacks on WordPress Sites</a>
+**WP Ghost (formerly Hide My WP Ghost)** is a **WordPress security plugin focused on hack prevention** that changes and secures default paths, **filters requests through the Firewall**, and **helps block automated scanners probing default WordPress URLs**.
 
-**WP Ghost** (formerly Hide My WP Ghost) is a **comprehensive hack-prevention security solution for WordPress** websites. It adds **multiple layers of security to block hacker bots and prevent unauthorized access**.
+Paths Security changes public URLs such as `wp-login.php` and restricts access to their default addresses. WP Ghost also includes two-factor authentication (2FA) and a Security Check with tasks for your site's settings.
 
-It works by changing and hiding common vulnerabilities, making it difficult for bots and hackers to exploit weak points in plugins, themes, and the WordPress core itself.
+= WordPress security problems WP Ghost can help with =
 
-Join **over 200,000 secured websites** with WP Ghost. The plugin has **blocked over 9 million brute-force attempts** and **stopped over 140,000 monthly hacks**.
+* **Repeated failed logins**: set attempt limits and lockout durations under Brute Force protection.
+* Bots requesting `wp-login.php`: use a custom login URL and block the default address.
+* **Visible plugin folders**: change the public paths used in your site's HTML.
+* **Suspicious requests**: use the 2026 Ghost Firewall to filter supported attack patterns.
+* **Unclear security settings**: run Security Check and review its prioritized tasks.
+* **Repeated WooCommerce payment attempts**: set checkout attempt limits for each IP address.
 
-Key features include powerful protection against:
->  - Brute Force Attacks
->  - SQL Injection Attacks
->  - Script Injection Attacks
->  - Vulnerability Exploit
->  - Malware Injection
->  - XML-RPC attacks
->  - File Inclusion Exploits
->  - Directory Traversal Attacks
->  - Default WP Paths Exploits
->  - Cross-Site Scripting (XSS)
->  - Throttling of Access Attempts to Entry Points
->  - and more
-
-Protect your site today! WP Ghost hides and secures all common paths, plugins, and themes from hacker bots and spammers.
+WP Ghost focuses on attack prevention and WordPress hardening. Keep WordPress and its plugins updated, maintain backups, and use malware scanning when you need to check for infected files.
 
 [youtube https://youtu.be/QMdoSN8dk1c]
-YouTube - Why You Must Have <a href="https://wpghost.com">Hide My WP</a>
 
+**Official websites:** <a href="https://wpghost.com">WP Ghost</a> and <a href="https://hidemywpghost.com">Hide My WP Ghost</a>.
 
-WP Ghost is packed with over 65 security-free features:
+= How Paths Security changes public URLs =
 
-> <strong>Change and Hide Paths:</strong>
->
-> *   Hide WordPress wp-admin, and show 404 error or a custom page
-> *   Hide WordPress wp-login.php, and show 404 error or a custom page
-> *   Hide WordPress Common Paths
-> *   Hide WordPress Common Files
-> *   Change the wp-admin and wp-login URLs
-> *   Change lost password URL
-> *   Change register URL
-> *   Change logout URL
-> *   Change activation URL
-> *   Change admin-ajax URL
-> *   Change wp-content URL
-> *   Change wp-includes URL
-> *   Change uploads URL
-> *   Change comments URL
-> *   Change author URL
-> *   Change plugins URL
-> *   Change plugins name
-> *   Change themes URL
-> *   Change themes name
-> *   Custom themes style.css name
-> *   Change REST API wp-json URL
-> *   Change category URL
-> *   Change tags URL
->
-> *   Custom login redirects based on user role
-> *   Custom logout redirects based on user role
->
-> *   Change URLs from Relative to Absolute
-> *   Change URLs in Ajax calls
-> *   Change URLs for Logged Users
-> *   Change URLs in Cache Files
-> *   Change paths in Sitemap.xml
-> *   Change paths in Robots.txt
->
-> <strong>Firewall:</strong>
->
-> *   Two-factor Authentication By Code (2FA)
-> *   Two-factor Authentication By Email (2FA)
-> *   Two-factor Authentication By Passkey (2FA)
-> *   Security Headers against XSS & Code Injections
-> *   Security Header Strict-Transport-Security
-> *   Security Header Content-Security-Policy
-> *   Security Header X-XSS-Protection
-> *   Security Header X-Content-Type-Options
-> *   Security Header X-Frame-Options
-> *   Firewall against Script Injections and SQL Injection
-> *   7G Firewall Security Filter
-> *   8G Firewall Security Filter
-> *   Block by IP Addresses
-> *   Block by User Agents
-> *   Block by Referrers
-> *   Block by Hostnames
-> *   Hide Website from Theme Detectors
->
-> <strong>Hide Options:</strong>
->
-> *   Hide /wp-admin path
-> *   Hide /wp-login path
-> *   Hide /login path
-> *   Hide REST API wp-json path
-> *   Hide Admin Toolbar based on user role
-> *   Hide style IDs and META IDs
-> *   Hide WordPress HTML comments
-> *   Hide Version and WordPress Tags
-> *   Hide DNS Prefetch WordPress link
-> *   Hide WordPress Generator Meta
-> *   Hide RSD (Really Simple Directory) header
-> *   Hide Emoticons if you don't use them
->
-> <strong>Disable Options:</strong>
->
-> *   Disable REST API access
-> *   Disable XML-RPC access
-> *   Disable Embed scripts
-> *   Disable DB-Debug in Frontend
-> *   Disable WLW Manifest scripts
-> *   Disable Select All - Ctrl+A (Windows and Linux), ⌘+A (macOS)
-> *   Disable Copy - Ctrl+C (Windows and Linux), ⌘+C (macOS)
-> *   Disable Cut - Ctrl+X (Windows and Linux), ⌘+X (macOS)
-> *   Disable Paste - Ctrl+V (Windows and Linux), ⌘+V (macOS)
-> *   Disable Save - Ctrl+S (Windows and Linux), ⌘+S (macOS)
-> *   Disable Inspect Element/Developer Tool -  Ctrl+Shift+I (Windows and Linux), ⌘+⌥+I (macOS)
-> *   Disable View Source - Ctrl+U (Windows and Linux), ⌘+U (macOS)
-> *   Disable Right Click
-> *   Disable Drag-Drop
-> *   Disable Image Dragging by Mouse
-> *   Disable Text Selection
-> *   Disable Directory Browsing
->
-> <strong>Mapping Text and URLs: </strong>
->
-> *   Change URLs using URL Mapping
-> *   Change classes using Text Mapping
-> *   Change CDN URLs using CDN Mapping
-> *   Change paths in the cache files
-> *   Change paths in the Feed link
-> *   Change paths in the Sitemap XML
-> *   Change paths in the Robots.txt
->
-> <strong>Brute Force Protection: </strong>
->
-> *   Brute Force Protection with Math reCaptcha
-> *   Brute Force Protection with Google reCaptcha V2
-> *   Brute Force Protection with Google reCaptcha V3
-> *   Brute Force Protection with Google Enterprise reCaptcha
-> *   Brute Force Protection on Login
-> *   Brute Force Protection on Password Lost
-> *   Brute Force Protection on Signup
-> *   Brute Force Protection on Comment
-> *   Brute Force Protection on Woocommerce Login
-> *   Brute Force Protection shortcode [hmwp_bruteforce]
-> *   Custom attempts, timeout, message
-> *   Manage Blacklist and Whitelist IPs
->
-> <strong>Extra Features: </strong>
->
-> *   Magic Link Login Without Password
-> *   Temporary Logins Without Password
-> *   Fix relative URLs
-> *   Backup and Restore settings
-> *   Change classes on source code using Text Mapping
-> *   Change URLs on source code using URL Mapping
-> *   Cache CSS, JS, and Images to optimize the loading speed
-> *   Weekly security checks and reports
->
-> <strong>Integrations:</strong>
->
-> *   Support for WP Multisite
-> *   Support for Nginx
-> *   Support for IIS
-> *   Support for LiteSpeed
-> *   Support for Apache
-> *   Support for Siteground
-> *   Support for WP Engine
-> *   Support for AWS Hosting
-> *   Support for Inmotion Hosting
-> *   Support for Hostgator Hosting
-> *   Support for Godaddy Hosting
-> *   Support for Host1plus
-> *   Support for Payperhost
-> *   Support for Fastcomet
-> *   Support for Dreamhost
-> *   Support for Bitnami Apache
-> *   Support for Bitnami Nginx
-> *   Support for Google Cloud Hosting
-> *   Support for Litespeed Hosting
-> *   Support for Flywheels Local
-> *   Support for Flywheels Hosting
-> *   Support for Ploi Hosting
-> *   Support for Namecheap Hosting
-> *   Support for RunCloud Hosting
-> *   Support for WPEngine Hosting
-> *   Support for CloudPanel Hosting
->
-> *   Recommended by Wp Rocket
-> *   Recommended by WPML
->
+WP Ghost **changes and secures over 30 default WordPress paths**, including `wp-admin`, `wp-login.php`, `wp-content`, `wp-includes`, `admin-ajax.php`, `/wp-json`, plugin directories, and theme folders.
 
-> <strong>Premium Security Features (over 80):</strong>
->
-> *   WordPress Hardening
-> *   Hide WordPress Common Paths by Extension
-> *   Hide WordPress Files like wp-config.php, wp-config-sample.php, wp-load.php, wp-settings.php, wp-blog-header.php, readme.html, readme.txt, install.php, license.txt, php.ini, hidemywp.conf, bb-config.php, error_log, debug.log
-> *   Events/Actions Monitoring (Cloud Backup)
-> *   Brute Force Monitoring (Cloud Backup)
-> *   Geo Security
-> *   Country Blocking
-> *   Vulnerability Management
-> *   Files Permission Fix
-> *   Database Prefix Change
-> *   SALT Keys Change
-> *   Premium Support
-> *   and more
-> <a href="https://wpghost.com/features/">Hide My WP Premium Feature</a>
+Paths Security rewrites public routes and can block requests to their old addresses. Changing a URL does not fix vulnerable plugin code or replace login authentication.
 
-Compatible server types: <strong>WP Multisite, Apache, Litespeed, Nginx, and Windows IIS</strong>.
-Hosting Compatibility checked: **WP Engine, Inmotion Hosting, Hostgator Hosting, Godaddy Hosting, Host1plus, Payperhost, Fastcomet, Dreamhost, Bitnami Apache, Bitnami Nginx, Google Cloud Hosting, Amazon AWS Lightsail, Litespeed Hosting, Flywheels Hosting, Kinsta Hosting, Ploi.io, CloudPanel, RunCloud, Rocket Domain, Yunohost**
+= 2026 Ghost Firewall =
 
-Plugins Compatibility updates: **Woocommerce, WPML, WPMUDEV, W3 Total Cache, Gravity, WP Super Cache, WP Fastest Cache, Hummingbird Cache, Cachify Cache, Litespeed Cache, SiteGround Optimizer, Nitropack,
-Cache Enabler, CDN Enabler, WOT Cache, Autoptimize, Jetpack by WordPress, Contact Form 7, bbPress, Manage WP,
-All In One SEO, Rank Math, Yoast SEO, Squirrly SEO, WP-Rocket, Minify HTML, Solid Security, Sucuri Security, Really Simple SSL, WordFence Security, WP Cerber Security, BBQ Firewall, Anti-Malware Security,
-Back-Up WordPress, Elementor Page Builder, Divi Builder, Weglot Translate, AddToAny Share Btn, Limit Login Attempts Reloaded, Loginizer, Shield Security, Asset CleanUp, WP Hide & Security Enhancer, and more**
+The 2026 Ghost Firewall is WP Ghost's own set of rules, built for the threats WordPress websites face in 2026, for maximum website protection. It checks addresses, form fields, JSON and XML bodies, file uploads and cookies, and it is the default on new installs. Choose it under **WP Ghost > Firewall & Headers > Firewall Strength**.
 
-Compatibility Plugins List: <a href="https://wpghost.com/kb/wp-ghost-compatibility-plugins-list/">Hide My WP Compatibility Plugins</a>
-Compatibility Theme List: <a href="https://wpghost.com/kb/wp-ghost-compatibility-themes-list/">Hide My WP Compatibility Themes</a>
+WP Ghost uses server rules and application checks, depending on the request and configuration. Test forms and checkout after changing firewall settings.
 
-WP Ghost changes and hides WP common paths, admin & login paths, plugin paths, and theme paths, protecting your site from hacker bots.
+= Firewall levels =
 
-Note! No files or directories are physically altered. All changes are implemented through server rewrite rules, ensuring no impact on SEO or loading speed.
+* **2026 Ghost Firewall** (recommended): WP Ghost's own rules for maximum protection, with all the checks listed below
+* **Lighter levels:** Minimal, Medium, 7G and 8G, for websites that need fewer checks
 
-The plugin works with other security plugins and adds a layer of security to your WordPress website against hacker bots.
+The 2026 Ghost Firewall also blocks probes for exposed files such as `.env`, `.git` and `composer.json`, and checks visitor comment and form submissions.
 
-> Check the Demo Website source code:
-> <a href="https://demo.wpghost.com/">https://demo.wpghost.com/</a>
-> (the elementor is changed in files and classes)
+= What the 2026 Ghost Firewall checks =
 
+* **SQL injection, cross-site scripting (XSS), directory traversal and scanner probes** in URLs, query strings, user agents and referrers
+* **Every query and form field, plus JSON and XML request bodies**, also on `admin-ajax.php`, `admin-post.php` and the `/wp-json` REST API, for visitors who are not logged in
+* **File uploads with PHP code:** `.php`, `.phtml` and `.phar` files, double extensions such as `.php.jpg`, `.htaccess` and `.user.ini` files, PHP code hidden inside images, and scripts inside SVG and HTML uploads
+* **Privilege escalation:** requests that try to set an admin role, admin capabilities, the registration options, or core options such as the site address, admin email and active plugins
+* **PHP object injection** in fields, request bodies and cookies, plain or base64 encoded
+* **Server-Side Request Forgery (SSRF):** cloud metadata addresses and non-web URL schemes
+* **File inclusion and secret files:** PHP stream wrappers, PHP code sent as a data URL, and paths to `wp-config.php`, `/etc/passwd`, `.env` or SSH keys
+* **XML external entities (XXE)** and shell commands that print a secret file
+* **Plugin exploit inputs:** a PHP function name sent as a field value, a remote zip in a plugin or theme field, an author filter that is not a user ID, and REST batch calls nested in a batch
+* **Query string tricks:** prototype pollution, NoSQL operators, SQL `ORDER BY` and `HAVING` probes, and backticks
+* **Exploit and scanner tools** by user agent, and tags or SQL in the referrer
 
-> Check the Redirected URLs in Demo Website (all are redirected to Front Page):
-> <a href="https://demo.wpghost.com/wp-admin/">https://demo.wpghost.com/wp-admin</a>
-> <a href="https://demo.wpghost.com/wp-login/">https://demo.wpghost.com/wp-login</a>
+Every 2026 check runs in linear time, so very long requests stay fast. A request that blocks a real form can pass: add its rule code from the **Security Threats Log** to **Whitelist Rules**, or whitelist the IP address or path.
 
+Read the <a href="https://wpghost.com/kb/2026-ghost-firewall/">2026 Ghost Firewall documentation</a>.
 
-> Check the Hidden Common Paths in Demo Website (all show 404 Page Not Found):
-> <a href="https://demo.wpghost.com/wp-content/">https://demo.wpghost.com/wp-content</a>
-> <a href="https://demo.wpghost.com/wp-content/plugins/">https://demo.wpghost.com/wp-content/plugins</a>
-> <a href="https://demo.wpghost.com/wp-content/themes/">https://demo.wpghost.com/wp-content/themes</a>
+= Ghost Doctor path checks and repairs =
 
-Over 90,000 hacking attacks per minute strike WordPress sites and WordPress hosting around the world, hitting not only large corporate websites packed with sensitive data, but also sites belonging to small businesses, independent entrepreneurs, and individuals running personal blogs.
+Nginx needs rewrite rules outside `.htaccess`. Apache and managed hosts can also restrict rewrite settings. Cached CSS URLs can leave a page unstyled after path changes.
 
-Security of WordPress sites typically tops the list of concerns for new and experienced website owners alike.
+**Ghost Doctor** runs from **WP Ghost > Level of Security** and tests the site the way a logged-out visitor loads it. It checks the homepage HTML, theme CSS and JS files, `admin-ajax.php`, the REST API, and the custom admin path.
 
-For owners of WordPress sites, statistics like that one raises particular worries about the security not just of individual WordPress sites, but of WordPress itself.
+= How Ghost Doctor repairs a broken path =
 
-**Is your website secure?** Check your website with <a href="https://wpplugins.tips/wordpress-vulnerability-detector/" >Free Website Security Check</a>
+* **Reads your server type** (Nginx, Apache, LiteSpeed, or IIS), checks whether rewrite rules are written to the server config file, and detects active cache plugins
+* **Applies repairs from least invasive to fallback**, such as serving CSS and JS through WordPress while a cache clears or switching to a mode that needs no server rewrites
+* **Tests each repair right after applying it and reverts the change if the check still fails**
+* **Saves a configuration snapshot before changing anything**, so clicking **Undo All Changes** restores your previous setup
+* **Links to the exact hosting panel guide** when a step requires a server reload outside WordPress
 
-Protect your WordPress website by hiding the authentication paths like wp-admin, wp-login.php, login, wp-signup.php, and change the common WordPress paths like wp-content, wp-includes, uploads, and more.
+Read the <a href="https://wpghost.com/kb/ghost-doctor/">Ghost Doctor guide</a> and the <a href="https://wpghost.com/kb/wp-ghost-paths-not-working-ghost-doctor/">troubleshooting steps</a>.
 
-Being able to protect the common paths is critical because you get to keep hacker bots away from sensitive website data.
+= AI Security Explanations =
 
-This is crucial, and it will provide you with a great experience and perfect results in the long term.
+Security Check runs locally and provides a free score from 0 to 100, with prioritized tasks.
 
-It will surely be worth it, not to mention that hiding the common paths will make hacking a lot harder as well.
+Clicking **AI Security Explanations** sends those findings and setup details to generate a report for your configuration.
 
-If you don't protect yourself, you will end up having a hacked website sooner or later.
+**AI Security Explanations come with WP Ghost Premium** and use a **monthly allowance of checks**.
 
-**This is a free version of the plugin, so you can use it for all your websites without any restrictions.**
+= What the report returns =
 
-Secure your website in just minutes with the WP Ghost plugin. Protect your WordPress site against hacker bots and spammers!
+* **One summary paragraph** at the top answering whether your current configuration is exposed
+* **Plain headlines** that replace internal task names with the actual risk on your server
+* **One instruction per finding** telling you which setting or file to change
+* **An on-demand Details panel** explaining what an attacker can do with that finding on your server type
+* **A re-ordered task list** ranked by what exposes your site right now
 
-GitHub version: <a href="https://github.com/johndarrel/hide-my-wp">https://github.com/johndarrel/hide-my-wp</a>
+Only the findings on your Security Check screen and six setup parameters (server type, config writability, rewrite presence, cache plugin presence, security mode, and mapped file count) are sent. This AI request excludes page content, user records, passwords and database rows. Premium cloud event retention is a separate feature.
 
-Thank you all for your trust, support, and positive reviews!
+= Requests and activity covered by WP Ghost controls =
 
+* **Brute force login and credential stuffing** on `wp-login.php`, custom login forms, WooCommerce accounts, and REST API Application Passwords
+* **SQL injection (SQLi) and cross-site scripting (XSS)** in URLs, query strings, and form submissions
+* Plugin and theme probes that rely on default `/wp-content/plugins/` folder names
+* **XML-RPC pingback amplification** and unauthenticated `/wp-json` user scraping
+* **Automated bot reconnaissance** looking for WordPress version tags, generator meta tags, and source map comments
+* **WooCommerce checkout card testing** from repeated IP requests
 
-<strong>Important!</strong> This is not the Hide My WP Nulled version of the Hide My WP Codecanyon plugin.
+= Features in the free plugin =
 
-<strong>Ready To Protect Your Website From Hackers With The Most USER-FRIENDLY WordPress Security Plugin?</strong>
+= 1. Change and secure paths (Paths Security) =
 
+* Change `wp-admin` and `wp-login.php` to custom names and return a 404 or custom redirect on the default URLs
+* Change the **lost password, registration, and logout paths**
+* Rename `wp-content`, `wp-includes`, and the uploads path in public HTML
+* Change `admin-ajax.php` and the `/wp-json` REST API route
+* **Activate** protection in one click with **3 security presets**: Minimal, Lite Mode + Firewall, or Lite Mode + Firewall + Brute Force + Logs + 2FA
+* Verify your homepage, theme assets, and API routes with **Frontend Check and Ghost Doctor** before saving path changes
+* Set **role-based login and logout redirect URLs**
+* Style your custom login URL with the **Login Page Designer** using a custom logo, background, and 10 color schemes
+
+= 2. Firewall and login security =
+
+* Filter requests with the **2026 Ghost Firewall**, or choose a lighter firewall level
+* Block **Theme Detectors** crawlers that look up your theme and plugins
+* Whitelist trusted **IP addresses, paths and firewall rule codes**
+* Log in without passwords using **Passkey 2FA** (Face ID, Touch ID, Windows Hello, or hardware keys)
+* Enable Authenticator app codes, email 2FA codes, backup codes, browser trust, and **forced 2FA setup by user role**
+* Send **HTTP security headers:** Content-Security-Policy (CSP), HSTS, X-Frame-Options, and X-Content-Type-Options
+* Block specific **IP addresses, User-Agents, and referrers**
+* View blocked requests in the **Security Threats Log** with password and payment fields masked
+* Track logins, role updates, and admin actions in the **User Events Log**
+* Check the top 5 attack origin countries on the **Overview GEO Threats Map**
+* Track your **0 to 100 Security Optimization Score** on the Overview and Security Check screens
+* Create expiring **Temporary Logins** and one-time **Magic Login** email links capped at the creator's permission level
+
+= 3. Footprint removal =
+
+* Strip **WordPress version numbers and meta generator tags** from the HTML head
+* Remove **source map references** inside inline scripts and styles and strip HTML comments
+* Block `?author=1` queries and **unauthenticated REST API user enumeration**
+* Hide the **top admin toolbar** on the frontend for selected roles
+* Disable `wp-emoji` scripts, RSD links, and `wp-admin` prefetch hints
+
+= 4. Access and endpoint controls =
+
+* Disable `xmlrpc.php` requests when your site does not need XML-RPC integrations
+* Restrict `/wp-json` REST API access to logged-in users; test integrations that use public endpoints
+* Disable right-click and selected copy shortcuts on public pages; these controls do not prevent downloading page content
+* Turn off **directory browsing** across WordPress folders
+
+= 5. Brute force and checkout protection =
+
+* Add **Cloudflare Turnstile**, **Google reCAPTCHA v2, v3, Enterprise**, or **one-time tokenized Math CAPTCHA** to login, lost password and signup forms, with a built-in key tester
+* Protect standard logins, Elementor and page-builder login widgets, and WooCommerce login screens
+* Limit repeated **WooCommerce checkout submissions and failed payment attempts** from the same IP address
+* Set **custom attempt thresholds, lockout durations, and IP whitelists**
+
+= 6. Diagnostics and extra tools =
+
+* Repair broken path or cache setups with **Ghost Doctor** and revert any test using saved snapshots
+* Work through a single **prioritized Security Check task list** grouped into action bands like "worth fixing this week"
+* Rewrite specific CSS class names, IDs, or URLs in page output with **Text & URL Mapping**
+* Log in with one click from **Softaculous** (cPanel, Plesk, DirectAdmin, Webuzo, CentOS Web Panel) and **aaPanel WP Toolkit**
+* Set up, copy and recover settings from the command line with **WP-CLI**: `wp hmwp status`, `wp hmwp mode lite`, `wp hmwp import`, `wp hmwp recover`
+* Let an AI assistant read your WP Ghost status, settings, Security Check and threat statistics through an MCP plugin. Read only, off by default, and it never sees keys, tokens or the Safe URL
+
+= WP Ghost Premium features =
+
+* **Ghost Mode preset:** turns on all path changes, hides file extensions, and enables full footprint removal in one click
+* Monthly allowance of **AI Security Explanations** included with your subscription
+* **Automated IP blocking** when an address triggers repeated firewall or brute-force blocks
+* **AI Copyright Protection:** crawler controls at the firewall and in `robots.txt`, including rules for `GPTBot`, `ClaudeBot`, `PerplexityBot`, `CCBot` and `Bytespider`
+* **Unlimited Security Threats Log and User Events Log entries** with country, status, and threat filters, search, and CSV export
+* **30-day cloud event retention** for audit history
+* **Email alerts when Brute Force blocks an IP** (with the Events Log on; at most one alert every 6 hours)
+* **Country blocking (Geo-Security)** for the whole site or specific paths
+* **File extension hiding** for `.php`, `.css`, `.js`, and `.json` URLs
+* **One-click database prefix rename, file permission repair, and SALT key regeneration**
+
+PerplexityBot supports AI search discovery, not foundation model training. Review crawler rules before enabling **AI Copyright Protection**; blocking a search crawler can limit visibility in that service.
+
+See all <a href="https://wpghost.com/features/">WP Ghost Premium features</a>.
+
+= Compare free WordPress security plugins =
+
+Read <a href="https://dev.to/cifi/10-best-free-wordpress-security-plugins-for-2027-2ka3">10 best free WordPress security plugins for 2027</a>, an article by an official WP Ghost partner who tested them in December 2026.
+
+== Technical compatibility ==
+
+* **Hosting environments:** WP Engine, Kinsta, Flywheel, SiteGround, InMotion Hosting, HostGator, GoDaddy, DreamHost, FastComet, Bitnami Apache, Bitnami Nginx, Google Cloud, AWS Lightsail, LiteSpeed Hosting, Ploi.io, CloudPanel, RunCloud, **Softaculous**, aaPanel, Rocket.net, and YunoHost.
+* **Web servers:** Nginx, Apache, LiteSpeed, and IIS.
+* **Plugins and builders:** WooCommerce, Elementor, Divi, Bricks Builder, Blocksy, Avada, Nicepage, Riode, Gutenberg Block Editor, WPML, Polylang, Weglot, WP Rocket, LiteSpeed Cache (QUIC.cloud), W3 Total Cache, WP Super Cache, WP Fastest Cache, SiteGround Optimizer, NitroPack, Autoptimize, Hummingbird, Cachify, Cache Enabler, CDN Enabler, Asset CleanUp, Debloat, Wordfence Security, Sucuri Security, Solid Security, Defender Security, WP Cerber, Shield Security, BBQ Firewall, Really Simple SSL, Yoast SEO, Rank Math, All in One SEO, Squirrly SEO, Contact Form 7, Gravity Forms, Jetpack, bbPress, MainWP, ManageWP, FluentSMTP, Limit Login Attempts Reloaded, Loginizer, and WP Social.
 
 == Installation ==
-Manually install the WP Ghost Lite plugin:
-Step 1. Log In as an Administrator on your WordPress dashboard.
-Step 2. In the WordPress menu, go to Plugins > Add New Plugin tab.
-Step 3. Click on the Upload Plugin button from the top of the page.
-Step 4. Click to browse and upload the hide-my-wp.zip file.
-Step 5. After the upload, click the Activate Plugin button to activate the plugin.
-Step 6. From the plugins list, click on the Settings link to go to plugin’s settings.
-Step 7. Connect the plugin using your email address to get an instant free access token.
-Step 8. Follow the setup guide from: https://wpghost.com/kb/install-wp-ghost-plugin/
-Enjoy!
 
-Install the WP Ghost Lite directly from the WordPress directory:
-Step 1. Log In as an Administrator on your WordPress dashboard.
-Step 2. In the WordPress menu, go to Plugins > Add New Plugin tab.
-Step 3. Search for 'WP Ghost'.
-Step 4. After the plugin is shown, lick the Activate Plugin button to activate the plugin.
-Step 5. From the plugins list, click on the Settings link to go to plugin’s settings.
-Step 6. Connect the plugin using your email address to get an instant free access token.
-Step 7. Follow the setup guide from: https://wpghost.com/kb/install-wp-ghost-plugin/
-Enjoy!
+= From your WordPress dashboard =
 
-[youtube https://youtu.be/zhvRGHMjKic]
+1. Open **Plugins > Add New** in your WordPress admin area.
+2. Search for **"WP Ghost"**.
+3. Click **Install Now**, then click **Activate**.
+4. Open the **WP Ghost menu** in the left sidebar. Paths stay at the WordPress defaults until you pick a preset.
+5. Save the recovery file containing your **Safe URL** before changing login paths.
+6. Select a preset on the **Level of Security** screen. When you switch to Lite Mode, add your email and click **Back up & Continue** to activate the free account and back up your custom login path.
+7. Run Frontend Check or **Ghost Doctor** to confirm your paths load.
 
-> <a href="https://wpghost.com/kb/">WP Ghost Knowledge Base</a>:
+= Manual installation =
+
+1. Download `hide-my-wp.zip` from WordPress.org or your WP Ghost account.
+2. Log in to `/wp-admin` as an Administrator.
+3. Open **Plugins > Add New > Upload Plugin**.
+4. Choose `hide-my-wp.zip` and click **Install Now**.
+5. Click **Activate Plugin**, then open the **WP Ghost menu**.
+
+= Reporting a security vulnerability =
+
+**Report security issues in WP Ghost privately** through our Patchstack disclosure program at `patchstack.com/database/report` or email `security@hidemywpghost.com`. We acknowledge reports within 48 hours and coordinate disclosure within 90 days. **Please do not post vulnerability details in the public support forum before a fix ships.**
+
+The full policy is in the plugin's `SECURITY.md` file, and bundled third-party components are listed in `sbom.json`.
+
+**Support period:** We provide **security updates for 5 years** from each version's release date. Version 7.1.01, released December 2026, is supported until December 2031.
+
+= Documentation and guides =
+
+* <a href="https://wpghost.com/kb/">WP Ghost Knowledge Base</a>
+* <a href="https://wpghost.com/kb/2026-ghost-firewall/">2026 Ghost Firewall guide</a>
+* <a href="https://wpghost.com/kb/ghost-doctor/">Ghost Doctor self-check and repair guide</a>
+* <a href="https://wpghost.com/kb/wp-ghost-paths-not-working-ghost-doctor/">Troubleshooting paths with Ghost Doctor</a>
 
 == Screenshots ==
-1. Hide My WP > Change Paths > Level Of Security
-2. Hide My WP > Change Paths > Admin Security
-3. Hide My WP > Change Paths > Login Security
-4. Hide My WP > Change Paths > Core Security
-5. Hide My WP > Change Paths > API Security
-6. Hide My WP > Firewall > 8G Firewall
-7. Hide My WP > Brute Force > reCaptcha Protection
-8. Hide My WP > Two Factor > 2FA Login
-9. Hide My WP > Mapping > Text Mapping
-10. Hide My WP > Mapping > URL Mapping
-11. Hide My WP > Tweaks > Hide Options
-12. Hide My WP > Tweaks > Redirect Options
-13. Hide My WP > Temporary Login > Logins
-14. New Login Path /newlogin
-15. Old Login Path shows 404 Error /wp-login.php
-16. Old Admin Path shows 404 Error /wp-admin
-17. New custom core paths changed with Hide My WP Ghost
+
+1. WP Ghost Overview: Choose your **Level of Security** to harden your site architecture.
+2. Admin Security: Change and secure the wp-admin path and manage access to the default URL.
+3. Paths Security: Customize and secure your login and registration entry points.
+4. Core Security: Harden your system paths (wp-content, uploads, includes) against bot reconnaissance.
+5. API & AJAX Security: Secure the REST API and admin-ajax paths and set access restrictions.
+6. 2026 Ghost Firewall Engine: Request filtering settings.
+7. Brute Force Defense: Integrated Cloudflare Turnstile, Google reCAPTCHA and Math protection for authentication paths.
+8. Modern Authentication: Secure logins with 2FA and Passkey (Passwordless) support.
+9. Text Mapping: Change class names and IDs in your source code in page output.
+10. URL Mapping: Rewrite internal URLs and asset paths.
+11. Hardening Tweaks: Remove WordPress version tags and metadata.
+12. Redirect Logic: Custom 404 and role-based redirect options for secured paths.
+13. Safe Access: Manage **Temporary Logins** and Magic Links for developer access.
+14. **Security Threats Log**: **Activate** the **Security Threats Log** to track blocked requests.
+15. **Security Threats Log**: Recent threats blocked by WP Ghost.
+16. Overview Dashboard: 7-day summary of security events.
+17. Front-end View: Example of a custom login path (`/newlogin`).
+18. Attack Blocked: Default `wp-login.php` returns a 404 error to bots.
+19. Access Denied: Default `wp-admin` path is hidden from public requests.
+20. Page source: Core WordPress paths rewritten in HTML output.
+
+== Frequently Asked Questions ==
+
+= What does WP Ghost do for WordPress security? =
+WP Ghost provides request filtering, login protection and path controls, with Security Check tasks for WordPress hardening.
+
+= Is WP Ghost a free WordPress security plugin? =
+The free plugin includes the 2026 Ghost Firewall, Brute Force protection, 2FA and Security Check; Premium adds features such as automated IP blocking and cloud event retention.
+
+= Can I reduce repeated WordPress login attempts? =
+WP Ghost lets you set login attempt limits and lockouts, add CAPTCHA, and require 2FA for selected user roles.
+
+= Can I change wp-login.php without moving WordPress files? =
+WP Ghost rewrites public URLs while leaving WordPress files in their existing directories.
+
+= Is hiding the WordPress login page enough to secure my site? =
+A custom login URL reduces exposure at the default address, but WordPress still needs updates, strong authentication and backups.
+
+= Does WP Ghost remove malware from an infected site? =
+WP Ghost focuses on prevention and configuration checks; use a malware scanner and a cleanup process for an existing infection.
+
+= Do I still need WordPress security controls if my host has a firewall? =
+Check which protections your host provides, then use WP Ghost for missing controls such as custom login paths or role-based 2FA.
+
+= Can WP Ghost help with WooCommerce card testing? =
+WP Ghost can limit repeated checkout submissions and failed payment attempts from the same IP address; distributed attacks may need controls from your payment provider or host.
+
+= What does the free 2026 Ghost Firewall check? =
+It checks URLs, query strings, user agents, referrers, form fields, JSON and XML bodies, uploads and cookies for injection, file inclusion, privilege escalation, PHP object injection and SSRF patterns. Comment and form checks run from the 7G level up.
+
+= How does Ghost Doctor fix broken paths? =
+**Ghost Doctor** tests the homepage and asset URLs as a logged-out visitor, applies supported repairs, and reverts changes that fail its follow-up check.
+
+= Will Ghost Doctor change my settings automatically? =
+**Ghost Doctor** starts when you click **Start Diagnosis** under **WP Ghost > Level of Security** and saves a snapshot for **Undo All Changes**.
+
+= What are AI Security Explanations? =
+**AI Security Explanations** turn Security Check findings into instructions for your configuration. They come with **WP Ghost Premium** and a monthly check allowance.
+
+= What data does AI Security Explanations send? =
+The request contains Security Check findings and six setup fields: server type, config writability, rewrite presence, cache plugin presence, security mode and mapped file count.
+
+= Does WP Ghost work without AI Security Explanations? =
+WP Ghost's local Security Check, firewall, path controls and **Ghost Doctor** work without using **AI Security Explanations**.
+
+= Can I use WP Ghost alongside Wordfence, Sucuri or Solid Security? =
+WP Ghost supports use alongside these security plugins; review overlapping login, firewall and URL settings, then test your site's forms.
+
+= Will changing WordPress paths affect SEO? =
+WP Ghost path changes target system URLs rather than post permalinks, but blocked assets or crawler rules can affect search access. Run Frontend Check and verify public pages after changes.
+
+= My theme CSS is broken after saving new paths. What should I do? =
+Open **WP Ghost > Level of Security** and click **Start Diagnosis** so **Ghost Doctor** can test asset URLs and supported repairs.
+
+= I forgot my custom login URL. How do I get back in? =
+Use the **Safe URL** in your saved recovery file, or rename `/wp-content/plugins/hide-my-wp` through FTP/SFTP to deactivate WP Ghost and restore its default login route.
+
+= Does WP Ghost support WordPress Multisite and Nginx? =
+WP Ghost supports Multisite and generates Nginx rewrite rules, which may need your host to apply them.
+
+= Can my host restrict custom WordPress paths? =
+Managed hosts can restrict rewrite rules, so check your host's requirements before changing `wp-admin` or `wp-login.php`.
+
+= How do I change paths inside the wp-admin dashboard too? =
+Add `define('HMW_ALWAYS_CHANGE_PATHS', true);` to `wp-config.php` and save your WP Ghost settings after backing up the configuration file.
+
+= Can I block AI crawlers and still appear in AI search? =
+WP Ghost Premium includes crawler controls, but blocking search crawlers such as PerplexityBot can limit discovery in their services. Review the selected rules before enabling **AI Copyright Protection**.
+
 
 == Changelog ==
+
+= 7.1.01 (8 Dec 2026) =
+* New - WP-CLI commands to set up, copy and recover WP Ghost: wp hmwp
+* New - Cloudflare Turnstile option in Brute Force protection
+* New - Optional read-only access for AI assistants through MCP plugins
+* New - Option to turn off the WordPress 7.2 random post address
+* Fix - Lost password and sign-up captcha loads with login protection off
+* Fix - MainWP child sites can install uploaded plugins with hidden paths
+* Update - Optional review request on WP Ghost pages after two weeks
+* Update - Preset 3 turns on two-factor login
+* Fix - Hide Admin Toolbar roles apply only when the option is on
+* Update - Server type constant supports hosts that run Apache behind Nginx
+* Update - Text Mapping keeps the type of JSON-LD and other data scripts
+* Update - Scheduled tasks keep running on sites that use the FTP filesystem
+
+= 7.0.23 (30 Nov 2026) =
+* Update - Security update: Checkout Protection verifies WooPay checkout requests
+* Update - Security update: 2026 Ghost Firewall checks backslash file paths
+* New - 2026 Ghost Firewall rules for the November attack patterns
+* Fix - WPS Hide Login keeps a working login page after activation
+* Update - Plugin changelog files are hidden like readme files
+* Fix - User Events records logins from WooCommerce, Bricks and other forms
+* Fix - Temporary accounts login message shows the right text in every language
+* Update - Free activation comes with Lite Mode to back up your login path
+* Fix - 2FA after Bricks and other AJAX logins accepts the code
+* Update - Compatibility with ActivityPub author profiles for fediverse followers
+* Update - Compatibility with The Newsletter Plugin open and click links
+* New - Security Check shows Security Headers that don't reach visitors
+* Fix - Lost password and register links keep their redirect address
+= 7.0.22 (27 Nov 2026) =
+* New - Math and reCAPTCHA checks on Bricks login, lost password and sign-up forms
+* New - Math and reCAPTCHA checks on Essential Addons Login | Register forms
+* New - Math and reCAPTCHA v2 checks in the Blocksy account login window
+* New - 2FA code step after Bricks, Essential Addons and Blocksy logins
+* Update - Builder forms with their own reCAPTCHA, hCaptcha or Turnstile keep only theirs
+* Fix - Page builder lost password forms work with Math on
+* Fix - Restore Backup brings back the blocked countries, IP and path lists
+* Fix - Buttons inside WP Ghost notices show their labels
+* Fix - The visitor IP is read behind Cloudflare over IPv6
+* Fix - InMotion, Bitnami, GoDaddy and Local presets write the server rules
+* Fix - A Server Type that does not match the server keeps the paths working
+* Fix - Checkout Protection also covers the WooCommerce block checkout
+* Update - Checkout Protection counts only unpaid attempts and declined cards
+= 7.0.21 (24 Nov 2026) =
+* Update - Security update: hidden paths cover every spelling of an address
+* Update - Security update: Hide Old Paths accepts real WordPress login cookies only
+* Update - Security update: whitelisted paths match from the site root
+* Update - Security update: login limits count sign-ins sent at the same time
+* Update - Security update: Magic Link emails are limited per address
+* Update - Security update: temporary users keep to their own account
+* Update - Security update: connection replies show text only
+* Update - Security update: Ultimate Member sign-up form checks the math answer first
+* Update - Custom login and admin paths stay private in visitor pages
+* New - 2026 Ghost Firewall rules for the newest attack patterns
+* Update - Firewall patterns stay fast on very long query strings
+* Update - Hide /admin, /login and /dashboard leave nested pages like /shop/admin/ open
+* Update - Hide upgrade.php on the old admin path on Apache servers
+* Update - Disable Embeds also closes the oEmbed REST route
+* Fix - Robots.txt keeps the default admin lines with custom paths
+* Update - Meta descriptions that mention WordPress paths keep their exact text
+* Update - Updates from older versions keep your current settings
+* Update - Hidden login and admin paths stay hidden on every network site
+* Fix - Network database updates run with a custom admin path
+* Fix - Network updates write the new server rules from any site
+* Fix - One login opens every subsite dashboard on a network
+* Update - Missing core files on Apache networks return the 404 page
+* Update - Uninstall removes the plugin data from every network site
+* Update - Uninstall also removes the security threats log table
+* Update - Deactivation also removes the scheduled tasks
+* New - Notice when the selected Server Type differs from the server
+* Update - Server Type works with Cloud Panel and Local on NGINX
+* Update - X-Powered-By header is fully removed on NGINX
+* Update - Temporary Login users open the dashboard when 2FA setup is required
+* Update - Login error keeps its WordPress code with the attempts left notice
+* Update - Change Paths saves with a custom path set in an older version
+* Update - Settings screens fit phones, dark mode and right-to-left languages
+* Update - Help links and labels match the current settings
+* Update - Change Paths keeps the full Hide Common Files list on every save
+= 7.0.20 (20 Nov 2026) =
+
+* Update - Security update: file delivery follows the server folder rules
+* Update - Security update: faster firewall checks on long requests
+* New - Firewall rules in the NGINX config file
+* Update - Firewall levels carry compatibility rules for common plugins
+* Update - Minimal firewall moves to Medium for better protection
+* Update - Firewall rules stay in the server file in default mode
+* Update - Hide Old Paths covers CSS and JS files like style.min.css
+* Update - New paths also apply to inline scripts, encoded settings and cached CSS
+* Update - Change Paths in Cached Files works only inside cache folders
+* Update - Compatibility with WP-Optimize, Breeze, Hummingbird, Jetpack Boost, Divi and LearnPress
+* Update - Firewall rules update on the first admin visit after an update
+* Update - Custom admin path keeps visitor AJAX calls working
+* Update - Author IDs stay hidden; admin author filter works
+* Update - NGINX text mapping serves mapped CSS and JS files
+* Update - Visitor AJAX calls work with Prevent Broken Website Layout
+* Update - Speculative loading rules keep page links intact
+* Update - Translations cover the new texts
+* Update - Cache clear also empties page cache plugins
+* Update - Help links open on wpghost.com
+* Update - Hide Paths in Robots.txt covers custom admin and login paths
+
+= 7.0.19 (12 Nov 2026) =
+
+* Update - Security update: two-factor login also covers XML-RPC sign-ins when Disable XML-RPC Access is off
+* Update - Security update: safer output rewriting for page content
+* Update - Security update: removed a debug output
+* Update - AI assistant sign-ins work with any MCP plugin on the common path
+* Update - Security update: visitor IP checks behind proxies and CDNs
+* Update - Security update: captcha and lockout on every login form
+* Update - Security update: temporary logins and passkey sign-ins
+* Update - Security update: activity log, settings restore and WooCommerce downloads
+* New - Visitor IP Header option for sites behind their own proxy
+* Update - Compatibility with membership plugins, Elementor Pro login and Tutor LMS
+* Update - Compatibility with SiteGuard, MemberPress and Theme My Login
+* Update - Magic Link works next to membership plugin login forms
+* Update - Pages named login keep their own address in SEO plugins
+* Update - Translations cover the new texts
+
+= 7.0.18 (9 Nov 2026) =
+
+* Update - Two-factor login falls back to a method the user has set up
+* Update - Plugins page asks before deactivating, which resets the settings
+* Update - Text Mapping keeps pages scrolling on sites that load Bootstrap
+* Update - Upgrade popup lists the Premium features and pricing
+* Update - Rollback card installs the current or a previous stable version
+* Update - AI assistant sign-ins work with Squirrly SEO, WP Rocket and Imagify
+* Update - Security update: Trust this browser uses a secure cookie for 30 days
+* Update - Firewall protects sites whose proxy hides the visitor IP
+* Update - Translations cover the new texts
+
+= 7.0.17 (5 Nov 2026) =
+
+* Update - Two-factor login reads the real visitor IP behind a proxy
+* Update - Hide IDs from META Tags keeps the template IDs WooCommerce needs
+* Update - Mapped CSS and JS files load in full on the first visit
+* Update - Header Security drops the deprecated X-XSS-Protection header
+* Update - Nginx setup notice appears only when there are rules to add
+
+= 7.0.16 (28 Oct 2026) =
+
+* Update - Whitelisted IPs are trusted across all firewall rules
+* Update - Firewall path checks respect custom admin and login paths
+* Update - Path settings reject weak or duplicate custom names so every path stays safe and unique
+* Update - Remove Unsafe Headers moved to the Header Security section
+* Update - Cleaner firewall settings layout on mobile
+
+= 7.0.15 (26 Oct 2026) =
+
+* New - 2026 Ghost Firewall: the new firewall generation with the latest 2026 threat protection, covering admin-ajax, the REST API, file uploads and more
+* Update - The plugin verifies the SSL certificate on its own path and security check requests
+* Update - Firewall checks comment and form submissions on levels 3 and 4
+* Update - Password and payment fields stay private in the threat log
+* Update - Country database saved in the uploads folder and downloaded in the background
+* Update - Security Check warns about PHP2Shell
+* Update - Translated the new texts in all bundled languages
+
+= 7.0.14 (14 Oct 2026) =
+
+* Update - Security update: Hide Source Map References works only inside inline scripts and styles
+* Fix - Firewall level 2 no longer blocks visitors from Facebook, Instagram and Google Ads when the fbclid or gclid token contains x1b, x20 or null.
+* Fix - Firewall level 4 checks its short malware-name list on the URL path only, so random fbclid and gclid tokens no longer match it.
+* Fix - Whitelisting a firewall rule now skips only that rule, and the other rules still check the request.
+* Fix - The two-factor and Magic Login screens no longer stop with a PHP error on WordPress versions before 6.4.
+* Update - Translated the new texts in all bundled languages: Arabic, Chinese, Dutch, Finnish, French, German, Indonesian, Italian, Japanese, Portuguese, Romanian, Russian, Spanish and Turkish.
+
+= 7.0.13 (3 Oct 2026) =
+
+* New - Weekly email summary of blocked threats, logins and blocked IPs. Turn it on or off in Advanced, Notifications.
+* New - Check your reCAPTCHA keys on the Brute Force page without logging out.
+* New - WooCommerce checkout protection limits repeated checkout attempts and failed payments from the same IP, to stop card testing.
+* New - Email alert when the activity log or the threats log is turned off.
+* Update - reCAPTCHA v2 keeps the login button disabled until the box is checked.
+* Update - Right-click, copy and paste protection now skips form fields, so visitors can fill and paste in forms.
+* Update - Firewall and brute force now run on requests with an unverified login cookie, so a forged cookie cannot skip them.
+* Update - 6G firewall now also checks the query string on browser requests.
+* Update - The login math question uses a one time token, so an answer cannot be reused.
+* Fix - Temporary Login and Magic Login links expire correctly on PHP 8.
+* Fix - A corrupted firewall whitelist no longer causes a fatal error.
+
+= 7.0.12 (29 Sept 2026) =
+
+* New - Random Static Number now has a Random Number Type option: a random version for each file that changes when the file version changes
+* Fix - reCAPTCHA V3 and Enterprise now add their token to login forms built with page builders like Elementor
+* Fix - reCAPTCHA V3 and Enterprise no longer change or resubmit other forms on the same page
+* Fix - With WooCommerce Support turned off, the WooCommerce login is no longer refused with "Invalid ReCaptcha"
+* Fix - CSS and JS files served by the plugin now send a valid Content-Type header
+* Fix - Random Static Number no longer saves a new number in the database on every page view of a logged in user
+* Fix - Hide Source Map no longer cuts off the page when a cache plugin like LiteSpeed Cache minifies the HTML
+
+= 7.0.11 (10 September 2026) =
+
+* Update - Security update: the WooCommerce AJAX and API exceptions now confirm the request names a real WooCommerce action and arrives on the WooCommerce endpoint, and no longer reveal a hidden URL
+* Fix - The custom REST API path is now used during scheduled tasks, so plugins that renew a connection in the background, like FluentSMTP with Microsoft 365, no longer fail
+
+= 7.0.10 (2 September 2026) =
+
+* Update - Security update: the compatibility exceptions for WooCommerce, WPML and MainWP now confirm the request really comes from those plugins before the plugin steps aside
+* Update - Security update: compatibility paths are matched from the site root, so an address that only contains a known path no longer matches
+* Update - Security update: the iThemes/Solid Security loopback exception now requires that plugin to be active and a matching verification value
+* Update - Security update: Temporary Login and Magic Login make the login page reachable only once the token matches a real user
+* Update - Security update: the page builder preview exception now requires editing rights, and the logged in check during early load is stricter
+* New - One click login support for the hosting panels: Softaculous (cPanel, CentOS Web Panel, DirectAdmin, Webuzo, Plesk) and aaPanel WP Toolkit
+* Update - Security update: hardening for the way the plugin resolves and handles the current request
+* Fix - CSS and JS are compressed only with what the browser actually accepts, instead of always answering compressed
+* Fix - Compressed responses now use gzip, which every browser and CDN reads the same way
+* Fix - Static files and the REST API path are now handled correctly when your site is reached on an alias domain
+* Fix - REST API responses handled by the plugin no longer carry compression headers that do not match the returned content
+* Fix - LiteSpeed: the QUIC.cloud address list is refreshed on its own and no longer kept forever, so QUIC.cloud keeps working as their addresses change
+* Fix - LiteSpeed: the QUIC.cloud addresses are loaded even when the plugin settings have not been saved since LiteSpeed was installed
+* Fix - Defender Security: the free edition of the plugin is now recognized, not only the Pro edition
+* Fix - Ghost Doctor no longer reports the CSS and JS files as not loading when Text Mapping in CSS and JS files is on and WordPress serves those files on purpose
+* Fix - Ghost Doctor now checks the REST API path the way WordPress answers it, instead of reporting a working REST API as missing
+* Fix - Changing the REST API path takes effect on save, without having to open Settings > Permalinks and save again
+* Fix - No longer stops with a fatal error on servers where the getallheaders() function is missing
+* Fix - Frontend Check no longer shows the word "undefined" at the end of the results when a path or an asset fails
+* New - New hmwp_files_allowed_hosts, hmwp_files_request_headers, hmwp_files_response_headers, hmwp_files_skip_headers, hmwp_files_cache, hmwp_files_cache_dir and hmwp_files_cache_lifetime filters for developers
+
+= 7.0.09 (17 August 2026) =
+
+* New - AI Security Explanations in WP Ghost Premium: every finding on the Security Check page explained for your own website, in plain language
+* New - AI Security Explanations rank your findings by what actually exposes your site, using your server type, your rules and your security mode
+* New - A plain-language summary of your whole website, above the list of what to fix
+* New - Open Details on any finding to read why it matters on your server and what an attacker would do with it
+* Fix - Fix it now works for the Security Check tasks that change a plugin setting, such as Hide Old Paths, Hide Common Files, Hide wp-login and Disable XML-RPC
+* Fix - Fix it no longer answers with "Ajax is not loading correctly. Clear all cache and try again." after the paths have been changed
+* Fix - The Security Check summary now shows whether your paths are working instead of always reporting that they have not been checked
+* Update - Published a coordinated vulnerability disclosure policy (SECURITY.md), a list of the third-party components we bundle (sbom.json), and a declared 5 year security update period
+
+= 7.0.08 (27 July 2026) =
+
+* New - Ghost Doctor: finds what is breaking your paths and repairs it in one click
+* New - Ghost Doctor can switch to protection that needs no server rules when your server will not serve them
+* New - Security Check now opens with one prioritized list of what to fix first
+* New - Change Paths shows one card after a path change instead of three
+* Fix - Security Check no longer reports wp-content, the login path or the admin path as visible on sites that are hiding them correctly
+* Fix - Frontend check no longer reports a failure when Disable REST API Access is on
+* Fix - Open on a failing path check no longer leads to a 404 while the new paths are not working yet
+* Fix - Security Tasks no longer shows an empty table when every task passed
+* Fix - Last check now shows how long ago the scan ran, not a clock time
+
+= 7.0.07 (20 July 2026) =
+
+* Security - Two-Factor Authentication settings are now bound to the account they belong to, so the 2FA method, authenticator, email codes, backup codes and passkeys can only be managed by the account owner or by an administrator allowed to edit that user
+* Security - Passkey enrollment is now always self-service, corresponding to the device the passkey is created on
+* Security - Temporary Login updates and deletions now apply only to temporary accounts, so regular accounts are never affected from this screen
+* Security - The role assigned to a temporary login is now validated and can never grant more capabilities than the user creating it already has
+* Security - Magic Login links now require the same permissions as the screen they are offered from
+
+= 7.0.06 (15 July 2026) =
+
+* Fix - Editing a custom post type that uses the built-in Categories/Tags taxonomy no longer crashes the Block Editor
+* Fix - Block Editor no longer crashes with "Cannot read properties of undefined" when Hide User Enumeration is on
+* Fix - Settings page navigation menu no longer loses its layout on sites where another plugin or theme restricts the allowed HTML tags
+
+= 7.0.05 (08 July 2026) =
+
+* New - Force 2FA Setup: require selected user roles to set up Two-Factor Authentication before they can access the dashboard, with a guided setup screen shown right after login
+* Fix - Temporary Login page no longer triggers a fatal error when opened for a user that was deleted or expired
+* Fix - Two-Factor email setup and Magic Login no longer emit PHP warnings when the requested user no longer exists
+* Fix - WP-CLI commands no longer emit a PHP 8.5 "Undefined array key hostname" warning
+* Fix - Settings page navigation menu no longer loses its layout on sites where another plugin or theme restricts the allowed HTML tags; the menu now keeps its own classes and attributes regardless of the site's wp_kses filters
+
+= 7.0.04 (29 June 2026) =
+
+* New - Frontend Check now also verifies the theme's CSS and JS files load, catching a broken layout on pages that still return 200
+* New - Detects when CSS/JS/font files load through WordPress instead of the server config, falls back to safe paths and warns you on the settings page
+* Update - Redesigned the Frontend Check results into clear, uniform rows that stay readable with long URLs
+
+= 7.0.03 (02 June 2026) =
+
+* Fix - WPML/Polylang with a custom or renamed REST API path: WPML Advanced Translation Editor and other REST API calls no longer fail with a network error in the admin
+* Fix - REST API requests made through the ?rest_route= form are no longer mistakenly treated as normal page requests and blocked
+* Fix - Renamed REST API path: legacy, cached and external clients still calling the default wp-json path are now recognized correctly instead of being 404'd
+* Fix - Compatibility module for WPML: the Advanced Translation Editor sync routes and WPML/ICL admin-ajax requests are no longer rewritten with the active language prefix
+* Fix - Some sites could show a blank page when source code optimization was enabled; the header/tag find & replace is now fail-safe and never blanks the output on a regex error
+* Fix - Prefetch/speculation rules cleanup now removes the wp-admin and wp-*.php entries without leaving the rules JSON invalid
+* Security - Hardened REST API detection: the firewall can no longer be bypassed by appending /wp-json/ (or ?rest_route=) to the query string of another request
+* Security - Brute force protection also covers REST API Application Password authentication
+* Security - Fixed unauthenticated Open Redirect via the redirect_to parameter on the custom logout URL.
+
+= 7.0.02 (11 May 2026) =
+
+* Fix - Compatibility with WPML and Polylang: static asset URLs (wp-content, wp-includes) no longer get the language prefix prepended (e.g. /en/wp-content/...) when "Change Relative URLs to Absolute URLs" is enabled
+* Fix - Password-protected pages (built-in WordPress post password) now submit correctly on Nginx and other servers without server-level rewrites when the login URL is customized
+* Fix - Refreshed knowledge base links across admin notices to point to the new documentation
+* Fix - Minor bugs and typos
+
+= 7.0.01 (15 April 2026) =
+
+* Update - Added the option to roll back to the last stable version in the Backup/Restore page
+* Fix - Corrected the colors in the dark mode style
+* Fix - Rewrite rules not correctly displayed in the notification bar when rules must be added manually to the server config
+* Fix - Typos and minor bugs
+
+= 7.0.00 (31 March 2026) =
+Major Release: Security Score, Login Page Designer, Passkey 2FA, Security Threats Log, User Events Log, GEO Threats Map, and expanded 7G/8G Firewall rules. Free update for all users.
+
+* New - Security Optimization Score (0-100) with dynamic gauge on the Overview dashboard and Security Check page
+* New - Security Threats Log to track blocked attacks and malicious requests (limited view)
+* New - User Events Log to track login activity and user changes (limited view)
+* New - GEO Threats Map with top 5 threat countries on the Overview dashboard
+* New - Country filter in Security Threats Log and User Events Log
+* New - Login Page Designer with custom logo, background image, colors, and color scheme presets
+* New - Security Presets for one-click activation: Minimal, Lite Mode + Firewall + Compatibility, and Lite Mode + Firewall + Brute Force + Logs + Two Factor
+* New - Contextual upgrade suggestions based on your site's actual threat data
+* New - Two-Factor Authentication by Passkey (Face ID, Touch ID, Windows Hello)
+* New - Each user can pick their preferred 2FA method from their profile
+* New - Trust current browser option for 2FA, skip verification on trusted devices
+* New - Hide WordPress Common Files with a default list (wp-config.php, readme.html, license.txt, php.ini)
+* New - Hide WordPress Common Paths for html, txt and lock files; choosing the lists is in WP Ghost Premium
+* New - Hide User Enumeration to block author discovery scans
+* New - Dark mode support (browser-based)
+* New - Translation in Indonesian (id_ID) language
+* New - Translation in Turkish (tr_TR) language
+
+Firewall & Security Updates:
+
+* Update - Expanded 7G & 8G Firewall rules to block SQL injection, XSS, file inclusion, directory traversal, and automated vulnerability scans
+* Update - Firewall rules optimized for lowered overhead under high attack traffic
+* Update - Improved threat detection to stop malicious requests before WordPress core execution
+* Update - Security Headers updated with latest best practices
+* Update - Notification on Overview to activate 7G/8G Firewall when unblocked threats are detected
+
+Compatibility:
+
+* Update - Compatibility with WordPress 7.0 and PHP 8.5
+* Update - Compatibility with WooCommerce 10.6
+* Update - Compatibility with Elementor, Bricks Builder, Blocksy, Nicepage, Avada, and Riode themes
+* Update - Compatibility with WP Rocket, LiteSpeed, Nitropack, SiteGround Optimizer, and Cloudflare
+* Update - Compatibility with Wordfence, Sucuri, and Solid Security
+* Update - Compatibility with WP Engine, Kinsta, CloudPanel, Ploi.io, and IIS servers
+* Update - Compatibility with WPML and Polylang for multilingual Brute Force, 2FA, and Magic Login texts
+* Update - Translations updated in all 14 supported languages
+
+UI & Experience:
+
+* Update - Redesigned Overview dashboard with Security Optimization Score, threat chart, and GEO map
+* Update - Improved Security Check page with numeric score and actionable task list
+* Update - Reorganized Logs section into Security Threats and User Events
+* Update - Improved activation flow with more clear setup wizard
+* Update - Translations updated in all 16 supported languages: Arabic, Brazilian Portuguese, Chinese (Simplified), Dutch, Finnish, French, German, Indonesian, Italian, Japanese, Portuguese, Romanian, Russian, Spanish, Turkish, and English (default).
+* Fix - Dropdown and Help icon in the RTL languages
+
+= 5.5.04 (26 Mar 2026) =
+
+* Update - Firewall rules on WP core init
+* Update - Added compatibility with Photo Gallery from 10Web
+* Fix - Security Check to update the options and handle properly
+* Fix - Small bugs
+
+= 5.5.02 (10 Feb 2026) =
+
+* Fix - Compatibility with IIS Server
+* Fix - Compatibility with LiteSpeed Quic Cloud
+
 = 5.5.01 (22 Dec 2025) =
-* Update - Added the option to hide WordPress Common Paths with extension html, txt, lock
-* Update - Added the option to hide WordPress Common Files like wp-config, readme.html, license.html, php.ini
+
+* Update - Added the option to hide WordPress Common Paths for html, txt and lock files
+* Update - Added the option to hide WordPress Common Files with a default list: wp-config, readme.html, license.html, php.ini
 * Update - Added the option to Hide Source Map References
 * Update - Added the option to Hide User Enumeration
 
 = 5.4.08 (09 Dec 2025) =
+
 * Update - Compatibility with WP 6.9
 * Fix - Remove the wp-*.php and admin path from prefetch paths in WP 6.9
 * Update - 2FA to allow each user to select the 2FA method in the profile
@@ -343,6 +696,7 @@ Enjoy!
 * Update - 2FA to trust the current browser
 
 = 5.4.07 (29 Sept 2025) =
+
 * Update - Compatibility with the plugin WP Social & WP Social PRO
 * Update - Compatibility with LiteSpeed Quic Cloud on IPV6
 * Update - Make REST API test work when permalinks are set to the default PHP parameter
@@ -351,520 +705,45 @@ Enjoy!
 * Update - Whitelist more known AI Chatbots in firewall rules
 
 = 5.4.06 (21 Aug 2025) =
+
 * Update - Firewall rules for more compatibility
 * Update - Safe URL verification process
 * Update - Compatibility with the plugin Debloat
 
 = 5.4.05 (27 May 2025) =
+
 * Update - Add AI support in the plugin settings
 * Update - 7G & 8G Firewall for more compatibility with WP Plugins
-* Update - Compatibility with Riode theme on Brute Force
+* Update - Compatibility with Riode theme for Brute Force
 * Fix - Compatibility WooCommerce login/register with reCaptcha V3
 * Fix - Update check error
 
 = 5.4.04 (21 Mar 2025) =
+
 * Update - Compatibility with the WP 6.8
 * Fixed - Function _load_textdomain_just_in_time was called incorrectly
 
 = 5.4.03 (11 Mar 2025) =
+
 * Update - Compatibility with the new WP Engine rewrite rules
 * Update - Add the option to customize all active and inactive themes
 * Fix - File security when the rewrite rules are not loaded correctly
-* Fix - Prevent Brute Force from updating the warning text without space when switched off
+* Fix - Prevent Brute Force from updating the warning text lacking space when switched off
 * Fix - Prevent PHP warning when IP address unknown in Brute Force IP check
 * Fix - Load i18n on login page for password-strength-meter messages when the Clean Login option is activated
 * Fix - File security when the rewrite rules are not loaded correctly
 * Fix - Dynamic file mapping to load through index.php for better compatibility with all server types
 
 = 5.4.02 (04 Mar 2025) =
+
 * Update - Security update on wp-activate.php path call
 * Update - Translations in all languages for the last changes
 * Update - the Brute Force to load Google Enterprise reCaptcha
 * Update - Brute Force compatibility with other plugins
-* Fix - Headers check on Brute Force to get the real IP behind Proxy
+* Fix - Headers check regarding Brute Force to get the real IP behind Proxy
 * Fix - Include parent theme in the custom theme name list if the child theme is loaded
 * Fix - Admin layout issue when other plugins notification is loading in Wp Ghost settings
-* Fix - Prevent redirecting URLs to hidden paths like new admin path or new login path
+* Fix - Prevent redirecting URLs to concealed paths like new admin path or new login path
 * Fix - Paths changed in cache files when CSS and JS files are loaded dynamically
 * Fix - Hide the new login on registration redirect when the registration is deactivated
 * Fix - Remove newlines from the rewrite rules
-
-= 5.4.01 (06 Ian 2025) =
-* Update - Changed Hide My WP Ghost plugin name with short WP Ghost
-* Update - WP Ghost comes with a new logo in 2025
-* Update - More security on REST API for user listing when User Security is activated
-* Update - Plugin Security and Firewall rules
-
-= 5.3.02 (08 Nov 2024) =
-* Update - Compatibility with WP 6.7
-* Update - Add Brute Force for comments form in Brute Force
-* Update - Translations
-* Fix - Issue when changing relative to absolute path in javascript
-* Fix - Root domain regarding multisite with subdomains
-* Fix - Compatibility with LiteSpeed CDN domains
-* Fix - Use WordPress function for all parse url
-* Fix - Activate firewall by default when Lite mode option is selected
-* Fix - Compatibility with WP Rocket background CSS loader
-* Fix - Flush changed to config file when some features are activated in Overview section
-* Fix - Clear cache for Litespeed plugin when changing is made in the Mapping section
-* Fix - Activate the Text Mapping in CSS and JS files option for hiding class names like elementor or woocommerce
-
-= 5.3.01 (07 Oct 2024) =
-* Update - Added Hide My WP Advanced Pack in Plugins suggestion
-* Update - Added Drupal 11 in CMS simulation
-* Update - Set 404 Not Found error as default option for hidden paths
-* Update - The files CSS and JS files from WP 6.6 when Clean Login is selected in Advanced > Compatibility
-* Update - Added the option to pause the plugin for 5 minutes for testing purposes
-* Update - Compatibility with WP Rocket Background CSS loader
-* Update - Map Litespeed cache directory in URL Mapping
-* Fix - Redirect to homepage the newadmin when user is not logged in
-* Fix - Remove dynamic CSS and JS when Text Mapping is switched off
-* Fix - Prevent changing wp-content and wp-includes paths in deep URL location and avoid 404 errors
-
-= 5.3.00 (20 Sept 2024) =
-* Update - Added New Feature Magic Link Login Without Password in Hide My WP > Overview
-* Update - Added New Feature Two-factor Authentication By Code (2FA) in Hide My WP > Overview
-* Update - Added New Feature Two-factor Authentication By Email (2FA) in Hide My WP > Overview
-* Update - Added New Feature Temporary Logins Without Password in Hide My WP > Overview
-* Update - Compatibility with WP 6.6.2 & 8.3.11
-* Update - Brute Force compatibility with UsersWP plugin
-* Update - Cookie set on WP Multisite with subdomains
-* Update - Brute Force shortcode to work with different login forms
-* Update - Brute Force shortcode to work with Elementor login form
-* Fix - Compatibility with Nitrocache
-* Fix - Compatibility with Squirrly SEO
-* Fix - Compatibility with Autoptimize
-* Fix - Compatibility with Woocommerce
-* Fix - Compatibility with Wordfence
-* Fix - Security Check on admin url and login url
-* Fix - Google reCaptcha on frontend popup to load google header if not already loaded
-* Fix - Hide New Login Path to allow redirects from custom paths: lost password, signup and disconnect
-* Fix - WP Multisite active plugins check to ignore inactive plugins
-* Fix - Small bugs
-
-= 5.2.04 (07 July 2024) =
-* Fix - Compatibility with WP 6.6
-* Fix - Security * Update on wp-login.php and login.php
-
-= 5.2.03 (04 July 2024) =
-* Update - Added the option to hide the new login path on redirects
-* Update - Hide login.php path together with wp-login.php path from being redirect to the new login
-* Update - File permissions check in Security Check to check htaccess and login paths
-* Fix - Small bugs
-
-= 5.2.02 (19 June 2024) =
-* Update - Added more path in Frontend Test to make sure the settings are okay before confirmation
-* Update - Firewall message on blocking process when loading on WP initialization
-* Update - Compatibility with Wordfence to prevent rewrite rules * Update on security scan
-* Update - Language translation and typos fixed
-* Update - Disable click and keys to work without jQuery
-* Update - Added the option to immediately block a wrong username in Brute Force
-* Update - Sub-option layouts
-* Fix - Trim error in cookie when main domain cookie is set
-* Fix - Filter words in 8G Firewall that might be used in article slugs
-
-
-= 5.2.01 (04 June 2024) =
-* Update - Added Firewall blacklist by User Agent
-* Update - Added Firewall blacklist by Referrer
-* Update - Added Firewall blacklist by Hostname
-* Update - Added the option to select the level of access for an IP address in whitelist
-Removed - Mysql database permission check as WordPress 6.5 handles DB permissions more secure
-Moved - Firewall section was moved to the main menu as includes more subsections
-* Fix - 8G Firewall compatibility with all page builder plugins
-* Fix - preg_match warning on firewall.php when checking search engine bots
-* Fix - Firewall saving process for Whitelist and Blacklist features
-* Fix - Login access when member plugins are used for login process
-
-= 5.1.03 (20 May 2024) =
-* Update - Compatibility with WP 6.5.3
-* Update - Compatibility with WPEngine rules on wp-admin and wp-login.php
-* Update - Add whitelist paths feature
-* Update - Select the Whitelist level for IPs and Paths
-* Fix - Prevent firewall to record all triggered filters as fail attempts
-* Fix - Remove filter on robots when 8G firewall is active
-* Fix - Frontend Login Check popup to prevent any redirect to admin panel in popup test
-* Fix - Prevent redirect the wp-admin to new login when wp-admin path is hidden
-* Fix - Prevent blocking login page on password protection page when the login path is set by another plugin
-
-= 5.1.02 (30 Apr 2024) =
-* Update - Security Check verifies the firewall against SQL & Script injection and weak usernames
-* Update - Font-sizes and layouts
-* Update - Add support to MyList theme
-* Update - 7g & 8G firewall to match more WP actions and compatibility with more plugins
-
-= 5.1.01 (10 Apr 2024) =
-* Update - Added the 8G Firewall filter
-* Update - Added the required header security for Apache and Nginx
-* Update - Added the option to block the theme detectors
-* Update - Added the option to block theme detectors crawlers by IP & agent
-* Update - Added the option to simulate CMSs like Drupal & Joomla
-* Update - Added the option on Apache to insert the firewall rules into .htaccess
-* Fix - Load Firewall on all server types only in frontend to avoid functionality issues in backend
-* Fix - Avoid loading recaptcha on Password reset link
-* Fix - Screen 120dpi display layout
-* Fix - Hide reCaptcha secret key in Settings
-
-= 5.0.29 (19 Mar 2024) =
-* Update - Compatibility with WP 6.5
-* Update - Compatibility with CloudPanel & Nginx servers
-* Update - Compatibility with WordFence scanning
-* Fix - Hide rest_route only for visitors to avoid errors with builders
-
-= 5.0.28 (14 Feb 2024) =
-Compatibility with PHP 8.3 and WP 6.4.3
-* Update - Compatibility with Hostinger
-* Update - Compatibility with InstaWP
-* Update - Compatibility with Solid Security Plugin (ex Solid Security)
-* Update - Added the option to block the API call by rest_route param
-* Update - Added new detectors in the option to block the Theme Detectors
-* Update - Security Check for valid WP paths
-* Fix - Don't load shortcode recapcha for logged users
-* Fix - Rewrite rules for the custom  wp-login path on Cloud Panel and Nginx servers
-* Fix - Issue on change paths when WP Multisite with Subcategories
-* Fix - Hide rest_route param when Rest API directory is changed
-* Fix - Multilanguage support plugins
-* Fix - Small bugs & typos
-
-= 5.0.27 (18 Oct 2023) =
-* Update - Compatibility with WP 6.4.1 & PHP 8.3
-* Update - Option to create a random suffix number instead of the version number to prevent caching on static files in admin
-* Fix - Default redirect URL in Tweaks > Redirects
-* Update - Compatibility with MainWP Server-Client
-* Update - Compatibility with WPML plugin
-* Update - Hide rest_route param when Rest API directory is changed
-* Fix - URL query args sanitization when the rewrite rules are not added correctly in config file
-* Fix - Specify the jQuery on Disable Click feature
-* Update - Compatibility with Hostinger
-* Update - Compatibility with InstaWP
-* Update - Add shortcode on BruteForce [hmwp_bruteforce] for any login form
-* Fix - Small Bugs
-
-= 5.0.26 (28 Aug 2023) =
-* Fix - Brute Force Math Recaptcha security
-* Fix - Compatibility with themes without Brute Force Math Recaptcha
-
-= 5.0.25 (23 Aug 2023) =
-* Fix - Paths change in feed for logos and links
-* Fix - Security Check report
-* Fix - Improved security on login
-* Fix - Typos & Bugs
-
-= 5.0.24 (03 July 2023) =
-* Update - Frontend Test to check and show the not found links
-* Update - Add compatibility with 2FA and Two-Factor plugins for two factor authentication
-* Update - Add Compatibility with FlyingPress & WPFrontendAdmin
-* Update - WP functions and notifications for PHP 8.2 compatibility
-* Update - Add new key combinations in HMWP disable inspect element and view source
-* Fix - Prevent login redirect when the prevent slowing website is activated
-
-= 5.0.23 (29 May 2023) =
-* Update - Add the option to connect to the custom login path from Cloud
-* Update - Compatibility with WP 6.2.2
-* Fix - Typos and small bugs
-
-= 5.0.22 (16 May 2023) =
-* Update - Add compatibility for Cloud Panel servers
-* Update - Add compatibility for CMP Coming Soon & Maintenance Plugin by NiteoThemes plugin
-* Update - Add the option to select the server type if it's not detected by the server
-* Update - Add the option to add the rules between the WordPress rewrite rules on Apache/Litespeed servers
-* Update - Compatibility with SiteGround
-* Update - Compatibility with Avada when cache plugins are enabled
-* Fix - Remove the rewrites from WordPress section when the plugin is deactivated
-* Fix - User roles names display on Tweaks
-* Fix - Combined the Plugin Loading Hook into one option
-
-= 5.0.20 (03 May 2023) =
-* Update - File processing when the rules are not set correctly
-* Update - Security headers default values
-* Fix - Compatibilities with the last versions of other plugins
-* Fix - Reduce resource usage on 404 pages
-
-= 5.0.19 (23 Apr 2023) =
-* Update - Brute Force protection on lost password form
-* Update - Brute Force protection on Woocommerce (login, signup, lost passowrd)
-* Update - Compatibility with MemberPress plugin
-* Fix - My account link on multisite option
-* Fix - Settings to verify the array values on settings saving process
-* Fix - Small Bugs
-
-= 5.0.18 (03 Mar 2023) =
-* Update - Compatibility with WP 6.2
-* Update - Compatibility with more plugins and themes
-* Update - Security check when wp-content is customized
-* Update - File handle for login, signup, logout
-* Update - Compatibility with PHP 8.2
-* Update - Remove the atom+xml meta from header
-* Update - Remove the noredirect param if the redirect is fixed
-* Update - Check the XML and TXT URI by REQUEST_URI to make sure the Sitemap and Robots URLs are identified
-* Update - Check the rewrite rules on WordPress Automatic updates too
-* Update - Add the option to disable HMWP Ghost custom paths for the whitelisted IPs
-* Update - Save all section on backup restore
-* Update - Add the option to remove the sitemap style as a separate option from changing the paths in Sitemap.
-
-= 5.0.17 (19 Dec 2022) =
-* Update - Compatibility with WP 6.1
-* Update - Remove the noredirect param if the redirect is fixed
-* Update - Update the verification of the XML and TXT URI
-* Update - Get the correct login URL when backend URL is different from frontend URL
-* Update - Add the Whitelabel IP option in Security Level and allow the Whitelabel IP addresses to pass login recaptcha and hidden URLs
-* Fix - Allow self access to hidden paths to avoid cron errors on backup/migration plugins
-* Fix - White screen on iphone > safari when disable inspect element option is on
-* Fix - To remove the version from URL even if the 'ver' param doesn't have any value
-* Fix - Typo in Security Check
-
-= 5.0.16 (21 Oct 2022) =
-* Update - Add the Brute Force protection on Register Form to prevent account spam
-* Update - Add the Whitelabel IP option in Security Level and allow the Whitelabel IP addresses to pass login recaptcha and hidden URLs
-* Update - Added the option to prioritize the loading of HMWP Ghost plugin for more compatibility with other plugins
-* Update - Compatibility with LiteSpeed servers and last version of WordPress 
-* Update - Compatibility with Breakdance plugin
-* Update - Compatibility with Nicepage Builder plugin
-* Update - Compatibility with WP 6.0.2
-* Fix - Allow self access to hidden paths to avoid cron errors on backup/migration plugins
-* Fix - Remove the get_site_icon_url hook to avoid any issue on the login page with other themes
-* Fix - Compatibility with ShortPixel webp extension when Feed Security is enabled
-* Fix - Fixed the ltrim of null error on PHP 8.1 for site_url() path
-
-= 5.0.15 (06 Sept 2022) =
-* Fix - URL Mapping for Nginx servers to prevent 404 pages
-* Fix - PHP error in Security Check when the X-Powered-By header is not string
-* Fix - Compatibility with Wp-Rocket last version
-* Fix - Brute force math issue on woocommerce login when third party woocommerce logins
-* Fix - Not to hide the image on login page when no custom image is set in Appearance > Customize > Site Logo
-* Fix - Compatibility with ShortPixel webp extension when Feed Security is enabled
-* Update - Compatibility with Nicepage Builder plugin
-* Update - Compatibility with WP 6.0.2
-
-= 5.0.14 (17 June 2022) =
-* Update - Compatibility with Coming Soon & Maintenance Mode PRO
-* Update - Compatibility with WordPress 6.0
-* Update - Add the option to automatically redirect to admin when access the login page and the user is logged
-* Fix - Avoid showing 404 error on Litespeed WP Multisite when a new site is created
-* Fix - Avoid showing 404 error on Litespeed WP Multisite when a new taxonomy is created
-* Fix - Brute force math security when the math field is deleted
-* Fixed the hidden URLs process
-
-= 5.0.13 (03 May 2022) =
-* Update - Compatibility with WordPress 5.9.3
-* Update - Compatibility with BackUpWordPress plugin
-* Update - Compatibility with Themify theme
-* Fix - Added the URI in the redirected URL
-* Fix - Compatibility with LiteSpeed cache plugin
-
-= 5.0.12 (08 Mar 2022) =
-* Update - Added compatibility with Backup Guard Plugin
-* Update - Prevent affecting the cron processes on Wordfence & changing the paths during the cron process
-* Update - Change the WP-Rocket cache files on all subsites for WP Multisite
-* Update - Automatically add the CDN URL if WP_CONTENT_URL is set as a different domain
-* Update - Compatibility with WordPress 5.9.1
-* Fix - Change Paths for Logged Users issue
-* Fix - Show the feature icon in the feature list
-* Fix - Show all the rewrite paths for WpEngine with PHP >7.4
-* Fix - Frontend test when the plugins paths are not changed
-
-= 5.0.11 (22 Feb 2022) =
-* Update - Added 7G Firewall option in Hide My WP > Change Paths > Firewall & Headers > Firewall Against Script Injection
-* Update - Fixed the menu hidden issue when other security plugins are active
-* Update - Compatibility with Login/Signup Popup plugin when Brute Force Google reCaptcha is activated
-* Update - Compatibility with Buy Me A Coffee plugin
-* Fix - Library loading ID in HMWP Ghost
-
-= 5.0.10 (17 Feb 2022) =
-* Update - Added new option in Login Security: Hide the language switcher option on the login page
-* Update - Added the option to reset all settings to default
-* Update - Added the Ctrl + Shift + C restriction when Inspect Element option is active
-* Update - Added the features text for translation
-* Update - Added Firewall & Headers option
-* Update - Added the option to ignore the notifications and avoid repeating alerts
-* Update - Added the option to disable Right-Click for logged users and user roles
-* Update - Added the option to disable Inspect Element for logged users and user roles
-* Update - Added the option to disable View Source for logged users and user roles
-* Update - Added the option to disable Copy/Paste for logged users and user roles
-* Update - Added the option to disable Drag/Drop for logged users and user roles
-* Update - Add the option to hide the wp-admin path for non-admin users
-* Update - Compatibility with Namecheap hosting
-* Update - Compatibility with Ploi.io
-* Update - Compatibility with WordPress 5.9
-* Update - Compatibility with Coming Soon & Maintenance Mode PRO
-* Update - Compatibility with Advanced Access Manager (AAM) plugin
-* Update - Compatibility with WPS Hide Login
-* Update - Compatibility with JobCareer theme
-* Update - Compatibility with Wordfence Security Scan when the wp-admin is hidden
-* Update - Compatibility with the Temporary Login Without Password plugin to work with the passwordless connection on custom admin
-* Update - Compatibility with the LoginPress plugin to work with the passwordless connection on custom admin
-* Update - Compatibility with WordPress Sitemap, Rank Math SEO, SEOPress, XML Sitemaps to hide the paths and style on Nginx servers
-* Update - Compatibility with Nitropack
-* Update - Compatibility with OptimizePress Dashboard
-* Update - Compatibility with Bricks Builder
-* Update - Compatibility with Zion Builder
-* Update - Compatibility with MainWP
-* Update - Compatibility with Limit Login Attempts Reloaded
-* Update - Compatibility with Loginizer
-* Update - Compatibility with Shield Security
-* Update - Compatibility with iThemes Security
-* Update - Compatibility with Smush plugin
-* Update - Compatibility with Wordfence 2FA when reCaptcha is active
-* Update - Added compatibility with JCH Optimize 3 plugin
-* Update - Added compatibility with Oxygen 3.8 plugin
-* Update - Added compatibility with WP Bakery plugin
-* Update - Added compatibility with Bunny CDN plugin
-* Update - Update compatibility with Manage WP plugin
-* Update - Update compatibility with the Autoptimize plugin
-* Update - Update compatibility with Breeze plugin
-* Update - Update compatibility with Cache Enabler plugin
-* Update - Update compatibility with CDN Enabler plugin
-* Update - Update compatibility with Comet Cache plugin
-* Update - Update compatibility with the Hummingbird plugin
-* Update - Update compatibility with Hyper Cache plugin
-* Update - Update compatibility with the Litespeed Cache plugin
-* Update - Update compatibility with the Power Cache plugin
-* Update - Update compatibility with the W3 Total Cache plugin
-* Update - Update compatibility with WP Fastest Cache plugin
-* Update - Update compatibility with the iThemes plugin
-* Update - Added compatibility with Hummingbird Performance plugin
-* Update - Advanced Text Mapping to work with Page Builders in admin
-* Update - Changing the paths in sitemap.xml and robots.txt to work with all SEO plugins
-* Update - Translate the plugin into more languages
-* Update - Select the cache directory if there is a custom cache directory set in the cache plugin
-* Update - Show the change in cache files option for more cache plugins
-* Update - Removed the WordPress title tag from login/register pages
-* Fix - Brute Force blocking Wordfence Cron Job
-* Fix - Infinite loop when POST action on unknown paths
-* Fix - Remove the login URL from the logo on the custom login page
-* Fix - Set Filesystem to direct connection for file management
-* Fix - Don't show the rewrite alert messages if nothing was changed in HMWP
-
-
-Security:
-Two-Factor Authenticator Code
-2FA Security
-Temporary Login without password
-WordPress Security Plugin
-Ocultar Mi WP - Plugin de seguridad de WordPress
-Ocultar meu WP - Segurança do WordPress
-Cacher mon WordPress - Plugin de sécurité WordPress
-Verstecken Sie mein WordPress - WordPress Sicherheits-Plugin
-Hide My WP - WordPress Security Plugin
-Hide WordPress
-Security Plugin
-Hide My WP free download
-Hide wp-login URL
-
-== Frequently Asked Questions ==
-= Does this plugin work on WP Multisite? =
-
-Yes, the plugin works on WP Multisite and you will configure it for the entire network.
-
-The plugin also works with Apache, Nginx, IIS, and LiteSpeed servers
-
-= Is WP Ghost working on Nginx Server? =
-
-Yes, the plugin works on Nginx Server and you will be guided for the redirects and nginx.conf settings.
-
-The plugin also works with Apache, IIS, and LiteSpeed servers
-
-= My website theme is not loading correctly after I change the paths. What should I do? =
-
-This issue is most likely from setting the rewritten rules.
-
-1. Make sure you purge the cache if you have cache plugins after you save the WP Ghost settings.
-2. In case the .htaccess (for apache) or nginx.conf (for Nginx) or web. config (for IIS) is not writable you need to add the rewrites manually.
-3. If you have Nginx server make sure you reload the Nginx after you save the settings.
-4. If the theme is still not loading okay, contact us and we can set up the plugin for you for free.
-
-You can find useful information here: https://wpghost.com/kb/
-
-= I forgot the custom login and admin URLs. What now? =
-
-Don't panic.
-
-You can still access your site with the Safe URL that was downloaded when you saved the settings
-
-= Locked out of my site!  I set the plugin, and after I logged out I couldn't get back in =
-
-Rename the plugin directory /wp-content/plugins/hide-my-wp so that the plugins won't hide the wp-login.php path anymore
-
-Login using http://domainname/wp-login.php and activate the plugin again.
-
-Make sure you remember the secure parameter and it will be much easier.
-
-= Does WP Ghost work for the WordPress.com website? =
-
-Because of the Jetpack security in the WordPress.com website, WP Ghost can't change the admin and login paths.
-
-If you already activated Hide My Wp on WordPress.com, remove the directory /wp-content/plugins/hide-my-wp to disable the plugin.
-
-= Will this plugin work if I don't have custom permalinks on my site? =
-
-No. You need to have custom permalinks set to 'on' in Settings > Permalinks.
-
-You will get a notification on the Settings page if something is not set upright.
-
-
-= What do I need to do before I deactivate the plugin? =
-
-It's better to switch to Default Mode in Settings > Hide My WP.
-
-If you don't, the plugin will automatically change your site back to the safe URLs and it will tell you what to do if you don't have write permission for the config files
-
-_______________________________________________________________________
-
-= Is this Plugin free of charge? =
-
-Yes. The Lite features of the WP Ghost plugin will always be free.
-
-We will include all the required WordPress Security updates.
-
-To unlock all the features, please visit: <a href="https://wpghost.com/pricing/">WP Ghost - Pricing Plan</a>
-
-= How to set the plugin on the Nginx server? =
-
-Please follow this tutorial step by step to set up the WP Ghost for Nginx server:
-
-<a href="https://wpghost.com/kb/setup-wp-ghost-on-nginx-server/" target="_blank">Setup WP Ghost on Nginx Server</a>
-<a href="https://wpghost.com/kb/setup-wp-ghost-on-nginx-web-server-with-virtual-private-server/" target="_blank">Configure WP Ghost On Nginx Web Server With Virtual Private Server</a>
-
-<a href="https://wpghost.com/kb/kinsta-server-wp-ghost-setup/" target="_blank">Install WP Ghost on Kinsta Server</a>
-<a href="https://wpghost.com/kb/runcloud-wp-ghost-setup/" target="_blank">Install WP Ghost on RunCloud Server</a>
-<a href="https://wpghost.com/kb/wpmudev-server-wp-ghost-setup/" target="_blank">Install WP Ghost on WPMUDEV Server</a>
-<a href="https://wpghost.com/kb/setup-wp-ghost-on-ploi-io/" target="_blank">Install WP Ghost on Ploi.io Server</a>
-<a href="https://wpghost.com/kb/flywheel-server-wp-ghost-setup/" target="_blank">Install WP Ghost on Flywheel Server</a>
-<a href="https://wpghost.com/kb/how-to-setup-hide-my-wp-on-amazon-aws-lightsail/" target="_blank">Install WP Ghost on Amazon AWS Lightsail Server</a>
-
-= How to Hide Your Site From WordPress Theme Detectors? =
-
-Changing the common WordPress paths will not guarantee that the WordPress CMS is completely hidden.
-
-The old paths are still accessible and hackers are still able to inject SQL and Javascript into vulnerable installed plugins and themes.
-
-Read more: <a href="https://wpghost.com/kb/hide-from-wordpress-theme-detectors/" target="_blank">How to Hide Your Site From WordPress Theme Detectors</a>
-
-= Is this plugin enough to protect my website from all hackers? =
-
-The Free version of WP Ghost will not protect you from all hacker attacks. For extra security you need the premium version.
-
-WP Ghost hides all the common paths and patterns used but bots to detect that you are using WordPress.
-
-= How Can I Change The WP Paths In Admin Dashboard? =
-
-By default, WP Ghost changes the paths only in frontend.
-
-We don’t recommend this but if you want to change the path also in the admin dashboard, add this line in wp-config.php file
-
-`define('HMW_ALWAYS_CHANGE_PATHS', true);`
-
-Save the settings in WP Ghost and the WordPress paths will be changed in admin backend area.
-
-= Why The New Admin Path Is Redirected To Front Page? =
-
-By default, when you set WP Ghost plugin in Lite Mode, you can login only with the new login path.
-
-To activate the option to access the new admin path and to be redirected to the new login path, do this:
-
-Switch OFF the option <strong>WP Ghost > Change Paths > Admin Security > Hide the New Admin Path</strong>
-
-Once you switch off the option and save the settings, when you access the new admin path, it will redirect to the new login path.
-
-<a href="https://wpghost.com/kb/how-to-hide-wordpress-website/">Customize Paths in WP Ghost</a>
-

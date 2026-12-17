@@ -1,7 +1,14 @@
 <?php
+
+if (!defined('ABSPATH')) exit; // Exit if accessed directly
+
 use WP_STATISTICS\Helper;
 use WP_STATISTICS\Option;
 use WP_STATISTICS\Schedule;
+use WP_Statistics\Service\Admin\LicenseManagement\LicenseHelper;
+use WP_Statistics\Service\Admin\LicenseManagement\UpsellLink;
+use WP_Statistics\Service\Admin\TrackerDebugger\TrackingHealth;
+
 ?>
 <h2 class="wps-settings-box__title">
     <span><?php esc_html_e('Email Reports', 'wp-statistics'); ?></span>
@@ -32,6 +39,27 @@ use WP_STATISTICS\Schedule;
     </table>
 </div>
 
+<div class="postbox">
+    <table class="form-table">
+        <tbody>
+        <tr class="wps-settings-box_head">
+            <th scope="row" colspan="2"><h3><?php esc_html_e('Tracking Alerts', 'wp-statistics'); ?></h3></th>
+        </tr>
+
+        <tr data-id="tracking_stopped_alert_tr">
+            <th scope="row">
+                <span class="wps-setting-label"><?php esc_html_e('Visits Stopped', 'wp-statistics'); ?></span>
+            </th>
+            <td>
+                <input id="wps_tracking_stopped_alert" type="checkbox" name="wps_tracking_stopped_alert" <?php checked(TrackingHealth::isEnabled()); ?>>
+                <label for="wps_tracking_stopped_alert"><?php esc_html_e('Email me when visits stop being recorded', 'wp-statistics'); ?></label>
+                <p class="description"><?php esc_html_e('Checks once a day. If your site usually gets visitors and none were recorded for more than a day, WP Statistics sends one email to the addresses above, and one more when visits are recorded again.', 'wp-statistics'); ?></p>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+</div>
+
 <div class="postbox" id='wps_stats_report_option'>
     <table class="form-table">
         <tbody>
@@ -39,11 +67,11 @@ use WP_STATISTICS\Schedule;
             <th scope="row" class="wps-sm-pb-0">
                 <h3><?php esc_html_e('Automated Report Delivery', 'wp-statistics'); ?></h3>
             </th>
-            <td  class="wps-sm-pt-0">
+            <td class="wps-sm-pt-0">
                 <div>
                     <?php $next_scheduled_time = Schedule::getNextScheduledTime('wp_statistics_report_hook') ?>
                     <?php if ($next_scheduled_time) : ?>
-                        <div class="alert alert-success"><span><?php echo sprintf(__('Your next report is scheduled to be sent on <b>%s at %s</b>.', 'wp-statistics'), wp_date(get_option('date_format'), $next_scheduled_time), wp_date(get_option('time_format'), $next_scheduled_time)) ?></span></div>
+                        <div class="alert alert-success"><span><?php /* translators: %1$s: string value, %2$s: string value */ echo sprintf(__('Your next report is scheduled to be sent on <b>%1$s at %2$s</b>.', 'wp-statistics'), wp_date(get_option('date_format'), $next_scheduled_time), wp_date(get_option('time_format'), $next_scheduled_time)) ?></span></div>
                     <?php endif; ?>
                 </div>
             </td>
@@ -80,7 +108,7 @@ use WP_STATISTICS\Schedule;
                     <?php } ?>
                 </select>
 
-                <p class="description"><?php echo sprintf(__('Select your preferred method for receiving reports: via email or SMS. (Note: SMS notifications only include the Custom Report. For full reports, please choose email. SMS notifications are sent using the %s Plugin to the Admin Mobile Number).', 'wp-statistics'), '<a href="https://wordpress.org/extend/plugins/wp-sms/" target="_blank">' . __('WP SMS', 'wp-statistics') . '</a>'); ?></p>
+                <p class="description"><?php /* translators: %s: string value */ echo sprintf(__('Select your preferred method for receiving reports: via email or SMS. (Note: SMS notifications only include the Custom Report. For full reports, please choose email. SMS notifications are sent using the %s Plugin to the Admin Mobile Number).', 'wp-statistics'), '<a href="https://wordpress.org/extend/plugins/wp-sms/" target="_blank">' . __('WP SMS', 'wp-statistics') . '</a>'); ?></p>
             </td>
         </tr>
 
@@ -136,29 +164,35 @@ use WP_STATISTICS\Schedule;
         </tr>
 
         <tr data-id="enhanced_visual_report_tr">
-        <?php if (Option::get('privacy_audit')) : ?>
-            <tr>
-                <th scope="row">
-                    <span class="wps-setting-label"><?php esc_html_e('Privacy Audit issues', 'wp-statistics'); ?></span>
-                </th>
-                <td>
-                    <input id="wps_show_privacy_issues_in_report" type="checkbox" name="wps_show_privacy_issues_in_report" <?php echo WP_STATISTICS\Option::get('show_privacy_issues_in_report') == true ? "checked='checked'" : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>'>
-                    <label for="wps_show_privacy_issues_in_report"><?php esc_html_e('Enable', 'wp-statistics'); ?></label>
-                    <p class="description"><?php esc_html_e('Include open audit issues in each report email.', 'wp-statistics'); ?></p>
-                </td>
-            </tr>
-        <?php endif; ?>
-
+            <?php if (Option::get('privacy_audit')) : ?>
         <tr>
-            <th scope="row" style="vertical-align: top;">
-                <label for="content-report"><?php esc_html_e('Enhanced Visual Report', 'wp-statistics'); ?></label>
+            <th scope="row">
+                <span class="wps-setting-label"><?php esc_html_e('Privacy Audit issues', 'wp-statistics'); ?></span>
             </th>
             <td>
-                <div><?php _e('For graphical representations of your data, explore our <a class="js-wps-openPremiumModal"  data-target="wp-statistics-advanced-reporting" href="https://wp-statistics.com/add-ons/wp-statistics-advanced-reporting/?utm_source=wp-statistics&utm_medium=link&utm_campaign=settings" >Advanced Reporting Add-on</a> for additional chart and graph options.', 'wp-statistics') // phpcs:ignore WordPress.Security.EscapeOutput.UnsafePrintingFunction	  ?></div>
+                <input id="wps_show_privacy_issues_in_report" type="checkbox" name="wps_show_privacy_issues_in_report" <?php echo WP_STATISTICS\Option::get('show_privacy_issues_in_report') == true ? "checked='checked'" : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>'>
+                <label for="wps_show_privacy_issues_in_report"><?php esc_html_e('Enable', 'wp-statistics'); ?></label>
+                <p class="description"><?php esc_html_e('Include open audit issues in each report email.', 'wp-statistics'); ?></p>
             </td>
         </tr>
+        <?php endif; ?>
+
+        <?php // Pointer to Advanced Reporting: opens the Premium popup. Not under white label or when the add-on runs. ?>
+        <?php if (!LicenseHelper::areAddonPromptsHidden() && !Helper::isAddOnActive('advanced-reporting')) : ?>
+        <tr>
+            <th scope="row" style="vertical-align: top;">
+                <span class="wps-setting-label"><?php esc_html_e('Enhanced Visual Report', 'wp-statistics'); ?></span>
+            </th>
+            <td>
+                <div>
+                    <?php esc_html_e('Charts and graphs in your email reports come with the Advanced Reporting add-on.', 'wp-statistics'); ?>
+                    <a class="js-wps-openPremiumModal" href="<?php echo esc_url(UpsellLink::addon('wp-statistics-advanced-reporting', 'settings-notifications')); ?>"<?php echo UpsellLink::popupAttributes('wp-statistics-advanced-reporting', 'settings-notifications'); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in the helper ?>><?php esc_html_e("See what's included", 'wp-statistics'); ?></a>
+                </div>
+            </td>
+        </tr>
+        <?php endif; ?>
         </tbody>
     </table>
 </div>
 
-<?php submit_button(__('Update', 'wp-statistics'), 'wps-button wps-button--primary', 'submit', '', array('id' => 'notification_submit','OnClick' => "var wpsCurrentTab = getElementById('wps_current_tab'); wpsCurrentTab.value='notifications-settings'")); ?>
+<?php submit_button(__('Update', 'wp-statistics'), 'wps-button wps-button--primary', 'submit', '', array('id' => 'notification_submit', 'OnClick' => "var wpsCurrentTab = getElementById('wps_current_tab'); wpsCurrentTab.value='notifications-settings'")); ?>

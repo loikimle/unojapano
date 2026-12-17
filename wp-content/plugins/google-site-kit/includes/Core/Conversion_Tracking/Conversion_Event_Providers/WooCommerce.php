@@ -6,6 +6,8 @@
  * @copyright 2024 Google LLC
  * @license   https://www.apache.org/licenses/LICENSE-2.0 Apache License 2.0
  * @link      https://sitekit.withgoogle.com
+ *
+ * phpcs:disable PHPCS.Commenting.RequireDocTagDescription -- Pre-existing violations; tracked for follow-up cleanup.
  */
 
 namespace Google\Site_Kit\Core\Conversion_Tracking\Conversion_Event_Providers;
@@ -29,6 +31,17 @@ use WC_Product;
 class WooCommerce extends Conversion_Events_Provider {
 
 	const CONVERSION_EVENT_PROVIDER_SLUG = 'woocommerce';
+
+	/**
+	 * Gets the provider category.
+	 *
+	 * @since 1.181.0
+	 *
+	 * @return string Provider category.
+	 */
+	public function get_category() {
+		return self::CATEGORY_ECOMMERCE;
+	}
 
 	/**
 	 * Available products on the page.
@@ -70,6 +83,20 @@ class WooCommerce extends Conversion_Events_Provider {
 		$events_to_track  = $this->events_to_track();
 
 		return array_unique( array_merge( $events_to_track, $wgai_event_names ) );
+	}
+
+	/**
+	 * Gets the conversion event names directly tracked by Site Kit's Plugin Conversion Reporting feature.
+	 *
+	 * Overrides the base implementation to exclude events already handled by the Google Analytics
+	 * for WooCommerce add-on, so the internal feature metric only reflects what Site Kit itself tracks.
+	 *
+	 * @since 1.182.0
+	 *
+	 * @return array List of event names.
+	 */
+	public function get_site_kit_event_names() {
+		return $this->events_to_track();
 	}
 
 	/**
@@ -251,6 +278,10 @@ class WooCommerce extends Conversion_Events_Provider {
 						sprintf( 'window._googlesitekit.wcdata.products = %s;', wp_json_encode( $this->products ) ),
 						sprintf( 'window._googlesitekit.wcdata.add_to_cart = %s;', wp_json_encode( $this->add_to_cart ) ),
 						sprintf( 'window._googlesitekit.wcdata.currency = "%s";', esc_js( get_woocommerce_currency() ) ),
+						// `get_formatted_price()` multiplies every price on this page by ten to the power
+						// of the store's decimal places. `assets/js/event-providers/woocommerce.js` needs
+						// this number to divide the price back out.
+						sprintf( 'window._googlesitekit.wcdata.currencyMinorUnit = %s;', wp_json_encode( absint( wc_get_price_decimals() ) ) ),
 						sprintf( 'window._googlesitekit.wcdata.eventsToTrack = %s;', wp_json_encode( $events_to_track ) ),
 					)
 				);
@@ -268,7 +299,7 @@ class WooCommerce extends Conversion_Events_Provider {
 
 	/**
 	 * Returns an array of product data in the required format.
-	 * Adapted from https://github.com/woocommerce/woocommerce-google-analytics-integration
+	 * Adapted from https://github.com/woocommerce/woocommerce-google-analytics-integration.
 	 *
 	 * @since 1.153.0
 	 *
@@ -339,15 +370,21 @@ class WooCommerce extends Conversion_Events_Provider {
 
 	/**
 	 * Returns an array of order data in the required format.
-	 * Adapted from https://github.com/woocommerce/woocommerce-google-analytics-integration
+	 * Adapted from https://github.com/woocommerce/woocommerce-google-analytics-integration.
 	 *
 	 * @since 1.153.0
+	 * @since 1.194.0 Sends each item's price after coupons, the discount on one unit, and the coupon codes.
 	 *
 	 * @param WC_Order $order An instance of the WooCommerce Order object.
 	 *
 	 * @return array
 	 */
 	public function get_formatted_order( $order ) {
+		// WooCommerce stores order lines without tax. Add the tax back when the
+		// store enters its prices with tax, so item prices include tax as the
+		// entered prices do.
+		$prices_include_tax = $order->get_prices_include_tax();
+
 		$order_data = array(
 			'id'          => $order->get_id(),
 			'affiliation' => get_bloginfo( 'name' ),
@@ -358,7 +395,7 @@ class WooCommerce extends Conversion_Events_Provider {
 				'total_price'    => $this->get_formatted_price( $order->get_total() ),
 			),
 			'items'       => array_map(
-				function ( $item ) {
+				function ( $item ) use ( $order, $prices_include_tax ) {
 					// If the product is not a valid WC_Product instance, return early.
 					if (
 						! $item instanceof WC_Order_Item_Product
@@ -367,19 +404,31 @@ class WooCommerce extends Conversion_Events_Provider {
 						return $item;
 					}
 
-					$formatted_product = $this->get_formatted_product( $item->get_product() );
-
-					return array_merge(
-						$formatted_product,
+					$price                 = $this->get_formatted_price( $order->get_item_total( $item, $prices_include_tax, false ) );
+					$price_before_discount = $this->get_formatted_price( $order->get_item_subtotal( $item, $prices_include_tax, false ) );
+					$formatted_item        = array_merge(
+						$this->get_formatted_product( $item->get_product() ),
 						array(
-							'quantity'                    => $item->get_quantity(),
-							'price_after_coupon_discount' => $this->get_formatted_price( $item->get_total() ),
+							'quantity' => $item->get_quantity(),
+							'price'    => $price,
 						)
 					);
+
+					if ( $price_before_discount > $price ) {
+						$formatted_item['discount'] = $price_before_discount - $price;
+					}
+
+					return $formatted_item;
 				},
 				array_values( $order->get_items() ),
 			),
 		);
+
+		$coupon_codes = $order->get_coupon_codes();
+
+		if ( ! empty( $coupon_codes ) ) {
+			$order_data['coupon'] = implode( ',', $coupon_codes );
+		}
 
 		if ( Feature_Flags::enabled( 'gtagUserData' ) && $order instanceof WC_Order ) {
 			$user_data = $this->extract_user_data_from_order( $order );
@@ -554,7 +603,7 @@ class WooCommerce extends Conversion_Events_Provider {
 
 	/**
 	 * Formats a price the same way WooCommerce Blocks does.
-	 * Taken from https://github.com/woocommerce/woocommerce-google-analytics-integration
+	 * Taken from https://github.com/woocommerce/woocommerce-google-analytics-integration.
 	 *
 	 * @since 1.153.0
 	 *
@@ -593,13 +642,17 @@ class WooCommerce extends Conversion_Events_Provider {
 		// If there isn't a valid order for this ID, or if this order
 		// already has a purchase event tracked for it, return early
 		// and don't output the script tag to track the purchase event.
-		if ( ! $order || $order->get_meta( '_googlesitekit_ga_purchase_event_tracked' ) === '1' ) {
+		if (
+			! $order ||
+			! $order instanceof WC_Order ||
+			$order->get_meta( '_googlesitekit_ga_purchase_event_tracked' ) === '1'
+		) {
 			return;
 		}
 
 		// Ensure the order key in the query param is valid for this
 		// order.
-		$order_key = $input->filter( INPUT_GET, 'key' );
+		$order_key = $input->filter( INPUT_GET, 'key' ); // @phpstan-ignore siteKit.nonceVerification (Checked against the order's own key by key_is_valid().)
 
 		// Don't output the script tag if the order key is invalid.
 		if ( ! $order->key_is_valid( (string) $order_key ) ) {

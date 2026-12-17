@@ -1,3 +1,4 @@
+<?php if (!defined('ABSPATH')) exit; // Exit if accessed directly ?>
 <div class="notice notice-<?php echo esc_attr($notice['class'] ?? 'default'); ?> wp-statistics-notice">
     <h2 class="notice-title">
         <?php echo esc_html($notice['message']['title'] ?? 'Default Title'); ?>
@@ -18,7 +19,7 @@
         <?php if ($notice['is_dismissible']) : ?>
             <?php if ($dismissUrl) : ?>
                 <a href="<?php echo esc_url($dismissUrl); ?>" class="notice--dismiss">
-                    <?php echo esc_html_e('Dismiss', 'wp-statistics'); ?>
+                    <?php esc_html_e('Dismiss', 'wp-statistics'); ?>
                 </a>
             <?php endif; ?>
         <?php endif; ?>

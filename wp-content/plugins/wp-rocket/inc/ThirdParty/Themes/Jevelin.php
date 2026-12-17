@@ -10,9 +10,6 @@ class Jevelin implements Subscriber_Interface {
 	 * @return array
 	 */
 	public static function get_subscribed_events() {
-		if ( ! self::is_jevelin() ) {
-			return [];
-		}
 		return [
 			'rocket_rucss_inline_content_exclusions' => 'preserve_patterns',
 		];
@@ -69,19 +66,6 @@ class Jevelin implements Subscriber_Interface {
 				'.sh-text-group-',
 				'.sh-footer-builder-title-',
 			]
-			);
-	}
-
-	/**
-	 * Checks if the current theme (or parent) is Jevelin
-	 *
-	 * @since 3.11.3
-	 *
-	 * @param WP_Theme $theme Instance of the theme.
-	 */
-	private static function is_jevelin( $theme = null ) {
-		$theme = $theme instanceof \WP_Theme ? $theme : wp_get_theme();
-
-		return 'jevelin' === strtolower( $theme->get( 'Name' ) ) || 'jevelin' === strtolower( $theme->get_template() );
+		);
 	}
 }

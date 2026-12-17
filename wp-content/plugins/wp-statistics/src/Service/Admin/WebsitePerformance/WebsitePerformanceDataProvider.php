@@ -131,13 +131,13 @@ class WebsitePerformanceDataProvider
         } else if ($fromDate == TimeZone::getTimeAgo(14)) {
             // Current period: From 2 weeks ago to yesterday - Previous period: From 4 weeks ago to 15 days ago
             $this->setCurrentAndPreviousPeriods(TimeZone::getTimeAgo(14), TimeZone::getTimeAgo(), TimeZone::getTimeAgo(28), TimeZone::getTimeAgo(15));
-        } else if ($fromDate == date('Y-m-d', strtotime('First day of previous month'))) {
+        } else if ($fromDate == gmdate('Y-m-d', strtotime('First day of previous month'))) {
             // Current period: Last month - Previous period: Previous month
             $this->setCurrentAndPreviousPeriods(
-                date('Y-m-d', strtotime('First day of previous month')),
-                date('Y-m-d', strtotime('Last day of previous month')),
-                date('Y-m-d', strtotime('First day of -2 months')),
-                date('Y-m-d', strtotime('Last day of -2 months'))
+                gmdate('Y-m-d', strtotime('First day of previous month')),
+                gmdate('Y-m-d', strtotime('Last day of previous month')),
+                gmdate('Y-m-d', strtotime('First day of -2 months')),
+                gmdate('Y-m-d', strtotime('Last day of -2 months'))
             );
         } else if (!empty($fromDate)) {
             // Current period: From the `$fromDate` to `$toDate` - Previous period: From twice the `$fromDate` to one day before the `$fromDate`
@@ -149,7 +149,7 @@ class WebsitePerformanceDataProvider
             );
         } else {
             // Current period: Total (including today) - Skip previous period (and the percentage change number)
-            $this->setCurrentAndPreviousPeriods(date('Y-m-d', 0), TimeZone::getTimeAgo(0));
+            $this->setCurrentAndPreviousPeriods(gmdate('Y-m-d', 0), TimeZone::getTimeAgo(0));
             $this->calculatePercentageChanges = false;
         }
     }
@@ -456,16 +456,17 @@ class WebsitePerformanceDataProvider
     /**
      * Returns percentage change between current and previous period's visitors.
      *
-     * @return int
+     * @return int|null Returns null if no previous period data available
      */
     public function getPercentageChangeVisitors()
     {
         if (!$this->shouldCalculatePercentageChanges()) {
-            return 0;
+            return null;
         }
 
-        if (!is_numeric($this->getCache('percentageChangeVisitors'))) {
-            $this->setCache('percentageChangeVisitors', intval(Helper::calculatePercentageChange($this->getPreviousPeriodVisitors(), $this->getCurrentPeriodVisitors())));
+        if (!$this->isCacheSet('percentageChangeVisitors')) {
+            $change = Helper::calculatePercentageChange($this->getPreviousPeriodVisitors(), $this->getCurrentPeriodVisitors());
+            $this->setCache('percentageChangeVisitors', $change === null ? null : intval($change));
         }
 
         return $this->getCache('percentageChangeVisitors');
@@ -474,16 +475,17 @@ class WebsitePerformanceDataProvider
     /**
      * Returns percentage change between current and previous period's views.
      *
-     * @return int
+     * @return int|null Returns null if no previous period data available
      */
     public function getPercentageChangeViews()
     {
         if (!$this->shouldCalculatePercentageChanges()) {
-            return 0;
+            return null;
         }
 
-        if (!is_numeric($this->getCache('percentageChangeViews'))) {
-            $this->setCache('percentageChangeViews', intval(Helper::calculatePercentageChange($this->getPreviousPeriodViews(), $this->getCurrentPeriodViews())));
+        if (!$this->isCacheSet('percentageChangeViews')) {
+            $change = Helper::calculatePercentageChange($this->getPreviousPeriodViews(), $this->getCurrentPeriodViews());
+            $this->setCache('percentageChangeViews', $change === null ? null : intval($change));
         }
 
         return $this->getCache('percentageChangeViews');
@@ -492,16 +494,17 @@ class WebsitePerformanceDataProvider
     /**
      * Returns percentage change between current and previous period's referrals.
      *
-     * @return int
+     * @return int|null Returns null if no previous period data available
      */
     public function getPercentageChangeReferrals()
     {
         if (!$this->shouldCalculatePercentageChanges()) {
-            return 0;
+            return null;
         }
 
-        if (!is_numeric($this->getCache('percentageChangeReferrals'))) {
-            $this->setCache('percentageChangeReferrals', intval(Helper::calculatePercentageChange($this->getPreviousPeriodReferralsCount(), $this->getCurrentPeriodReferralsCount())));
+        if (!$this->isCacheSet('percentageChangeReferrals')) {
+            $change = Helper::calculatePercentageChange($this->getPreviousPeriodReferralsCount(), $this->getCurrentPeriodReferralsCount());
+            $this->setCache('percentageChangeReferrals', $change === null ? null : intval($change));
         }
 
         return $this->getCache('percentageChangeReferrals');
@@ -510,16 +513,17 @@ class WebsitePerformanceDataProvider
     /**
      * Returns percentage change between current and previous period's contents.
      *
-     * @return int
+     * @return int|null Returns null if no previous period data available
      */
     public function getPercentageChangeContents()
     {
         if (!$this->shouldCalculatePercentageChanges()) {
-            return 0;
+            return null;
         }
 
-        if (!is_numeric($this->getCache('percentageChangeContents'))) {
-            $this->setCache('percentageChangeContents', intval(Helper::calculatePercentageChange($this->getPreviousPeriodContents(), $this->getCurrentPeriodContents())));
+        if (!$this->isCacheSet('percentageChangeContents')) {
+            $change = Helper::calculatePercentageChange($this->getPreviousPeriodContents(), $this->getCurrentPeriodContents());
+            $this->setCache('percentageChangeContents', $change === null ? null : intval($change));
         }
 
         return $this->getCache('percentageChangeContents');

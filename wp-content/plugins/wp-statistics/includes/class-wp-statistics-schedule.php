@@ -2,6 +2,8 @@
 
 namespace WP_STATISTICS;
 
+if (!defined('ABSPATH')) exit; // Exit if accessed directly
+
 use WP_Statistics\Utils\Request;
 use WP_Statistics\Components\Event;
 use WP_Statistics\Components\DateTime;
@@ -9,6 +11,7 @@ use WP_Statistics\Service\Geolocation\GeolocationFactory;
 use WP_Statistics\Service\Admin\LicenseManagement\ApiCommunicator;
 use WP_Statistics\Service\Admin\LicenseManagement\LicenseHelper;
 use WP_Statistics\Service\Admin\LicenseManagement\LicenseMigration;
+use WP_Statistics\Service\Admin\TrackerDebugger\TrackingHealth;
 
 class Schedule
 {
@@ -56,20 +59,27 @@ class Schedule
             wp_schedule_event(time(), 'monthly', 'wp_statistics_referrals_db_hook');
         }
 
+        $timeReports          = Option::get('time_report');
+        $scheduledReportEvent = wp_get_scheduled_event('wp_statistics_report_hook');
+
+        // Remove the report schedule if its frequency has changed or reports are disabled.
+        if ($scheduledReportEvent && $scheduledReportEvent->schedule !== $timeReports) {
+            if (wp_unschedule_event($scheduledReportEvent->timestamp, 'wp_statistics_report_hook')) {
+                $scheduledReportEvent = false;
+            }
+        }
+
         // Add the report schedule if it doesn't exist and is enabled.
-        if (!wp_next_scheduled('wp_statistics_report_hook') && Option::get('time_report') != '0') {
-            $timeReports       = Option::get('time_report');
+        if (!$scheduledReportEvent && $timeReports != '0') {
             $schedulesInterval = self::getSchedules();
 
             if (isset($schedulesInterval[$timeReports], $schedulesInterval[$timeReports]['next_schedule'])) {
                 $scheduleTime = $schedulesInterval[$timeReports]['next_schedule'];
-                wp_schedule_event($scheduleTime, $timeReports, 'wp_statistics_report_hook');
-            }
-        }
 
-        // Remove the report schedule if it does exist and is disabled.
-        if (wp_next_scheduled('wp_statistics_report_hook') && Option::get('time_report') == '0') {
-            wp_unschedule_event(wp_next_scheduled('wp_statistics_report_hook'), 'wp_statistics_report_hook');
+                if (wp_schedule_event($scheduleTime, $timeReports, 'wp_statistics_report_hook')) {
+                    $scheduledReportEvent = true;
+                }
+            }
         }
 
         // Schedule license migration
@@ -104,9 +114,18 @@ class Schedule
         }
 
         add_action('wp_statistics_report_hook', array($this, 'send_report'));
+        add_action('wp_statistics_report_hook', array(__CLASS__, 'alignMonthlyReport'), 99);
         add_action('wp_statistics_licenses_hook', [$this, 'migrateOldLicenses']);
 
         Event::schedule('wp_statistics_check_licenses_status', time(), 'weekly', [$this, 'check_licenses_status']);
+
+        // Daily "visits stopped" check, only while the alert is on.
+        if (TrackingHealth::isEnabled()) {
+            Event::schedule(TrackingHealth::HOOK, time() + HOUR_IN_SECONDS, 'daily', [TrackingHealth::class, 'check']);
+        } else {
+            // An open outage is kept, see TrackingHealth.
+            Event::unschedule(TrackingHealth::HOOK);
+        }
     }
 
     /**
@@ -228,6 +247,29 @@ class Schedule
         return $schedules;
     }
 
+    /**
+     * Moves the monthly report back to the 1st of the month.
+     *
+     * WP-Cron repeats the "monthly" schedule every 30 days, so without this the report drifts
+     * (Jan 1, Jan 31, Mar 2, ...). Runs right after a report is sent: when the next report is not
+     * on the 1st (site time zone), it is moved to the 1st of next month at 08:00. Only after a send,
+     * so a report that is already due is never skipped.
+     *
+     * @return void
+     */
+    public static function alignMonthlyReport()
+    {
+        $event = wp_get_scheduled_event('wp_statistics_report_hook');
+
+        if (!$event || $event->schedule !== 'monthly' || wp_date('j', $event->timestamp) === '1') {
+            return;
+        }
+
+        if (wp_unschedule_event($event->timestamp, 'wp_statistics_report_hook')) {
+            wp_schedule_event(self::getSchedules()['monthly']['next_schedule'], 'monthly', 'wp_statistics_report_hook');
+        }
+    }
+
     public static function getNextScheduledTime($event)
     {
         return wp_next_scheduled($event);
@@ -259,9 +301,11 @@ class Schedule
             $schedule = self::getSchedules()[$schedule];
 
             if ($schedule['start'] === $schedule['end']) {
-                $subject .= sprintf(__('for %s', 'wp-statistics'), $schedule['start']);
+                /* translators: %s: string value */
+                $subject .= ' ' . sprintf(__('for %s', 'wp-statistics'), $schedule['start']);
             } else {
-                $subject .= sprintf(__('for %s to %s', 'wp-statistics'), $schedule['start'], $schedule['end']);
+                /* translators: %1$s: string value, %2$s: string value */
+                $subject .= ' ' . sprintf(__('for %1$s to %2$s', 'wp-statistics'), $schedule['start'], $schedule['end']);
             }
         }
 

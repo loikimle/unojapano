@@ -1,4 +1,37 @@
 == Changelog ==
+= 2.2.2=
+* Improved the admin dashboard with an updated interface and enhanced user experience.
+* Fixed a stored XSS vulnerability in Classic Checkout heading fields. Reported by Aaron - WellKnown.
+* Added WooCommerce 11.3 compatibility.
+* Added WordPress 7.2 compatibility.
+
+= 2.2.1=
+* Added WooCommerce 11.2 compatibility.
+* Improved PHP 8.2 compatibility.
+
+= 2.2.0=
+* Added WooCommerce 11.0 compatibility.
+* Added WordPress 7.1 compatibility.
+* Fixed Stripe optimized checkout failing when billing country disabled.
+
+= 2.1.9 =
+* Added new Block Checkout field types: **Number, URL, Email, Paragraph, Textarea, and Heading** .
+* Added WooCommerce 10.8 compatibility.
+* Added WordPress 7.0 compatibility.
+
+= 2.1.8 =
+* Security: Fixed a Stored XSS vulnerability affecting custom  fields submitted through the WooCommerce Store API checkout endpoint reported by Dmitrii Ignatyev.
+* Added WooCommerce 10.5 compatibility.
+
+= 2.1.7 =
+* Fixed incorrect use of translation function in paragraph field.
+
+= 2.1.6 =
+* Added compatiblity for Archiva for WooCommerce.
+* Improved dynamic string translation for WPML.
+* Added WooCommerce 10.4 compatibility.
+* Added WordPress 6.9 compatibility.
+
 = 2.1.5 =
 * Added required validation for the checkbox field in the block checkout (WC 9.8+).
 * Fixed radio button styling issues with default WordPress block themes (e.g., Twenty Twenty-Four, Twenty Twenty-Five).

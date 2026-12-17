@@ -2,6 +2,8 @@
 
 namespace WP_STATISTICS;
 
+if (!defined('ABSPATH')) exit; // Exit if accessed directly
+
 use WP_Statistics\Components\Assets;
 use WP_Statistics\Models\ViewsModel;
 use WP_Statistics\Service\Integrations\IntegrationHelper;
@@ -67,12 +69,17 @@ class Frontend
 
                     // legacy params for backward compatibility
                     'userOnline'           => false,
-                    'trackAnonymously'     => IntegrationHelper::shouldTrackAnonymously(),
                     'isWpConsentApiActive' => IntegrationHelper::isIntegrationActive('wp_consent_api'),
-                    'consentLevel'         => Option::get('consent_level_integration', 'functional'),
                 ],
+                /**
+                 * Query parameters that hold a file name on download links, for plugins that serve
+                 * files through a parameter, e.g. /?protected_download=report.pdf.
+                 *
+                 * @param string[] $keys Parameter names.
+                 */
+                'downloadQueryKeys'     => array_values(array_filter(array_map('strval', (array)apply_filters('wp_statistics_download_query_keys', ['protected_download', 'download', 'file', 'filename'])))),
                 'isLegacyEventLoaded'   => Assets::isScriptEnqueued('event'), // Check if the legacy event.js script is already loaded
-                'customEventAjaxUrl'    => add_query_arg(['action' => 'wp_statistics_custom_event', 'nonce' => wp_create_nonce('wp_statistics_custom_event')], admin_url('admin-ajax.php')),
+                'customEventNonce'      => wp_create_nonce('wp_statistics_custom_event'),
 
                 // Legacy params for backward compatibility with cached JS files after upgrade
                 'onlineParams' => array_merge($params, ['action' => 'wp_statistics_online_check']),
@@ -141,6 +148,7 @@ class Frontend
             'post_type'     => '',
         ]);
 
+        /* translators: %s: string value */
         $hits_html = '<p>' . sprintf(__('Views: %s', 'wp-statistics'), $hits) . '</p>';
 
         // Check hits position

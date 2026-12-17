@@ -1512,6 +1512,15 @@ class Options {
 						$options[ $mailer ][ $option_name ] = $this->is_const_defined( $mailer, $option_name ) ? false : (bool) $option_value;
 						break;
 
+					case 'quick_connect': // sendlayer.
+					case 'is_shared_domain': // sendlayer.
+						$options[ $mailer ][ $option_name ] = (bool) $option_value;
+						break;
+
+					case 'sender_domain': // sendlayer.
+						$options[ $mailer ][ $option_name ] = sanitize_text_field( $option_value );
+						break;
+
 					case 'access_token': // outlook/zoho, is an array.
 					case 'user_details': // gmail/outlook/zoho, is an array.
 					case 'relay_credentials': // gmail is an array.

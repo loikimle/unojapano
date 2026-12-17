@@ -7,8 +7,8 @@ use Automattic\WooCommerce\Blocks\Package;
 use Automattic\WooCommerce\Internal\Customers\SearchService as CustomerSearchService;
 use Automattic\WooCommerce\StoreApi\Exceptions\RouteException;
 use Automattic\WooCommerce\Utilities\ArrayUtil;
+use Automattic\WooCommerce\Enums\OrderItemType;
 use Automattic\WooCommerce\Utilities\DiscountsUtil;
-use Automattic\WooCommerce\Utilities\ShippingUtil;
 use Exception;
 
 /**
@@ -16,6 +16,59 @@ use Exception;
  * Helper class which creates and syncs orders with the cart.
  */
 class OrderController {
+
+	/**
+	 * Address fields that can change the price. Shipping zones match on country, state and postcode, and tax rates
+	 * also match on city. Other fields, like name or street, do not change the price.
+	 *
+	 * @see \WC_Shipping_Zones::get_zone_matching_package()
+	 * @see \WC_Tax::find_rates()
+	 *
+	 * @var string[]
+	 */
+	private const LOCATION_FIELDS = [ 'country', 'state', 'postcode', 'city' ];
+
+	/**
+	 * Prefix of the option name used as a self-expiring mutex around an order. The order ID is appended.
+	 *
+	 * The row holds the lock's release time (a microtime float); its mere existence is the lock. It lives in the
+	 * options table for the reasons given on BatchProcessingController::ENQUEUED_PROCESSORS_LOCK_OPTION.
+	 *
+	 * @since 11.3.0
+	 */
+	const ORDER_LOCK_OPTION_PREFIX = 'wc_store_api_order_lock_';
+
+	/**
+	 * How long (in seconds) a held order lock stays valid before it is considered stale and can be taken over.
+	 *
+	 * Locks are released when the request ends, so this only bounds how long a lock left behind by a request that
+	 * died without running its shutdown hooks keeps the order out of reach. A request that may have outlived its
+	 * lock confirms it with lock_order() before relying on it.
+	 *
+	 * @since 11.3.0
+	 */
+	const ORDER_LOCK_TTL = 60;
+
+	/**
+	 * How long (in seconds) lock_order() waits by default for a lock held by another request.
+	 *
+	 * @since 11.3.0
+	 */
+	const ORDER_LOCK_TIMEOUT = 10;
+
+	/**
+	 * Orders locked by the current request, as order ID => stored release time.
+	 *
+	 * @var array<int, string>
+	 */
+	private static array $order_locks = array();
+
+	/**
+	 * Shutdown callback that releases locks held by this request.
+	 *
+	 * @var \Closure|null
+	 */
+	private static ?\Closure $unlock_orders_on_shutdown = null;
 
 	/**
 	 * Checkout fields controller.
@@ -49,12 +102,14 @@ class OrderController {
 
 		add_filter( 'woocommerce_default_order_status', array( $this, 'default_order_status' ) );
 
-		$order = new \WC_Order();
-		$order->set_status( 'checkout-draft' );
-		$order->set_created_via( 'store-api' );
-		$this->update_order_from_cart( $order );
-
-		remove_filter( 'woocommerce_default_order_status', array( $this, 'default_order_status' ) );
+		try {
+			$order = new \WC_Order();
+			$order->set_status( 'checkout-draft' );
+			$order->set_created_via( 'store-api' );
+			$this->update_order_from_cart( $order );
+		} finally {
+			remove_filter( 'woocommerce_default_order_status', array( $this, 'default_order_status' ) );
+		}
 
 		return $order;
 	}
@@ -66,41 +121,10 @@ class OrderController {
 	 * @param boolean   $update_totals Whether to update totals or not.
 	 */
 	public function update_order_from_cart( \WC_Order $order, $update_totals = true ) {
-		/**
-		 * This filter ensures that local pickup locations are still used for order taxes by forcing the address used to
-		 * calculate tax for an order to match the current address of the customer.
-		 *
-		 * -    The method `$customer->get_taxable_address()` runs the filter `woocommerce_customer_taxable_address`.
-		 * -    While we have a session, our `ShippingController::filter_taxable_address` function uses this hook to set
-		 *      the customer address to the pickup location address if local pickup is the chosen method.
-		 *
-		 * Without this code in place, `$customer->get_taxable_address()` is not used when order taxes are calculated,
-		 * resulting in the wrong taxes being applied with local pickup.
-		 *
-		 * The alternative would be to instead use `woocommerce_order_get_tax_location` to return the pickup location
-		 * address directly, however since we have the customer filter in place we don't need to duplicate effort.
-		 *
-		 * @see \WC_Abstract_Order::get_tax_location()
-		 */
-		add_filter(
-			'woocommerce_order_get_tax_location',
-			function ( $location ) {
-
-				if ( ! is_null( wc()->customer ) ) {
-
-					$taxable_address = wc()->customer->get_taxable_address();
-
-					$location = array(
-						'country'  => $taxable_address[0],
-						'state'    => $taxable_address[1],
-						'postcode' => $taxable_address[2],
-						'city'     => $taxable_address[3],
-					);
-				}
-
-				return $location;
-			}
-		);
+		// Tax location for local pickup orders is handled by ShippingController::filter_order_tax_location(), which
+		// hooks woocommerce_order_get_tax_location once and derives the pickup location address from the order's own
+		// shipping line item. This avoids registering a per-call (and unremovable) closure on every sync.
+		// See \WC_Abstract_Order::get_tax_location().
 
 		// Ensure cart is current.
 		if ( $update_totals ) {
@@ -126,8 +150,9 @@ class OrderController {
 	 * @param \WC_Order $order Order object.
 	 */
 	public function sync_customer_data_with_order( \WC_Order $order ) {
-		if ( $order->get_customer_id() ) {
-			$customer = new \WC_Customer( $order->get_customer_id() );
+		$customer_id = $order->get_customer_id();
+		if ( $customer_id ) {
+			$customer = new \WC_Customer( $customer_id );
 			$customer->set_props(
 				array(
 					'billing_first_name'  => $order->get_billing_first_name(),
@@ -153,10 +178,156 @@ class OrderController {
 					'shipping_phone'      => $order->get_shipping_phone(),
 				)
 			);
-
 			$this->additional_fields_controller->sync_customer_additional_fields_with_order( $order, $customer );
-
 			$customer->save();
+		}
+	}
+
+	/**
+	 * Get the shopper-facing message used when another request holds an order lock.
+	 *
+	 * @since 11.3.0
+	 *
+	 * @return string
+	 */
+	public static function get_order_lock_error_message(): string {
+		return __( 'Your order is still being processed by another request. Please try again.', 'woocommerce' );
+	}
+
+	/**
+	 * Give the current request exclusive use of an order until the request ends, or confirm that it still has it.
+	 *
+	 * Checkout flows use this lock to serialize reads and mutations of a shared order. Cart routes may also use it
+	 * for order-specific side effects, such as releasing reserved stock. Callers acquire the lock before relying on
+	 * order state so that another request cannot change the order after validation and before placement or payment.
+	 *
+	 * The claim is an atomic INSERT of an options row (which fails if the row already exists, making it a mutex);
+	 * if the row exists but its stored release time has already passed, a conditional UPDATE takes the stale lock
+	 * over. Modeled on BatchProcessingController::acquire_enqueued_processors_lock(). A request that already holds
+	 * the lock atomically renews the row only while its ownership value still matches, so the call is safe to repeat,
+	 * for instance from every part of a batch request.
+	 *
+	 * @since 11.3.0
+	 *
+	 * @param int $order_id Order ID. There is nothing to lock when this is 0.
+	 * @param int $timeout  How long (in seconds) to wait for a lock held by another request.
+	 * @return bool True if the lock is held by this request. False if another request holds it, or took it over
+	 *              from this request after the lock went stale.
+	 */
+	public static function lock_order( int $order_id, int $timeout = self::ORDER_LOCK_TIMEOUT ): bool {
+		global $wpdb;
+
+		if ( $order_id <= 0 ) {
+			return true;
+		}
+
+		$option_name = self::ORDER_LOCK_OPTION_PREFIX . $order_id;
+
+		if ( isset( self::$order_locks[ $order_id ] ) ) {
+			$owned_expiry = self::$order_locks[ $order_id ];
+			$time         = microtime( true );
+			$expiry       = number_format( max( $time + self::ORDER_LOCK_TTL, (float) $owned_expiry + 0.000001 ), 6, '.', '' );
+
+			// Renew only if the row still contains this request's ownership value. If an expired lease and its owner
+			// race to update the row, exactly one conditional UPDATE wins.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$renewed = $wpdb->query(
+				$wpdb->prepare(
+					"UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND option_value = %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+					$expiry,
+					$option_name,
+					$owned_expiry
+				)
+			);
+
+			if ( $renewed ) {
+				self::$order_locks[ $order_id ] = $expiry;
+				return true;
+			}
+
+			// The lock went stale and another request took it over, or the row is gone.
+			unset( self::$order_locks[ $order_id ] );
+			return false;
+		}
+
+		$give_up_at = microtime( true ) + max( 0, $timeout );
+
+		// A contended INSERT fails on the duplicate key by design, so silence wpdb error reporting to keep the
+		// expected-failure path from spamming the log in debug mode; restore the prior setting when done.
+		$suppress = $wpdb->suppress_errors( true );
+		try {
+			while ( true ) {
+				$time   = microtime( true );
+				$now    = number_format( $time, 6, '.', '' );
+				$expiry = number_format( $time + self::ORDER_LOCK_TTL, 6, '.', '' );
+
+				// The unique option_name key makes this INSERT a mutex: it fails when the lock row already exists.
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+				$acquired = $wpdb->insert(
+					$wpdb->options,
+					array(
+						'option_name'  => $option_name,
+						'option_value' => $expiry,
+						'autoload'     => 'no',
+					),
+					array( '%s', '%s', '%s' )
+				);
+
+				if ( ! $acquired ) {
+					// The lock row exists; take it over only if its stored release time is already in the past.
+					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+					$acquired = $wpdb->query(
+						$wpdb->prepare(
+							"UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND option_value < %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+							$expiry,
+							$option_name,
+							$now
+						)
+					);
+				}
+
+				if ( $acquired ) {
+					self::$order_locks[ $order_id ] = $expiry;
+
+					if ( null === self::$unlock_orders_on_shutdown ) {
+						self::$unlock_orders_on_shutdown = static function (): void {
+							global $wpdb;
+
+							$callback = self::$unlock_orders_on_shutdown;
+							foreach ( self::$order_locks as $locked_order_id => $locked_expiry ) {
+								// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+								$wpdb->delete(
+									$wpdb->options,
+									array(
+										'option_name'  => self::ORDER_LOCK_OPTION_PREFIX . $locked_order_id,
+										'option_value' => $locked_expiry,
+									),
+									array( '%s', '%s' )
+								);
+							}
+
+							self::$order_locks               = array();
+							self::$unlock_orders_on_shutdown = null;
+
+							if ( $callback ) {
+								remove_action( 'shutdown', $callback, PHP_INT_MAX );
+							}
+						};
+
+						// Release after the session handlers persist their data at shutdown priority 20.
+						add_action( 'shutdown', self::$unlock_orders_on_shutdown, PHP_INT_MAX );
+					}
+					return true;
+				}
+
+				if ( $time >= $give_up_at ) {
+					return false;
+				}
+
+				usleep( 50000 );
+			}
+		} finally {
+			$wpdb->suppress_errors( $suppress );
 		}
 	}
 
@@ -176,6 +347,7 @@ class OrderController {
 		$this->validate_email( $order );
 		$this->validate_selected_shipping_methods( $needs_shipping, $chosen_shipping_methods );
 		$this->validate_addresses( $order, $needs_shipping );
+		$this->validate_shipping_was_not_skipped_for_missing_address( $needs_shipping );
 
 		// Perform custom validations.
 		$this->perform_custom_order_validation( $order );
@@ -201,6 +373,177 @@ class OrderController {
 
 		// Perform custom validations.
 		$this->perform_custom_order_validation( $order );
+	}
+
+	/**
+	 * Validate an existing order's address data before the order is updated from the request.
+	 *
+	 * Runs before any request data is persisted so a rejected address cannot mutate the order.
+	 *
+	 * @throws RouteException Exception if invalid data is detected.
+	 * @param \WC_Order $order Order object.
+	 */
+	public function validate_existing_order_before_update( \WC_Order $order ): void {
+		$this->validate_addresses( $order, $order->needs_shipping() );
+	}
+
+	/**
+	 * Sets new addresses on an existing order and validates them, without saving the order.
+	 *
+	 * Rejects a location change that would change the shipping cost or tax. The request recalculates
+	 * tax but not shipping, and the total should stay what the order was priced at.
+	 *
+	 * @since 11.3.0
+	 *
+	 * @throws RouteException When an address is not valid or its location cannot change.
+	 * @param \WC_Order  $order    Existing order.
+	 * @param array      $billing  New billing address.
+	 * @param array|null $shipping New shipping address, or null to keep the order's.
+	 * @return array|null Shipping address set on the order, or null if the order kept its own.
+	 */
+	public function update_existing_order_addresses( \WC_Order $order, array $billing, ?array $shipping ): ?array {
+		$old_shipping_location = self::get_shipping_location( $order );
+		$old_tax_location      = $order->get_taxable_location();
+		$old_states            = [
+			'billing'  => $order->get_billing_state( 'edit' ),
+			// An order with no shipping address ships to billing, so its shipping starts from the billing state.
+			'shipping' => $order->get_shipping_country() ? $order->get_shipping_state( 'edit' ) : $order->get_billing_state( 'edit' ),
+		];
+
+		if ( wc_ship_to_billing_address_only() ) {
+			// Stores that ship to billing only ignore the request's shipping. An order that already ships somewhere
+			// else, e.g. one made in the admin, keeps its shipping, since copying billing over it would block payment.
+			$shipping = self::locations_differ( $old_shipping_location, $order->get_address( 'billing' ) ) ? null : $billing;
+		} elseif ( null === $shipping && ! $order->get_shipping_country() ) {
+			// An order with no shipping address to keep ships to billing.
+			$shipping = $billing;
+		}
+
+		$order->set_billing_address( $billing );
+		if ( null !== $shipping ) {
+			$order->set_shipping_address( $shipping );
+		}
+		$this->restore_state_names( $order, $old_states );
+
+		$needs_shipping = $order->needs_shipping();
+		$this->validate_addresses( $order, $needs_shipping );
+		$this->validate_location_change( $order, $old_shipping_location, $old_tax_location, $needs_shipping );
+
+		return $shipping;
+	}
+
+	/**
+	 * Gets the location an order ships to.
+	 *
+	 * An order with no shipping address, e.g. one created in the admin, ships to its billing address.
+	 * WC_Abstract_Order::get_tax_location() uses the same fallback.
+	 *
+	 * @param \WC_Order $order Order to read.
+	 * @return array
+	 */
+	private static function get_shipping_location( \WC_Order $order ): array {
+		return $order->get_address( $order->get_shipping_country() ? 'shipping' : 'billing' );
+	}
+
+	/**
+	 * Keeps a state the order stores as a name, e.g. "New York", when the request sends its code, e.g. "NY".
+	 *
+	 * This is because some edge cases would have an order with a state name (New York) instead of NY.
+	 * Switching from New York to NY might trigger new totals so we avoid that by keeping the full name.
+	 *
+	 * @param \WC_Order $order      Order with the new addresses set.
+	 * @param string[]  $old_states State per address type before the new addresses were set.
+	 */
+	private function restore_state_names( \WC_Order $order, array $old_states ): void {
+		$validation_utils = new ValidationUtils();
+
+		foreach ( $old_states as $address_type => $old_state ) {
+			$state   = (string) $order->{"get_{$address_type}_state"}( 'edit' );
+			$country = (string) $order->{"get_{$address_type}_country"}( 'edit' );
+
+			if ( $old_state !== $state && $validation_utils->format_state( $old_state, $country ) === $state ) {
+				$order->set_props( [ "{$address_type}_state" => $old_state ] );
+			}
+		}
+	}
+
+	/**
+	 * Rejects a location change that would change the order's shipping cost or tax.
+	 *
+	 * @throws RouteException When the shipping or tax location changed.
+	 * @param \WC_Order $order                 Order with the new addresses set.
+	 * @param array     $old_shipping_location Location the order shipped to before the change.
+	 * @param array     $old_tax_location      Location the order was taxed on before the change.
+	 * @param bool      $needs_shipping        Whether the order needs shipping.
+	 */
+	private function validate_location_change( \WC_Order $order, array $old_shipping_location, array $old_tax_location, bool $needs_shipping ): void {
+		// An order with no address, e.g. one a merchant made for the shopper to fill in, is taxed at the shop's
+		// base address and has no shipping zone yet, so its first address is allowed. Store API orders get
+		// their address at checkout, so they never need this.
+		if ( empty( $old_shipping_location['country'] ) && 'store-api' !== $order->get_created_via() ) {
+			return;
+		}
+
+		if ( $needs_shipping && self::locations_differ( $old_shipping_location, self::get_shipping_location( $order ) ) ) {
+			throw new RouteException(
+				'woocommerce_rest_checkout_order_address_change_not_allowed',
+				esc_html__( 'Sorry, the shipping address on this order cannot be changed because the shipping cost was calculated for the original address. Please use the original address, or contact us to have the order updated.', 'woocommerce' ),
+				400
+			);
+		}
+
+		// get_taxable_location() follows whichever address sets the tax, including the shop base for local
+		// pickup and anything the woocommerce_order_get_tax_location filter returns. A store that collects
+		// no tax has no tax location to protect.
+		if ( wc_tax_enabled() && self::locations_differ( $old_tax_location, $order->get_taxable_location() ) ) {
+			throw new RouteException(
+				'woocommerce_rest_checkout_order_address_change_not_allowed',
+				esc_html__( 'Sorry, the address on this order cannot be changed because the tax was calculated for the original address. Please use the original address, or contact us to have the order updated.', 'woocommerce' ),
+				400
+			);
+		}
+	}
+
+	/**
+	 * Checks whether two locations match a different shipping zone or tax rate.
+	 *
+	 * Shipping zones and tax rates ignore case and postcode spacing, so a change in only those does not count.
+	 * Shared with DraftOrderTrait so both re-pricing guards agree on what counts as a destination change.
+	 *
+	 * @since 11.3.0
+	 * @since 11.3.1 Made public.
+	 *
+	 * @param array $old_location Location before the change.
+	 * @param array $new_location Location after the change.
+	 * @return bool
+	 */
+	public static function locations_differ( array $old_location, array $new_location ): bool {
+		foreach ( self::LOCATION_FIELDS as $field ) {
+			if ( self::normalize_location_field( $field, $old_location ) !== self::normalize_location_field( $field, $new_location ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Normalizes a location field the way shipping zones and tax rates match it.
+	 *
+	 * @param string $field    Field name.
+	 * @param array  $location Location the field belongs to.
+	 * @return string
+	 */
+	private static function normalize_location_field( string $field, array $location ): string {
+		$value = (string) ( $location[ $field ] ?? '' );
+
+		if ( 'postcode' === $field ) {
+			return wc_normalize_postcode( $value );
+		}
+
+		// Both lookups use strtoupper(), which leaves multibyte characters alone, and the tax lookup does
+		// not trim. Matching them keeps the check from treating two values as equal when a lookup would not.
+		return strtoupper( $value );
 	}
 
 	/**
@@ -258,6 +601,10 @@ class OrderController {
 		$validators    = array( 'validate_coupon_email_restriction', 'validate_coupon_usage_limit' );
 		$coupon_errors = array();
 
+		if ( $use_order_data ) {
+			$validators[] = 'validate_coupon_global_usage_limit';
+		}
+
 		foreach ( $coupons as $coupon ) {
 			try {
 				array_walk(
@@ -277,8 +624,18 @@ class OrderController {
 			if ( $use_order_data ) {
 				$error_code = 'woocommerce_rest_order_coupon_errors';
 
-				foreach ( $coupon_errors as $coupon_code => $message ) {
-					$order->remove_coupon( $coupon_code );
+				if ( $order->get_recorded_coupon_usage_counts() ) {
+					foreach ( $coupon_errors as $coupon_code => $message ) {
+						$order->remove_coupon( $coupon_code );
+					}
+				} else {
+					// Remove directly. `remove_coupon()` would decrement `usage_count` this order never recorded.
+					foreach ( $order->get_items( 'coupon' ) as $item_id => $coupon_item ) {
+						if ( $coupon_item instanceof \WC_Order_Item_Coupon && isset( $coupon_errors[ $coupon_item->get_code() ] ) ) {
+							$order->remove_item( $item_id );
+						}
+					}
+					$order->recalculate_coupons();
 				}
 
 				// Recalculate totals.
@@ -373,23 +730,43 @@ class OrderController {
 		$shipping_country = $order->get_shipping_country();
 
 		if ( $needs_shipping ) {
-			$local_pickup_method_ids                      = LocalPickupUtils::get_local_pickup_method_ids();
-			$selected_shipping_rates                      = ShippingUtil::get_selected_shipping_rates_from_packages( WC()->shipping()->get_packages() );
-			$selected_shipping_rates_are_all_local_pickup = ArrayUtil::array_all(
-				$selected_shipping_rates,
-				function ( $rate ) use ( $local_pickup_method_ids ) {
-					return in_array( $rate->get_method_id(), $local_pickup_method_ids, true );
+			// Read the shipping lines from the order, since the pay-for-order route never calculates the cart. An order
+			// with no shipping line is not local pickup, so its country is still checked.
+			// Use the canonical filter list as well as the registered methods: an existing order can carry a
+			// pickup method that is not registered in this request (e.g. pickup_location is only registered
+			// when the checkout block is the default, and legacy_local_pickup may be deregistered), and
+			// relying on registered methods alone would wrongly reject its shipping country.
+			// phpcs:ignore WooCommerce.Commenting.CommentHooks.MissingHookComment -- Documented in WC_Abstract_Order::get_tax_location().
+			$filtered_local_pickup_ids    = apply_filters( 'woocommerce_local_pickup_methods', array( 'legacy_local_pickup', 'local_pickup' ) );
+			$local_pickup_method_ids      = array_values(
+				array_unique(
+					array_filter(
+						array_merge(
+							LocalPickupUtils::get_local_pickup_method_ids(),
+							is_array( $filtered_local_pickup_ids ) ? $filtered_local_pickup_ids : array()
+						),
+						'is_string'
+					)
+				)
+			);
+			$shipping_lines               = $order->get_shipping_methods();
+			$shipping_is_all_local_pickup = ! empty( $shipping_lines ) && ArrayUtil::array_all(
+				$shipping_lines,
+				function ( $shipping_line ) use ( $local_pickup_method_ids ) {
+					return in_array( $shipping_line->get_method_id(), $local_pickup_method_ids, true );
 				}
 			);
 
 			// If only local pickup is selected, we don't need to validate the shipping country.
-			if ( ! $selected_shipping_rates_are_all_local_pickup && ! $this->validate_allowed_country( $shipping_country, (array) wc()->countries->get_shipping_countries() ) ) {
+			if ( ! $shipping_is_all_local_pickup && ! $this->validate_allowed_country( $shipping_country, (array) wc()->countries->get_shipping_countries() ) ) {
+				$countries             = WC()->countries->get_countries();
+				$shipping_country_name = $countries[ $shipping_country ] ?? $shipping_country;
 				throw new RouteException(
 					'woocommerce_rest_invalid_address_country',
 					sprintf(
-						/* translators: %s country code. */
+						/* translators: %s country name. */
 						esc_html__( 'Sorry, we do not ship orders to the provided country (%s)', 'woocommerce' ),
-						esc_html( $shipping_country )
+						esc_html( $shipping_country_name )
 					),
 					400,
 					array(
@@ -400,12 +777,14 @@ class OrderController {
 		}
 
 		if ( ! $this->validate_allowed_country( $billing_country, (array) wc()->countries->get_allowed_countries() ) ) {
+			$countries            = WC()->countries->get_countries();
+			$billing_country_name = $countries[ $billing_country ] ?? $billing_country;
 			throw new RouteException(
 				'woocommerce_rest_invalid_address_country',
 				sprintf(
-					/* translators: %s country code. */
+					/* translators: %s country name. */
 					esc_html__( 'Sorry, we do not allow orders from the provided country (%s)', 'woocommerce' ),
-					esc_html( $billing_country )
+					esc_html( $billing_country_name )
 				),
 				400,
 				array(
@@ -469,8 +848,14 @@ class OrderController {
 		$all_locales    = wc()->countries->get_country_locale();
 		$address        = $order->get_address( $address_type );
 		$current_locale = $all_locales[ $address['country'] ] ?? [];
+		$default_locale = $all_locales['default'] ?? null;
 
-		foreach ( $all_locales['default'] as $key => $value ) {
+		// A locale filter callback can drop or replace the default entry, so fall back to the unfiltered default fields.
+		if ( ! is_array( $default_locale ) ) {
+			$default_locale = wc()->countries->get_default_address_fields();
+		}
+
+		foreach ( $default_locale as $key => $value ) {
 			// If $current_locale[ $key ] is not empty, merge it with locale default, otherwise just use default locale.
 			$current_locale[ $key ] = ! empty( $current_locale[ $key ] )
 				? wp_parse_args( $current_locale[ $key ], $value )
@@ -613,6 +998,34 @@ class OrderController {
 	}
 
 	/**
+	 * Check the coupon's global usage limit against the order.
+	 *
+	 * Skipped once the order has recorded its own usage, so it is not counted against itself.
+	 *
+	 * @throws Exception Exception if the global usage limit has been reached.
+	 * @param \WC_Coupon $coupon Coupon object applied to the order.
+	 * @param \WC_Order  $order Order object.
+	 */
+	protected function validate_coupon_global_usage_limit( \WC_Coupon $coupon, \WC_Order $order ): void {
+		$usage_limit = $coupon->get_usage_limit();
+
+		if ( ! $usage_limit || $order->get_recorded_coupon_usage_counts() ) {
+			return;
+		}
+
+		// Include tentative holds, matching WC_Discounts::validate_coupon_usage_limit().
+		$data_store      = $coupon->get_data_store();
+		$tentative_usage = is_callable( array( $data_store, 'get_tentative_usage_count' ) )
+			? (int) $data_store->get_tentative_usage_count( $coupon->get_id() )
+			: 0;
+
+		if ( $coupon->get_usage_count() + $tentative_usage >= $usage_limit ) {
+			// phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped
+			throw new Exception( $coupon->get_coupon_error( \WC_Coupon::E_WC_COUPON_USAGE_LIMIT_REACHED ) );
+		}
+	}
+
+	/**
 	 * Get user email from user id.
 	 *
 	 * @param integer $user_id User ID.
@@ -633,6 +1046,11 @@ class OrderController {
 	 */
 	private function get_usage_per_aliases( $coupon, $aliases ) {
 		global $wpdb;
+		$data_store = $coupon->get_data_store();
+		if ( $data_store instanceof \WC_Data_Store && $data_store->has_callable( 'add_recorded_user_ids_to_aliases' ) ) {
+			// @phpstan-ignore-next-line method.notFound (Guarded by has_callable() and called via __call() on the coupon data store instance.)
+			$aliases = $data_store->add_recorded_user_ids_to_aliases( $coupon, $aliases );
+		}
 		$aliases        = array_unique( array_filter( $aliases ) );
 		$aliases_string = "('" . implode( "','", array_map( 'esc_sql', $aliases ) ) . "')";
 		$usage_count    = $wpdb->get_var(
@@ -643,7 +1061,6 @@ class OrderController {
 			)
 		);
 
-		$data_store = $coupon->get_data_store();
 		// Coupons can be held for an x amount of time before being applied to an order, so we need to check if it's already being held in (maybe via another flow).
 		$tentative_usage_count = $data_store->get_tentative_usages_for_user( $coupon->get_id(), $aliases );
 		return $tentative_usage_count + $usage_count;
@@ -681,6 +1098,41 @@ class OrderController {
 			if ( ! is_string( $chosen_rate_for_package ) || ! ArrayUtils::string_contains_array( $chosen_rate_for_package, $valid_rate_ids_for_package ) ) {
 				throw $exception;
 			}
+		}
+	}
+
+	/**
+	 * Check shipping was not withheld because "Hide shipping costs until an address is entered"
+	 * judged the address incomplete.
+	 *
+	 * Without this, no packages are calculated, so validate_selected_shipping_methods() has nothing
+	 * to reject and the order is placed with no shipping line. Mirrors the classic checkout's
+	 * WC_Checkout::is_shipping_withheld_for_missing_address(), including its exemption for stores
+	 * that switch shipping calculation off through the filter.
+	 *
+	 * @since 11.3.1
+	 *
+	 * @throws RouteException If shipping was withheld.
+	 * @param bool $needs_shipping Whether the order needs shipping.
+	 */
+	private function validate_shipping_was_not_skipped_for_missing_address( bool $needs_shipping ): void {
+		if ( ! $needs_shipping || 'yes' !== get_option( 'woocommerce_shipping_cost_requires_address' ) || wc()->cart->has_calculated_shipping() ) {
+			return;
+		}
+
+		/**
+		 * This filter is documented in includes/class-wc-cart.php.
+		 *
+		 * @since 2.7.0
+		 */
+		if ( (bool) apply_filters( 'woocommerce_cart_ready_to_calc_shipping', true ) ) {
+			// No packages were calculated, so the checkout shows no shipping selector to pick from;
+			// say what the shopper can actually act on, as the classic checkout does.
+			throw new RouteException(
+				'woocommerce_rest_invalid_shipping_option',
+				esc_html__( 'Please enter an address to continue.', 'woocommerce' ),
+				400
+			);
 		}
 	}
 
@@ -737,11 +1189,11 @@ class OrderController {
 						/**
 						 * Filters whether or not the product is in stock for this pay for order.
 						 *
-						 * @param boolean True if in stock.
+						 * @param boolean $is_in_stock True if in stock.
 						 * @param \WC_Product $product Product.
-						 * @param \WC_Order $order Order.
+						 * @param \WC_Order|\WC_Order_Refund|false $order Order.
 						 *
-						 * @since 9.8.0-dev
+						 * @since 8.1.0
 						 */
 						if ( ! apply_filters( 'woocommerce_pay_order_product_in_stock', $product->is_in_stock(), $product, $order ) ) {
 							return array(
@@ -756,18 +1208,18 @@ class OrderController {
 							continue;
 						}
 
-						// Check stock based on all items in the cart and consider any held stock within pending orders.
+						// Check stock based on all items in the cart and consider any stock held by other orders.
 						$held_stock     = wc_get_held_stock_quantity( $product, $order->get_id() );
 						$required_stock = $quantities[ $product->get_stock_managed_by_id() ];
 
 						/**
 						 * Filters whether or not the product has enough stock.
 						 *
-						 * @param boolean True if has enough stock.
+						 * @param boolean $has_enough_stock True if has enough stock.
 						 * @param \WC_Product $product Product.
-						 * @param \WC_Order $order Order.
+						 * @param \WC_Order|\WC_Order_Refund|false $order Order.
 						 *
-						 * @since 9.8.0-dev
+						 * @since 8.1.0
 						 */
 						if ( ! apply_filters( 'woocommerce_pay_order_product_has_enough_stock', ( $product->get_stock_quantity() >= ( $held_stock + $required_stock ) ), $product, $order ) ) {
 							/* translators: 1: product name 2: quantity in stock */
@@ -806,31 +1258,35 @@ class OrderController {
 
 		if ( $order->get_cart_hash() !== $cart_hashes['line_items'] ) {
 			$order->set_cart_hash( $cart_hashes['line_items'] );
-			$order->remove_order_items( 'line_item' );
+			$order->remove_order_items( OrderItemType::LINE_ITEM );
 			wc()->checkout->create_order_line_items( $order, $cart );
 		}
 
-		if ( $order->get_meta( '_shipping_hash' ) !== $cart_hashes['shipping'] ) {
-			$order->update_meta_data( '_shipping_hash', $cart_hashes['shipping'] );
-			$order->remove_order_items( 'shipping' );
+		// Shipping is evaluated after calculation, or when no shipping is needed and methods were initialized.
+		// A non-null methods value means evaluation ran; it may still be an empty array.
+		$shipping_evaluated = $cart->has_calculated_shipping() || ( ! $cart->needs_shipping() && null !== $cart->get_shipping_methods() );
+
+		if ( $shipping_evaluated && $order->get_meta( '_shipping_hash' ) !== $cart_hashes['shipping'] ) {
+			$order->remove_order_items( OrderItemType::SHIPPING );
 			wc()->checkout->create_order_shipping_lines( $order, wc()->session->get( 'chosen_shipping_methods' ), wc()->shipping()->get_packages() );
+			$order->update_meta_data( '_shipping_hash', $cart_hashes['shipping'] );
 		}
 
 		if ( $order->get_meta( '_coupons_hash' ) !== $cart_hashes['coupons'] ) {
-			$order->remove_order_items( 'coupon' );
+			$order->remove_order_items( OrderItemType::COUPON );
 			$order->update_meta_data( '_coupons_hash', $cart_hashes['coupons'] );
 			wc()->checkout->create_order_coupon_lines( $order, $cart );
 		}
 
 		if ( $order->get_meta( '_fees_hash' ) !== $cart_hashes['fees'] ) {
 			$order->update_meta_data( '_fees_hash', $cart_hashes['fees'] );
-			$order->remove_order_items( 'fee' );
+			$order->remove_order_items( OrderItemType::FEE );
 			wc()->checkout->create_order_fee_lines( $order, $cart );
 		}
 
 		if ( $order->get_meta( '_taxes_hash' ) !== $cart_hashes['taxes'] ) {
 			$order->update_meta_data( '_taxes_hash', $cart_hashes['taxes'] );
-			$order->remove_order_items( 'tax' );
+			$order->remove_order_items( OrderItemType::TAX );
 			wc()->checkout->create_order_tax_lines( $order, $cart );
 		}
 	}

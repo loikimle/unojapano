@@ -6,6 +6,8 @@
  * @copyright 2021 Google LLC
  * @license   https://www.apache.org/licenses/LICENSE-2.0 Apache License 2.0
  * @link      https://sitekit.withgoogle.com
+ *
+ * phpcs:disable PHPCS.Commenting.RequireDocTagDescription -- Pre-existing violations; tracked for follow-up cleanup.
  */
 
 namespace Google\Site_Kit\Core\Admin;
@@ -13,9 +15,15 @@ namespace Google\Site_Kit\Core\Admin;
 use Google\Site_Kit\Context;
 use Google\Site_Kit\Core\Assets\Assets;
 use Google\Site_Kit\Core\Authentication\Authentication;
+use Google\Site_Kit\Core\Dismissals\Dismissed_Items;
 use Google\Site_Kit\Core\Modules\Modules;
 use Google\Site_Kit\Core\Permissions\Permissions;
+use Google\Site_Kit\Core\REST_API\REST_Route;
+use Google\Site_Kit\Core\REST_API\REST_Routes;
+use Google\Site_Kit\Core\Storage\Options;
 use Google\Site_Kit\Core\Util\Requires_Javascript_Trait;
+use WP_REST_Request;
+use WP_REST_Server;
 
 /**
  * Class to handle all wp-admin Dashboard related functionality.
@@ -60,24 +68,48 @@ final class Dashboard {
 	private $authentication;
 
 	/**
+	 * Dismissed_Items instance.
+	 *
+	 * @since 1.172.0
+	 * @var Dismissed_Items
+	 */
+	private $dismissed_items;
+
+	/**
+	 * Dashboard_Widget_Enabled instance.
+	 *
+	 * @since 1.192.0
+	 * @var Dashboard_Widget_Enabled
+	 */
+	private $dashboard_widget_enabled;
+
+	/**
 	 * Constructor.
 	 *
 	 * @since 1.0.0
+	 * @since 1.172.0 Added Dismissed_Items instance.
+	 * @since 1.192.0 Added Dashboard_Widget_Enabled instance.
 	 *
-	 * @param Context $context Plugin context.
-	 * @param Assets  $assets  Optional. Assets API instance. Default is a new instance.
-	 * @param Modules $modules Optional. Modules instance. Default is a new instance.
+	 * @param Context         $context         Plugin context.
+	 * @param Assets          $assets          Optional. Assets API instance. Default is a new instance.
+	 * @param Modules         $modules         Optional. Modules instance. Default is a new instance.
+	 * @param Dismissed_Items $dismissed_items Optional. Dismissed_Items instance. Default is a new instance.
 	 */
 	public function __construct(
 		Context $context,
 		?Assets $assets = null,
-		?Modules $modules = null
+		?Modules $modules = null,
+		?Dismissed_Items $dismissed_items = null
 	) {
 		$this->context = $context;
 		$this->assets  = $assets ?: new Assets( $this->context );
 		$this->modules = $modules ?: new Modules( $this->context );
 
-		$this->authentication = new Authentication( $this->context );
+		$this->authentication  = new Authentication( $this->context );
+		$this->dismissed_items = $dismissed_items;
+
+		$options                        = new Options( $this->context );
+		$this->dashboard_widget_enabled = new Dashboard_Widget_Enabled( $options );
 	}
 
 	/**
@@ -92,6 +124,42 @@ final class Dashboard {
 				$this->add_widgets();
 			}
 		);
+
+		add_filter(
+			'googlesitekit_rest_routes',
+			function ( $routes ) {
+				return array_merge( $routes, $this->get_rest_routes() );
+			}
+		);
+
+		add_filter(
+			'googlesitekit_apifetch_preload_paths',
+			function ( $routes ) {
+				return array_merge(
+					$routes,
+					array(
+						'/' . REST_Routes::REST_ROOT . '/core/site/data/wp-dashboard-widget-settings',
+					)
+				);
+			}
+		);
+
+		$this->dashboard_widget_enabled->register();
+	}
+
+	/**
+	 * Checks if the WordPress dashboard widget should be displayed.
+	 *
+	 * @since 1.192.0
+	 *
+	 * @return bool True if the WordPress dashboard widget should display, false otherwise.
+	 */
+	private function is_widget_active() {
+		if ( ! current_user_can( Permissions::VIEW_WP_DASHBOARD_WIDGET ) ) {
+			return false;
+		}
+
+		return $this->dashboard_widget_enabled->should_display();
 	}
 
 	/**
@@ -100,7 +168,7 @@ final class Dashboard {
 	 * @since 1.0.0
 	 */
 	private function add_widgets() {
-		if ( ! current_user_can( Permissions::VIEW_WP_DASHBOARD_WIDGET ) ) {
+		if ( ! $this->is_widget_active() ) {
 			return;
 		}
 
@@ -113,7 +181,7 @@ final class Dashboard {
 
 		wp_add_dashboard_widget(
 			'google_dashboard_widget',
-			__( 'Site Kit Summary', 'google-site-kit' ),
+			__( 'Site Kit Summary – last 28 days', 'google-site-kit' ),
 			function () {
 				$this->render_googlesitekit_wp_dashboard();
 			}
@@ -136,6 +204,11 @@ final class Dashboard {
 		$display_analytics_data         = ( ! $is_view_only && $analytics_connected ) || ( $is_view_only && $can_view_shared_analytics );
 		$display_search_console_data    = ( ! $is_view_only && $search_console_connected ) || ( $is_view_only && $can_view_shared_search_console );
 
+		$display_analytics_cta = ! $analytics_connected && ! $is_view_only;
+		if ( $display_analytics_cta && $this->dismissed_items ) {
+			$display_analytics_cta = ! $this->dismissed_items->is_dismissed( 'analytics-setup-cta-wp-dashboard' );
+		}
+
 		$class_names = array();
 
 		if ( $analytics_connected && $display_analytics_data ) {
@@ -146,7 +219,7 @@ final class Dashboard {
 			$class_names[] = 'googlesitekit-wp-dashboard-search_console_active_and_connected';
 		}
 
-		if ( ! $analytics_connected && ! $is_view_only ) {
+		if ( $display_analytics_cta ) {
 			$class_names[] = 'googlesitekit-wp-dashboard-analytics-activate-cta';
 		}
 
@@ -171,7 +244,7 @@ final class Dashboard {
 					$this->render_loading_container( 'googlesitekit-wp-dashboard-loading__search_console_active_and_connected' );
 				}
 
-				if ( ! $analytics_connected && ! $is_view_only ) {
+				if ( $display_analytics_cta ) {
 					$this->render_loading_container( 'googlesitekit-wp-dashboard-stats__cta' );
 				}
 
@@ -199,5 +272,62 @@ final class Dashboard {
 			<div class="googlesitekit-preview-block__wrapper"></div>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Gets related REST routes.
+	 *
+	 * @since 1.192.0
+	 *
+	 * @return array List of REST_Route objects.
+	 */
+	private function get_rest_routes() {
+		$can_authenticate = function () {
+			return current_user_can( Permissions::AUTHENTICATE );
+		};
+
+		$settings_callback = function () {
+			return array(
+				'enabled' => $this->dashboard_widget_enabled->get(),
+			);
+		};
+
+		return array(
+			new REST_Route(
+				'core/site/data/wp-dashboard-widget-settings',
+				array(
+					array(
+						'methods'             => WP_REST_Server::READABLE,
+						'callback'            => $settings_callback,
+						'permission_callback' => $can_authenticate,
+					),
+					array(
+						'methods'             => WP_REST_Server::CREATABLE,
+						'callback'            => function ( WP_REST_Request $request ) use ( $settings_callback ) {
+							$data = $request->get_param( 'data' );
+
+							if ( isset( $data['enabled'] ) ) {
+								$this->dashboard_widget_enabled->set( ! empty( $data['enabled'] ) );
+							}
+
+							return $settings_callback();
+						},
+						'permission_callback' => $can_authenticate,
+						'args'                => array(
+							'data' => array(
+								'type'       => 'object',
+								'required'   => true,
+								'properties' => array(
+									'enabled' => array(
+										'type'     => 'boolean',
+										'required' => false,
+									),
+								),
+							),
+						),
+					),
+				)
+			),
+		);
 	}
 }

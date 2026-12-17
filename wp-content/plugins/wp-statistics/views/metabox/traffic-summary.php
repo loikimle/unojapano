@@ -1,8 +1,12 @@
 <?php
+
+if (!defined('ABSPATH')) exit; // Exit if accessed directly
+
 use WP_STATISTICS\Menus;
 use WP_STATISTICS\Option;
 use WP_Statistics\Components\View;
 use WP_STATISTICS\Helper;
+
 ?>
 
 <div class="wps-meta-traffic-summary">
@@ -14,7 +18,7 @@ use WP_STATISTICS\Helper;
             </div>
             <div class="c-live__online">
                 <span class="c-live__online--value"><?php echo esc_html($data['online']) ?></span>
-                <a class="c-live__value" href="<?php echo Menus::admin_url('visitors', ['tab' => 'online']) ?>" aria-label="<?php esc_attr_e('View online visitors', 'wp-statistics'); ?>"><span class="c-live__online--arrow"></span></a>
+                <a class="c-live__value" href="<?php echo esc_url(Menus::admin_url('visitors', ['tab' => 'online'])) ?>" aria-label="<?php esc_attr_e('View online visitors', 'wp-statistics'); ?>"><span class="c-live__online--arrow"></span></a>
             </div>
         </div>
     <?php endif ?>
@@ -29,7 +33,7 @@ use WP_STATISTICS\Helper;
             </thead>
             <tbody>
             <?php foreach ($data['summary'] as $key => $item) :
-                    $itemData = $item['data'];
+                $itemData = $item['data'];
                 ?>
                 <tr>
                     <td>
@@ -42,9 +46,9 @@ use WP_STATISTICS\Helper;
 
                     <td>
                         <div>
-                            <a href="<?php echo Menus::admin_url('visitors', array_merge(['tab' => 'visitors'], $item['date'])) ?>"><span class="quickstats-values" title="<?php echo esc_attr($itemData['current']['visitors']); ?>"><?php echo esc_html(Helper::formatNumberWithUnit($itemData['current']['visitors'], 1)) ?></span></a>
-                            <?php if (!empty($item['comparison'])) : ?>
-                                <div class="diffs__change <?php echo esc_attr($itemData['trend']['visitors']['direction']); ?>">
+                            <a href="<?php echo esc_url(Menus::admin_url('visitors', array_merge(['tab' => 'visitors'], $item['date']))) ?>"><span class="quickstats-values" title="<?php echo esc_attr($itemData['current']['visitors']); ?>"><?php echo esc_html(Helper::formatNumberWithUnit($itemData['current']['visitors'], 1)) ?></span></a>
+                            <?php if (!empty($item['comparison']) && isset($itemData['trend']['visitors']['percentage']) && $itemData['trend']['visitors']['percentage'] !== null) : ?>
+                                <div class="diffs__change <?php echo esc_attr($itemData['trend']['visitors']['direction']); ?>" title="<?php echo esc_attr($itemData['trend']['visitors']['percentage'] . '%'); ?>">
                                     <span class="diffs__change__direction"><?php echo esc_html($itemData['trend']['visitors']['percentage']) ?>%</span>
                                 </div>
                             <?php endif; ?>
@@ -52,9 +56,9 @@ use WP_STATISTICS\Helper;
                     </td>
                     <td>
                         <div>
-                            <a href="<?php echo Menus::admin_url('visitors', array_merge(['tab' => 'views'], $item['date'])) ?>"><span class="quickstats-values" title="<?php echo esc_attr($itemData['current']['views']); ?>"><?php echo esc_html(Helper::formatNumberWithUnit($itemData['current']['views'], 1)) ?></span></a>
-                            <?php if (!empty($item['comparison'])) : ?>
-                                <div class="diffs__change <?php echo esc_attr($itemData['trend']['views']['direction']); ?>">
+                            <a href="<?php echo esc_url(Menus::admin_url('visitors', array_merge(['tab' => 'views'], $item['date']))) ?>"><span class="quickstats-values" title="<?php echo esc_attr($itemData['current']['views']); ?>"><?php echo esc_html(Helper::formatNumberWithUnit($itemData['current']['views'], 1)) ?></span></a>
+                            <?php if (!empty($item['comparison']) && isset($itemData['trend']['views']['percentage']) && $itemData['trend']['views']['percentage'] !== null) : ?>
+                                <div class="diffs__change <?php echo esc_attr($itemData['trend']['views']['direction']); ?>" title="<?php echo esc_attr($itemData['trend']['views']['percentage'] . '%'); ?>">
                                     <span class="diffs__change__direction"><?php echo esc_html($itemData['trend']['views']['percentage']) ?>%</span>
                                 </div>
                             <?php endif; ?>

@@ -940,12 +940,12 @@ class WC_Shop_Customizer {
 	}
 
 	/**
-	 * Weather or not the checkout page contains the Checkout block.
+	 * Whether or not the checkout page contains the Checkout block.
 	 *
 	 * @return bool
 	 */
 	private function has_block_checkout() {
 		$post = get_post( get_option( 'woocommerce_checkout_page_id' ) );
-		return strpos( $post->post_content, '<!-- wp:woocommerce/checkout' ) !== false;
+		return $post && strpos( $post->post_content, '<!-- wp:woocommerce/checkout' ) !== false;
 	}
 }

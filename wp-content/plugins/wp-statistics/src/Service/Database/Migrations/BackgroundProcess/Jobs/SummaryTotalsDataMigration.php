@@ -1,6 +1,8 @@
 <?php
 namespace WP_Statistics\Service\Database\Migrations\BackgroundProcess\Jobs;
 
+if (!defined('ABSPATH')) exit; // Exit if accessed directly
+
 use WP_Statistics\Abstracts\BaseBackgroundProcess;
 use WP_Statistics\Components\DateRange;
 use WP_Statistics\Models\SummaryModel;
@@ -51,7 +53,7 @@ class SummaryTotalsDataMigration extends BaseBackgroundProcess
     {
         $this->setSuccessNotice(esc_html__('Summary data migration processed successfully.', 'wp-statistics'));
         $this->setJobTitle(esc_html__('Refresh Summary Totals', 'wp-statistics'));
-        $this->setJobDescription(esc_html__('This recalculate daily totals from your current data. Days without detail will stay unchanged.', 'wp-statistics'));
+        $this->setJobDescription(esc_html__('This recalculates daily totals from your current data. Days without detail will stay unchanged.', 'wp-statistics'));
         $this->setJobButtonTitle(esc_html__('Refresh Totals', 'wp-statistics'));
     }
 
@@ -152,8 +154,8 @@ class SummaryTotalsDataMigration extends BaseBackgroundProcess
         @ini_set('memory_limit', '-1');
 
         $dateRange = [
-            'from' => date('Y-m-d', 0),
-            'to'   => date('Y-m-d', strtotime('yesterday'))
+            'from' => gmdate('Y-m-d', 0),
+            'to'   => gmdate('Y-m-d', strtotime('yesterday'))
         ];
 
         $visitorModel = new VisitorsModel();

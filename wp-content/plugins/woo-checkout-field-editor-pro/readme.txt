@@ -1,15 +1,15 @@
 === Checkout Field Editor (Checkout Manager) for WooCommerce ===
 Contributors: ThemeHigh
 Donate link: https://themehigh.com/
-Tags: Checkout  Manager, Checkout Field Editor, WooCommerce Checkout, WooCommerce Checkout Field, Custom fields
-Requires at least: 4.9
-Tested up to: 6.8
+Tags: Checkout Field Editor, Checkout  Manager, Block Checkout, Checkout Field Customizer, WooCommerce Checkout
+Requires at least: 5.0
+Tested up to: 7.2
 Requires PHP: 5.6
-Stable tag: 2.1.5
+Stable tag: 2.2.2
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
-Checkout Field Editor (Checkout Manager) for WooCommerce – The best WooCommerce checkout manager plugin to manage WooCommerce checkout fields.
+Checkout Field Editor for WooCommerce – The best WooCommerce checkout manager plugin to manage checkout fields in both Classic & Block Checkout.
 
 == Description ==
 **WooCommerce Checkout Field Editor** enables you to edit the default checkout fields of your WooCommerce platform, add, edit, hide, or delete the default fields, change labels, rearrange checkout fields, validate the checkout fields, add custom css classes etc.
@@ -24,6 +24,8 @@ The default WooCommerce checkout field editor offers only basic fields, limiting
 
 ==How WooCommerce Checkout Field Editor (Checkout Manager) simplifies customization? ==
 
+[youtube  https://youtu.be/eMGjviRHyfo?si=IC5et0Mqe7Yf1Nk_]
+
 ✳️ **Complete Checkout Field Customization →** Effortlessly add, edit, remove, and rearrange fields.               
 
 ✳️ **24+ Field Types→** Add additional field types to your Checkout page.
@@ -34,9 +36,9 @@ The default WooCommerce checkout field editor offers only basic fields, limiting
 
 ✳️ **Custom Hooks →** Easily Add more functionalities features with developer-friendly custom Hooks.
 
-**👉Note:** Block Compatibility → Our Checkout Field Editor (Checkout Manager) for WooCommerce now supports WooCommerce Checkout Blocks, allowing customization with Text, Select, Radio, and Checkbox fields, plus validation for Email, Phone, and URL. More field types will be added in upcoming updates.
+**👉Note:** Block Compatibility → Our Checkout Field Editor (Checkout Manager) for WooCommerce now supports WooCommerce Checkout Blocks, allowing customization with Text, Select, Radio, Checkbox and other 6 field types. Also provides validation for Email, Phone, and URL as well. More field types will be added in upcoming updates.
 
-[Try Demo]((https://flydemos.com/wcfe/?utm_source=wcfe_free&utm_medium=readme&utm_campaign=try_demo)) | [Documentation](https://www.themehigh.com/docs/docs-category/checkout-field-editor-for-woocommerce/?utm_source=wcfe_free&utm_medium=readme&utm_campaign=help_docs) | [Get Pro ](https://www.themehigh.com/product/woocommerce-checkout-field-editor-pro/?utm_source=wcfe_free&utm_medium=readme&utm_campaign=wcfe_upgrade_link) 
+[Try Demo]((https://flydemos.com/wcfe/?utm_source=wcfe_free&utm_medium=referral&utm_campaign=try_demo)) | [Documentation](https://www.themehigh.com/docs/docs-category/checkout-field-editor-for-woocommerce/?utm_source=wcfe_free&utm_medium=referral&utm_campaign=pro_doc) | [Get Pro ](https://www.themehigh.com/product/woocommerce-checkout-field-editor-pro/?utm_source=wcfe_free&utm_medium=referral&utm_campaign=wcfe_upgrade_link) 
 
 ==🔥 EXPLORE WHAT OUR FREE VERSION OFFERS  ==
 
@@ -64,14 +66,22 @@ The default WooCommerce checkout field editor offers only basic fields, limiting
 	19. Heading
     20. Paragraph
 
-👉 Also the users can add 4 checkout field types to gather more customer information using **Block checkout**.
+👉 Also the users can add 10 checkout field types to gather more customer information using **Block checkout**.
 
     1.  Text
-    2.  Select
-    3.  Radio
-    4.  Checkbox
+    2.  Number
+    3.  Textarea
+    4.  Select
+    5.  Radio
+    6.  Checkbox
+    7.  Email
+    8.  URL
+    9.  Paragraph
+    10. Heading
 
 Users can **edit, delete and enable/disable these fields**. With the simple drag-and-drop interface, users can also easily **reposition fields** to meet their business needs effortlessly.
+
+[youtube https://youtu.be/6UXexzGIn-8?si=sUiapwT3z6tb5NrY]
 
 = ✅ VALIDATE THE CHECKOUT FIELDS =
 Validate both custom and default checkout fields to prevent incomplete or incorrect submissions, enhancing the user experience and reducing errors during checkout. 
@@ -100,7 +110,7 @@ The Checkout Field Editor plugin supports WPML, Polylang, and Loco Translate, ma
 
 ==🔥 WHY SWITCH TO PRO?==
 
-While the free version of [Checkout Field Editor for WooCommerce](https://flydemos.com/wcfe/?utm_source=wcfe_free&utm_medium=readme&utm_campaign=try_demo%29) offers essential features to enhance your checkout pages, the premium version offers full control over your checkout process & easily customize WooCommerce Checkout Fields – Works with Both Classic & Block Checkout!—ensuring a better customer experience and higher revenue such as:
+While the free version of [Checkout Field Editor for WooCommerce](https://flydemos.com/wcfe/?utm_source=wcfe_free&utm_medium=referral&utm_campaign=try_demo) offers essential features to enhance your checkout pages, the premium version offers full control over your checkout process & easily customize WooCommerce Checkout Fields – Works with Both Classic & Block Checkout!—ensuring a better customer experience and higher revenue such as:
 
 **👉 4 additional field types for more flexibility**
 **👉 Add & edit display sections and fields conditionally**
@@ -110,13 +120,13 @@ While the free version of [Checkout Field Editor for WooCommerce](https://flydem
 **👉 Developer friendliness with custom hooks**
 **👉 Compatibility with third-party plugins for extended functionality** 
 
-[GET FULL ACCESS WITH PREMIUM NOW !](https://www.themehigh.com/product/woocommerce-checkout-field-editor-pro/)
+[GET FULL ACCESS WITH PREMIUM NOW !](https://www.themehigh.com/product/woocommerce-checkout-field-editor-pro/?utm_source=wcfe_free&utm_medium=referral&utm_campaign=wcfe_upgrade_link)
 
 = 👉 WPML Compatibility =
-The Extra product options plugin is WPML compatible and it lets you create product pages in multiple languages.
+The WooCommerce Checkout Field Editor works smoothly with WPML, allowing you to translate checkout field labels and text into multiple languages for a better multilingual checkout experience.
 
 == 🔥 SEE  OUR  PREMIUM FEATURES ==
-[Try Demo]((https://flydemos.com/wcfe/?utm_source=wcfe_free&utm_medium=readme&utm_campaign=try_demo)) | [Documentation](https://www.themehigh.com/docs/docs-category/checkout-field-editor-for-woocommerce/?utm_source=wcfe_free&utm_medium=readme&utm_campaign=help_docs) | [Get Pro ](https://www.themehigh.com/product/woocommerce-checkout-field-editor-pro/?utm_source=wcfe_free&utm_medium=readme&utm_campaign=wcfe_upgrade_link) 
+[Try Demo]((https://flydemos.com/wcfe/?utm_source=wcfe_free&utm_medium=referral&utm_campaign=try_demo)) | [Documentation](https://www.themehigh.com/docs/docs-category/checkout-field-editor-for-woocommerce/?utm_source=wcfe_free&utm_medium=referral&utm_campaign=pro_doc) | [Get Pro ](https://www.themehigh.com/product/woocommerce-checkout-field-editor-pro/?utm_source=wcfe_free&utm_medium=referral&utm_campaign=wcfe_upgrade_link) 
 
 = ✅  ADD 4 ADDITIONAL FIELDS TYPES TO CHECKOUT PAGE =
 
@@ -125,7 +135,7 @@ The Extra product options plugin is WPML compatible and it lets you create produ
     3.  Date Picker
     4.  Label
 
-    🆕 **👉 Note:** The Pro version  lets you add an extra checkout field type **Date Picker** when using Block Checkout.
+🆕 **👉 Note:** The Pro version lets you add additional checkout field types, including **Date Picker, Label, and File Upload,** when using Block Checkout.
    
 = ✅ POSITION SECTIONS AT 14 POSITIONS  = 
 Display sections at 14 different locations, offering greater flexibility in organizing your checkout page.
@@ -151,7 +161,7 @@ Display sections at 14 different locations, offering greater flexibility in orga
 
 Show/hide custom fields only when specific conditions are met.
 
-- Cart contents
+- Cart contains
 - Cart subtotal
 - Cart total
 - User Roles
@@ -159,6 +169,8 @@ Show/hide custom fields only when specific conditions are met.
 - Product Variations
 - Product Category
 - Based on other field values
+- Based on Shipping Method
+- Based on Payment Method
 
 =  ✅ CREATE & APPLY CUSTOM VALIDATIONS FOR CHECKOUT FIELDS =
 
@@ -198,10 +210,10 @@ All the custom fields in the Checkout Field Editor are available through hooks. 
 
 👉 PLUGINS
 
-*   WooCommerce PDF Invoices & Packing Slips
-*   WooCommerce Customer/Order CSV Export
+*   PDF Invoices & Packing Slips for WooCommerce by WP Overnight
+*   Customer / Order / Coupon Export for WooCommerce by SkyVerge
+*   Multi-language Support (WPML, Polylang & Loco Translate)
 *   Zapier Support
-*   Multi-language Support
 
 👉 THEMES
 
@@ -221,7 +233,7 @@ At themehigh, we specialize in providing thoughtful solutions to help you create
 🏆 Most Lightweight Plugins
 
 ==🔥  Explore More ==
-If you like the Extra product option, then consider checking out our other WordPress Plugins: 
+Check out more popular WooCommerce plugins from Themehigh to enhance your WooCommerce store. 
 
 👉[Extra Product Options For WooCommerce: ](https://www.themehigh.com/product/woocommerce-extra-product-options/)
 This Custom Product addons plugin lets you quickly add additional fields (19 custom field types) and sections to your WooCommerce Product page.
@@ -254,11 +266,11 @@ Good job guys!!!
 > Great complement in both versions: Free and paid. Excellent support. Thank you very much recommended 100%.
 
 == OTHER USEFUL LINKS==
-👉 [VIEW ALL FEATURES](https://www.themehigh.com/product/woocommerce-checkout-field-editor-pro/)
-👉 [GET DOCUMENTATION](https://www.themehigh.com/docs/category/checkout-field-editor-for-woocommerce/)
-👉 [GET THEMEHIGH SUPPORT](https://www.themehigh.com/docs/support/)
+👉 [VIEW ALL FEATURES](https://www.themehigh.com/product/woocommerce-checkout-field-editor-pro/?utm_source=wcfe_free&utm_medium=referral&utm_campaign=wcfe_upgrade_link)
+👉 [GET DOCUMENTATION](https://www.themehigh.com/docs/category/checkout-field-editor-for-woocommerce/?utm_source=wcfe_free&utm_medium=referral&utm_campaign=pro_doc)
+👉 [GET THEMEHIGH SUPPORT](https://www.themehigh.com/docs/support/?utm_source=wcfe_free&utm_medium=referral&utm_campaign=cfe_support)
 👉 [JOIN COMMUNITY](https://www.facebook.com/groups/themehigh/)
-👉 FOLLOW US ON [Facebook](https://www.facebook.com/ThemeHigh-319611541768603/), [LinkedIn](https://www.linkedin.com/company/themehigh/), [Twitter](https://twitter.com/themehigh/) , [YouTube](https://www.youtube.com/channel/UC-_uMXaC_21j1Y2_nGjTyvg/) & [Reddit](https://www.reddit.com/r/themehigh).
+👉 FOLLOW US ON [Facebook](https://www.facebook.com/ThemeHigh-319611541768603/), [LinkedIn](https://www.linkedin.com/company/themehigh/), [X](https://twitter.com/themehigh/) , [YouTube](https://www.youtube.com/channel/UC-_uMXaC_21j1Y2_nGjTyvg/) & [Reddit](https://www.reddit.com/r/themehigh).
 
 == Installation ==
 = Minimum Requirements =
@@ -327,22 +339,55 @@ No, the free version does not support this feature. However, with the pro versio
 
 == Screenshots ==
 1. WooCommerce > Checkout Form
-2. Add new field
+2. Add and edit field
 3. New field popup form
-4. Edit existing field
-5. Edit field popup form
-6. Rearrange fields (change field's display order)
-7. Reset to default settings
-8. Save changes
-9. Locale override settings
+4. Edit field popup form
+5. Rearrange fields (change field's display order)
+6. Advance settings
+7. Custom field (Text and Radio)
+8. Custom field (Date)
+9. Block Data fields
+10. Block checkout custom fields( Radio and Text)
 
 == Changelog ==
+
+= 2.2.2=
+* Improved the admin dashboard with an updated interface and enhanced user experience.
+* Fixed a stored XSS vulnerability in Classic Checkout heading fields. Reported by Aaron - WellKnown.
+* Added WooCommerce 11.3 compatibility.
+* Added WordPress 7.2 compatibility.
+
+= 2.2.1=
+* Added WooCommerce 11.2 compatibility.
+* Improved PHP 8.2 compatibility.
+
+= 2.2.0=
+* Added WooCommerce 11.0 compatibility.
+* Added WordPress 7.1 compatibility.
+* Fixed Stripe optimized checkout failing when billing country disabled.
+
+= 2.1.9 =
+* Added new Block Checkout field types: **Number, URL, Email, Paragraph, Textarea, and Heading** .
+* Added WooCommerce 10.8 compatibility.
+* Added WordPress 7.0 compatibility.
+
+= 2.1.8 =
+* Security: Fixed a Stored XSS vulnerability affecting custom  fields submitted through the WooCommerce Store API checkout endpoint reported by Dmitrii Ignatyev.
+* Added WooCommerce 10.5 compatibility.
+
+= 2.1.7 =
+* Fixed incorrect use of translation function in paragraph field.
+
+= 2.1.6 =
+* Added compatiblity for Archiva for WooCommerce.
+* Improved dynamic string translation for WPML.
+* Added WooCommerce 10.4 compatibility.
+* Added WordPress 6.9 compatibility.
 
 = 2.1.5 =
 * Added required validation for the checkbox field in the block checkout (WC 9.8+).
 * Fixed radio button styling issues with default WordPress block themes (e.g., Twenty Twenty-Four, Twenty Twenty-Five).
 * Added WooCommerce 10.2 compatibility.
-
 
 = 2.1.4 =
 * Fixed shipping calculation issue when "Hide shipping costs until an address is entered" is enabled (WooCommerce 9.8+ compatibility).
@@ -373,3 +418,5 @@ No, the free version does not support this feature. However, with the pro versio
 * Added WordPress 6.7 compatibility.
 * Added WooCommerce 9.4 compatibility.
 * Added new filter for remove object cache - (thwcfe_disable_settings_cache).
+
+[See full changelog](https://plugins.svn.wordpress.org/woo-checkout-field-editor-pro/trunk/changelog.txt)

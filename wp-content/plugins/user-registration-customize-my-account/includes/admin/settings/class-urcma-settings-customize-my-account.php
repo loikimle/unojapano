@@ -19,6 +19,13 @@ if ( ! class_exists( 'URCMA_Settings_Customize_My_Account' ) ) :
 	class URCMA_Settings_Customize_My_Account extends UR_Settings_Page {
 
 		/**
+		 * Setting Id.
+		 *
+		 * @var string
+		 */
+		public $id = 'user-registration-customize-my-account';
+
+		/**
 		 * Constructor.
 		 */
 		public function __construct() {
@@ -28,7 +35,6 @@ if ( ! class_exists( 'URCMA_Settings_Customize_My_Account' ) ) :
 			add_filter( 'user_registration_settings_tabs_array', array( $this, 'add_settings_page' ), 20 );
 			add_action( 'user_registration_sections_' . $this->id, array( $this, 'output_sections' ) );
 			add_action( 'user_registration_settings_' . $this->id, array( $this, 'output' ) );
-
 		}
 
 		/**
@@ -51,7 +57,7 @@ if ( ! class_exists( 'URCMA_Settings_Customize_My_Account' ) ) :
 		public function get_sections() {
 			$sections = array(
 				''                 => __( 'Endpoint Settings', 'user-registration-customize-my-account' ),
-				'advance-settings' => __( 'Advance Settings', 'user-registration-customize-my-account' ),
+				'advance-settings' => __( 'Advanced Settings', 'user-registration-customize-my-account' ),
 			);
 
 			return apply_filters( 'user_registration_get_sections_' . $this->id, $sections );
@@ -67,12 +73,12 @@ if ( ! class_exists( 'URCMA_Settings_Customize_My_Account' ) ) :
 			$settings = apply_filters(
 				'user_registration_get_general_settings',
 				array(
-					'title' =>  __( 'Endpoint Settings', 'user-registration-customize-my-account' ),
-					'sections' => array (
+					'title'    => __( 'Endpoint Settings', 'user-registration-customize-my-account' ),
+					'sections' => array(
 						'urcma_endpoint_settings' => array(
-							'title' => __( 'Configure Endpoint Settings', 'user-registration-customize-my-account' ),
-							'type'  => '',
-							'desc'  => '',
+							'title'    => __( 'Configure Endpoint Settings', 'user-registration-customize-my-account' ),
+							'type'     => '',
+							'desc'     => '',
 							'settings' => array(
 								array(
 									'title' => __( 'Configure Endpoint Settings', 'user-registration-customize-my-account' ),
@@ -91,7 +97,7 @@ if ( ! class_exists( 'URCMA_Settings_Customize_My_Account' ) ) :
 		}
 
 		/**
-		 * Get Advance Settings.
+		 * Get Advanced Settings.
 		 *
 		 * @since 1.1.0
 		 * @return array.
@@ -101,22 +107,22 @@ if ( ! class_exists( 'URCMA_Settings_Customize_My_Account' ) ) :
 			$settings = apply_filters(
 				'user_registration_get_general_settings',
 				array(
-					'title' => __( 'Advance Settings', 'user-registration-customize-my-account' ),
-					'sections' => array (
+					'title'    => __( 'Advanced Settings', 'user-registration-customize-my-account' ),
+					'sections' => array(
 						'urcma_advance_settings' => array(
-							'title' => __( 'Customizer', 'user-registration-customize-my-account' ),
-							'type'  => 'card',
-							'desc'  => '',
+							'title'    => __( 'Design Customizer', 'user-registration-customize-my-account' ),
+							'type'     => 'card',
+							'desc'     => '',
 							'settings' => array(
 								array(
-									'title'    => __( 'Customize My Account Page', 'user-registration-customize-my-account' ),
+									'title'    => __( 'Design My Account Page', 'user-registration-customize-my-account' ),
 									'desc'     => __( 'Make the my account page more elegant and unique. Customize the design styles for form wrapper, fields, texts, button and more.', 'user-registration-customize-my-account' ),
 									'desc_tip' => __( 'Customize the design style for my account page.', 'user-registration-customize-my-account' ),
 									'type'     => 'link',
 									'id'       => 'urcma_customizer_settings',
 									'buttons'  => array(
 										array(
-											'title' => __( 'Customize My Account Page', 'user-registration-customize-my-account' ),
+											'title' => __( 'Load Style Customizer', 'user-registration-customize-my-account' ),
 											'href'  => $this->urcma_get_customizer_url(),
 											'class' => 'button-customize-login',
 										),
@@ -132,22 +138,33 @@ if ( ! class_exists( 'URCMA_Settings_Customize_My_Account' ) ) :
 		}
 
 		/**
+		 * Get GLobal Settings.
+		 */
+		public function get_settings( $current_section = '' ) {
+			if ( '' === $current_section ) {
+				$settings        = (object) $this->get_general_settings();
+				$value           = urcma_update_fields();
+				$settings->value = $value;
+			} else {
+				$settings = (object) $this->get_advance_settings();
+			}
+			return apply_filters( 'user_registration_settings' . $this->id, $settings );
+		}
+
+		/**
 		 * Outputs Customize My Account Page
 		 *
 		 * @return void
 		 */
 		public function output() {
 			global $current_section;
-			if ( '' === $current_section ) {
-				$settings        = (object) $this->get_general_settings();
-				$value           = urcma_update_fields();
-				$settings->value = $value;
-				UR_Admin_Settings::output_fields( (array) $settings );
-			} else {
+
+			$settings = $this->get_settings( $current_section );
+
+			if ( 'advance-settings' === $current_section ) {
 				$GLOBALS['hide_save_button'] = true;
-				$settings = (object) $this->get_advance_settings();
-				UR_Admin_Settings::output_fields( (array) $settings );
 			}
+			UR_Admin_Settings::output_fields( (array) $settings );
 		}
 
 		/**

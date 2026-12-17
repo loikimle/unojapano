@@ -1,15 +1,16 @@
 <?php
 /**
  * Plugin Name: User Registration Advanced Fields
- * Plugin URI: https://wpeverest.com/wordpress-plugins/user-registration/advanced-fields
+ * Plugin URI: https://wpuserregistration.com/features/advanced-fields/
  * Description: Advanced Fields for User Registration
- * Version: 1.5.1
+ * Version: 1.6.5
  * Author: WPEverest
  * Author URI: https://wpeverest.com
  * Text Domain: user-registration-advanced-fields
  * Domain Path: /languages/
  * UR requires at least: 1.4.0
- * UR tested up to: 2.1.3
+ * UR tested up to: 3.1.0
+ * UR Pro tested up to: 4.1.0
  * Copyright: © 2017 WPEverest.
  * License: GNU General Public License v3.0
  * License URI: http://www.gnu.org/licenses/gpl-3.0.html
@@ -36,7 +37,7 @@ if ( ! class_exists( 'UserRegistrationAdvancedFields' ) ) :
 		 *
 		 * @var string
 		 */
-		public $version = '1.5.1';
+		public $version = '1.6.5';
 
 		/**
 		 * Instance of this class.
@@ -93,7 +94,7 @@ if ( ! class_exists( 'UserRegistrationAdvancedFields' ) ) :
 		 */
 		private function init_hooks() {
 			register_activation_hook( __FILE__, array( 'URAF_Install', 'install' ) );
-			add_action( 'user_registration_loaded', array( $this, 'plugin_updater' ) );
+			add_action( 'user_registration_init', array( $this, 'plugin_updater' ) );
 			add_action( 'init', array( $this, 'init' ), 0 );
 		}
 
@@ -118,6 +119,10 @@ if ( ! class_exists( 'UserRegistrationAdvancedFields' ) ) :
 			$this->define( 'URAF_PLUGIN_FILE', __FILE__ );
 			$this->define( 'URAF_DS', DIRECTORY_SEPARATOR );
 			$this->define( 'URAF_ABSPATH', dirname( __FILE__ ) . URAF_DS );
+
+			$upload_dir = apply_filters( 'user_registration_upload_dir', wp_upload_dir() );
+			$this->define( 'UR_UPLOAD_PATH', $upload_dir['basedir'] . '/user_registration_uploads/' );
+			$this->define( 'UR_UPLOAD_URL', $upload_dir['baseurl'] . '/user_registration_uploads/' );
 		}
 
 		/**
@@ -173,6 +178,7 @@ if ( ! class_exists( 'UserRegistrationAdvancedFields' ) ) :
 			include_once URAF_ABSPATH . 'includes/class-uraf-install.php';
 			include_once URAF_ABSPATH . 'includes/functions-uraf-core.php';
 			include_once URAF_ABSPATH . 'includes/class-uraf-ajax.php';
+			include_once URAF_ABSPATH . 'includes/class-uraf-validation.php';
 
 			if ( $this->is_request( 'admin' ) ) {
 				include_once URAF_ABSPATH . 'includes/admin/class-uraf-admin.php';

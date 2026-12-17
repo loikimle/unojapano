@@ -88,4 +88,14 @@ span.ur-payment-slider-label.ur-payment-slider-sign{
 	display: block;
 }
 
+
+.ur-field-requirements-needed {
+	color: #b6bbcf !important;
+}
 /*Admin range Design end*/
+
+.ur-builder-wrapper {
+	#wp-ur-input-type-wysiwyg-wrap {
+		pointer-events: none;
+	}
+}

@@ -74,7 +74,7 @@ class THWCFD_Block_Order_Data {
 				<?php
 					do_action( 'thwcfe_order_details_before_custom_fields', $order );
 					//echo $html;
-					echo wp_kses($html, THWCFD_Utils::get_allowed_html());
+					echo wp_kses($html, THWCFD_Utils::get_allowed_html_order_output());
 					do_action( 'thwcfe_order_details_after_custom_fields', $order ); 
 				?>
 			</table>
@@ -111,7 +111,7 @@ class THWCFD_Block_Order_Data {
 
 		if($html){
 			echo '<p style="clear: both; margin: 0 !important;"></p>';
-			echo wp_kses($html, THWCFD_Utils::get_allowed_html());
+			echo wp_kses($html, THWCFD_Utils::get_allowed_html_order_output());
 		}
 	}
 	private function prepare_args_admin_order_view(){
@@ -171,6 +171,10 @@ class THWCFD_Block_Order_Data {
 	}
 
     private function prepare_order_meta_fields_for_email($ofields, $sent_to_admin, $order){
+		if(!is_array($ofields)){
+			$ofields = array();
+		}
+
 		$custom_fields = array();
 		$args          = $this->prepare_args_order_email($sent_to_admin);
 		$sections      = $this->get_order_meta_sections($order, self::VIEW_ORDER_EMAIL, $args);
@@ -218,7 +222,7 @@ class THWCFD_Block_Order_Data {
 		}
 		if($html){
 			//echo $html;
-			echo wp_kses($html, THWCFD_Utils::get_allowed_html());
+			echo wp_kses($html, THWCFD_Utils::get_allowed_html_order_output());
 		}	
 	}
     private function prepare_args_order_email($sent_to_admin){
@@ -258,10 +262,11 @@ class THWCFD_Block_Order_Data {
 			$title = $section->get_property('title');
 
 			if($title){
-				$title    = __($title, 'woo-checkout-field-editor-pro');
+				//$title    = __($title, 'woo-checkout-field-editor-pro');
+				$title    = THWCFD_Utils::translate_dynamic_text($title, 'label');
 				$subtitle = $section->get_property('subtitle');
 				$subtitle = apply_filters('thwcfe_section_subtitle', $subtitle, $section->name, $context);
-				$subtitle = $subtitle ? __($subtitle,'woo-checkout-field-editor-pro') : '';
+				//$subtitle = $subtitle ? __($subtitle,'woo-checkout-field-editor-pro') : '';
 
 				if($context === self::VIEW_ADMIN_ORDER){
 					$html = $this->get_section_title_html_admin_order($title, $subtitle);
@@ -395,11 +400,11 @@ class THWCFD_Block_Order_Data {
 
 			if($title || $subtitle){
 				if($esc_attr_label){
-					$title    = $title ? __($title,'woo-checkout-field-editor-pro') : '';
-					$subtitle = $subtitle ? __($subtitle,'woo-checkout-field-editor-pro') : '';
+					$title    = $title ? THWCFD_Utils::translate_dynamic_text($title, 'label') : '';
+					//$subtitle = $subtitle ? __($subtitle,'woo-checkout-field-editor-pro') : '';
 				}else{
-					$title    = $title ? __($title,'woo-checkout-field-editor-pro') : '';
-					$subtitle = $subtitle ? __($subtitle,'woo-checkout-field-editor-pro') : '';
+					$title    = $title ? THWCFD_Utils::translate_dynamic_text($title, 'label') : '';
+					//$subtitle = $subtitle ? __($subtitle,'woo-checkout-field-editor-pro') : '';
 				}
 
 				$field_data['label'] = $title;
@@ -416,7 +421,7 @@ class THWCFD_Block_Order_Data {
 
 			if(!empty($value) || (($value === '0') && apply_filters( 'thwcfe_accept_value_zero',false))){
 				$title = $field->get_property('title') ? $field->get_property('title') : $name;
-				$title = $esc_attr_label ? __($title, 'woo-checkout-field-editor-pro') : __($title, 'woo-checkout-field-editor-pro');
+				$title = THWCFD_Utils::translate_dynamic_text( $title, 'label' );
 
 				if($type === 'file'){
 					$value = $this->get_field_display_value_file($name, $value, $context);
@@ -436,9 +441,9 @@ class THWCFD_Block_Order_Data {
 						$value = esc_html($value);
 					}
 				}
-				if($type === 'checkboxgroup' || $type === 'radio'){
-					$value = html_entity_decode($value);
-				}
+				// if($type === 'checkboxgroup' || $type === 'radio'){
+				// 	$value = html_entity_decode($value);
+				// }
 				
 				$field_data['label'] = $title;
 				//$field_data['sublabel'] = $subtitle;
@@ -609,7 +614,10 @@ class THWCFD_Block_Order_Data {
 			$fields     = $section->fields;
             foreach($fields as $field_key => $field){
                 if($this->is_show_field($field, $context, $args)){
-                    $field_value = isset($section_field_values[$field_key]) ? $section_field_values[$field_key] : '';
+                    if(!is_array($section_field_values) || !array_key_exists($field_key, $section_field_values)){
+                        continue;
+                    }
+                    $field_value = $section_field_values[$field_key];
                     $field_value = apply_filters('thwcfe_order_meta_field_value', $field_value, $field_key, $order, $context);
                     $field->value = $field_value;
                     $order_meta_fields[$field_key] = $field;

@@ -2,10 +2,13 @@
 
 namespace WP_STATISTICS\Api\v2;
 
+if (!defined('ABSPATH')) exit; // Exit if accessed directly
+
 use Exception;
 use WP_STATISTICS\Helper;
 use WP_STATISTICS\Hits;
 use WP_STATISTICS\Option;
+use WP_Statistics\Components\TrackingResponse;
 
 class Hit extends \WP_STATISTICS\RestAPI
 {
@@ -78,7 +81,13 @@ class Hit extends \WP_STATISTICS\RestAPI
 
         try {
             Helper::validateHitRequest();
-            Hits::record();
+
+            // A Tracker Debugger test hit is checked like a real visit but not recorded.
+            if (Hits::isDebuggerTestHit()) {
+                $responseData['test'] = true;
+            } else {
+                Hits::record();
+            }
 
             $responseData['status'] = true;
 
@@ -97,19 +106,7 @@ class Hit extends \WP_STATISTICS\RestAPI
             $response->set_status($statusCode);
         }
 
-        /**
-         * Set headers for the response
-         *
-         * @since 13.0.8
-         */
-        $response->set_headers(array(
-            /**
-             * Cache-Control for Cloudflare caching compatibility
-             *
-             * @link https://wordpress.org/support/topic/request-for-cloudflare-html-caching-compatibility/
-             */
-            'Cache-Control' => 'no-cache',
-        ));
+        $response->set_headers(TrackingResponse::getHeaders());
 
         return $response;
     }

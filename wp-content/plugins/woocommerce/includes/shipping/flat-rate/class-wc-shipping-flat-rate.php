@@ -8,6 +8,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+use Automattic\WooCommerce\Internal\Shipping\FlatRate\WeightPlaceholder;
+
 /**
  * WC_Shipping_Flat_Rate class.
  */
@@ -69,7 +71,7 @@ class WC_Shipping_Flat_Rate extends WC_Shipping_Method {
 	 * Evaluate a cost from a sum/string.
 	 *
 	 * @param  string $sum Sum of shipping.
-	 * @param  array  $args Args, must contain `cost` and `qty` keys. Having `array()` as default is for back compat reasons.
+	 * @param  array  $args Args, must contain `cost` and `qty` keys, and may contain a numeric `weight` key (since 11.3.0), which defaults to 0. Having `array()` as default is for back compat reasons.
 	 * @return string
 	 */
 	protected function evaluate_cost( $sum, $args = array() ) {
@@ -85,6 +87,9 @@ class WC_Shipping_Flat_Rate extends WC_Shipping_Method {
 		$locale         = localeconv();
 		$decimals       = array( wc_get_price_decimal_separator(), $locale['decimal_point'], $locale['mon_decimal_point'], ',' );
 		$this->fee_cost = $args['cost'];
+
+		// Expanded before the shortcodes below, since the weight is substituted rather than registered as one.
+		$sum = $this->get_weight_placeholder()->expand( (string) $sum, $args['weight'] ?? null );
 
 		// Expand shortcodes.
 		add_shortcode( 'fee', array( $this, 'fee' ) );
@@ -103,7 +108,7 @@ class WC_Shipping_Flat_Rate extends WC_Shipping_Method {
 			)
 		);
 
-		remove_shortcode( 'fee', array( $this, 'fee' ) );
+		remove_shortcode( 'fee' );
 
 		// Remove whitespace from string.
 		$sum = preg_replace( '/\s+/', '', $sum );
@@ -135,10 +140,21 @@ class WC_Shipping_Flat_Rate extends WC_Shipping_Method {
 			'fee'
 		);
 
+		// Merchants type these in the store's number format, so read its decimal separator as a dot.
+		$atts = array_map(
+			function ( $value ) {
+				return str_replace( wc_get_price_decimal_separator(), '.', (string) $value );
+			},
+			$atts
+		);
+
 		$calculated_fee = 0;
 
 		if ( $atts['percent'] ) {
 			$calculated_fee = $this->fee_cost * ( floatval( $atts['percent'] ) / 100 );
+			// Fix: Round to display decimals to prevent floating-point precision drift.
+			// @see https://github.com/woocommerce/woocommerce/issues/62692.
+			$calculated_fee = round( $calculated_fee, wc_get_price_decimals() );
 		}
 
 		if ( $atts['min_fee'] && $calculated_fee < $atts['min_fee'] ) {
@@ -149,7 +165,18 @@ class WC_Shipping_Flat_Rate extends WC_Shipping_Method {
 			$calculated_fee = $atts['max_fee'];
 		}
 
-		return $calculated_fee;
+		return (string) $calculated_fee;
+	}
+
+	/**
+	 * Get the [weight] placeholder handler.
+	 *
+	 * Private so that the placeholder adds no new subclassing surface.
+	 *
+	 * @return WeightPlaceholder
+	 */
+	private function get_weight_placeholder() {
+		return wc_get_container()->get( WeightPlaceholder::class );
 	}
 
 	/**
@@ -174,8 +201,9 @@ class WC_Shipping_Flat_Rate extends WC_Shipping_Method {
 			$rate['cost'] = $this->evaluate_cost(
 				$cost,
 				array(
-					'qty'  => $this->get_package_item_qty( $package ),
-					'cost' => $package['contents_cost'],
+					'qty'    => $this->get_package_item_qty( $package ),
+					'cost'   => $package['contents_cost'],
+					'weight' => $this->get_weight_placeholder()->get_for_package( $package ),
 				)
 			);
 		}
@@ -200,8 +228,9 @@ class WC_Shipping_Flat_Rate extends WC_Shipping_Method {
 				$class_cost = $this->evaluate_cost(
 					$class_cost_string,
 					array(
-						'qty'  => array_sum( wp_list_pluck( $products, 'quantity' ) ),
-						'cost' => array_sum( wp_list_pluck( $products, 'line_total' ) ),
+						'qty'    => array_sum( wp_list_pluck( $products, 'quantity' ) ),
+						'cost'   => array_sum( wp_list_pluck( $products, 'line_total' ) ),
+						'weight' => $this->get_weight_placeholder()->get_for_items( $products ),
 					)
 				);
 
@@ -271,6 +300,32 @@ class WC_Shipping_Flat_Rate extends WC_Shipping_Method {
 	}
 
 	/**
+	 * Check if a value is a math expression.
+	 *
+	 * Matches two or more numeric operands separated by arithmetic operators.
+	 *
+	 * @param string $value Value to test.
+	 * @return bool True if value is a well-formed math expression.
+	 */
+	protected function is_math_expression( string $value ): bool {
+		$decimal_separator = wc_get_price_decimal_separator();
+
+		// Use preg_quote() to safely escaping separator.
+		$separator = preg_quote( $decimal_separator, '/' );
+
+		// Breakdown:
+		// [\d{sep}\s]+             - First operand: digits, separator, or spaces.
+		// (                        - Begin repeating group:
+		// [+\-*\/]               -   An arithmetic operator (+, -, *, /).
+		// [\d{sep}\s]+           -   Next operand: digits, separator, or spaces.
+		// )+                       - One or more operator+operand pairs (ensures no trailing operator).
+		return (bool) preg_match(
+			'/^[\d' . $separator . '\s]+([+\-*\/][\d' . $separator . '\s]+)+$/',
+			trim( $value )
+		);
+	}
+
+	/**
 	 * Sanitize the cost field.
 	 *
 	 * @since 3.4.0
@@ -281,10 +336,12 @@ class WC_Shipping_Flat_Rate extends WC_Shipping_Method {
 	public function sanitize_cost( $value ) {
 		$value = is_null( $value ) ? '' : $value;
 		$value = wp_kses_post( trim( wp_unslash( $value ) ) );
+		$this->get_weight_placeholder()->validate( $value );
 		$value = str_replace( array( get_woocommerce_currency_symbol(), html_entity_decode( get_woocommerce_currency_symbol() ) ), '', $value );
 
 		$contains_shortcodes = false !== strpos( $value, '[' ) || false !== strpos( $value, ']' );
-		if ( ! $contains_shortcodes ) {
+
+		if ( ! $contains_shortcodes && ! $this->is_math_expression( $value ) ) {
 			$value = \Automattic\WooCommerce\Utilities\NumberUtil::sanitize_cost_in_current_locale( $value );
 		}
 
@@ -292,13 +349,29 @@ class WC_Shipping_Flat_Rate extends WC_Shipping_Method {
 		$dummy_cost = $this->evaluate_cost(
 			$value,
 			array(
-				'cost' => 1,
-				'qty'  => 1,
+				'cost'   => 1,
+				'qty'    => 1,
+				'weight' => 1,
 			)
 		);
 		if ( false === $dummy_cost ) {
 			throw new Exception( WC_Eval_Math::$last_error );
 		}
+
+		// A package weighs nothing when none of its items have a weight set, which is a common configuration.
+		// Reject costs that can't be evaluated in that case, rather than silently offering the rate for free.
+		$zero_weight_cost = $this->evaluate_cost(
+			$value,
+			array(
+				'cost'   => 1,
+				'qty'    => 1,
+				'weight' => 0,
+			)
+		);
+		if ( false === $zero_weight_cost ) {
+			throw new Exception( esc_html__( 'This cost can\'t be calculated when no item in the cart has a weight. Use [weight min="1"] to set a minimum billable weight.', 'woocommerce' ) );
+		}
+
 		return $value;
 	}
 }

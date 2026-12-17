@@ -1,5 +1,7 @@
 <?php
 
+if (!defined('ABSPATH')) exit; // Exit if accessed directly
+
 use WP_STATISTICS\Menus;
 
 ?>
@@ -21,7 +23,7 @@ use WP_STATISTICS\Menus;
                     <span>
                         <?php esc_html_e('Track Logged-In User Activity', 'wp-statistics'); ?>
                         <?php if (\WP_STATISTICS\Option::get('privacy_audit')): ?>
-                            <a class="wps-tooltip" title="<?php esc_html_e('Privacy Impact - This setting affects user privacy. Adjust with caution to ensure compliance with privacy standards. For more details, visit the Privacy Audit page.', 'wp-statistics') ?>"><i class="wps-tooltip-icon privacy"></i></a>
+                            <a class="wps-tooltip" title="<?php esc_html_e('Affects visitor privacy. See the Privacy Audit page for details.', 'wp-statistics') ?>"><i class="wps-tooltip-icon privacy"></i></a>
                         <?php endif ?>
                     </span>
                 </span>
@@ -40,7 +42,7 @@ use WP_STATISTICS\Menus;
                     <span>
                         <?php esc_html_e('Store Entire User Agent String', 'wp-statistics'); ?>
                         <?php if (\WP_STATISTICS\Option::get('privacy_audit')): ?>
-                            <a class="wps-tooltip" title="<?php esc_html_e('Privacy Impact - This setting affects user privacy. Adjust with caution to ensure compliance with privacy standards. For more details, visit the Privacy Audit page.', 'wp-statistics') ?>"><i class="wps-tooltip-icon privacy"></i></a>
+                            <a class="wps-tooltip" title="<?php esc_html_e('Affects visitor privacy. See the Privacy Audit page for details.', 'wp-statistics') ?>"><i class="wps-tooltip-icon privacy"></i></a>
                         <?php endif ?>
                     </span>
                 </span>
@@ -67,7 +69,7 @@ use WP_STATISTICS\Menus;
                         <?php esc_html_e('Last-Touch', 'wp-statistics'); ?>
                     </option>
                 </select>
-                <p class="description"><?php _e('Select how conversions are attributed: First-Touch credits the first interaction, and Last-Touch credits the most recent. <a href="https://wp-statistics.com/resources/attribution-models/?utm_source=wp-statistics&utm_medium=link&utm_campaign=settings" target="_blank">Learn more</a>.', 'wp-statistics'); ?></p>
+                <p class="description"><?php echo wp_kses_post(__('Select how conversions are attributed: First-Touch credits the first interaction, and Last-Touch credits the most recent. <a href="https://wp-statistics.com/resources/attribution-models/?utm_source=wp-statistics&utm_medium=link&utm_campaign=settings" target="_blank">Learn more</a>.', 'wp-statistics')); ?></p>
             </td>
         </tr>
         </tbody>
@@ -99,7 +101,7 @@ use WP_STATISTICS\Menus;
                         <?php esc_html_e('Server Side Tracking (Deprecated)', 'wp-statistics'); ?>
                     </option>
                 </select>
-                <p class="description"><?php _e('Client Side Tracking uses the visitor’s browser for better accuracy and <b>caching compatibility</b>. Server Side Tracking is less accurate and will be deprecated. Client Side Tracking is strongly recommended. <a href="https://wp-statistics.com/2024/07/24/deprecating-server-side-tracking-in-wp-statistics-15/?utm_source=wp-statistics&utm_medium=link&utm_campaign=settings" target="_blank">Learn more</a>', 'wp-statistics'); ?></p>
+                <p class="description"><?php echo wp_kses_post(__('Client Side Tracking uses the visitor’s browser for better accuracy and <b>caching compatibility</b>. Server Side Tracking is less accurate and will be deprecated. Client Side Tracking is strongly recommended. <a href="https://wp-statistics.com/2024/07/24/deprecating-server-side-tracking-in-wp-statistics-15/?utm_source=wp-statistics&utm_medium=link&utm_campaign=settings" target="_blank">Learn more</a>', 'wp-statistics')); ?></p>
             </td>
         </tr>
 

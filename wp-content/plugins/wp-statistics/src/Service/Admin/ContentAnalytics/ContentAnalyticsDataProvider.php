@@ -7,6 +7,7 @@ use WP_Statistics\Models\PostsModel;
 use WP_Statistics\Models\TaxonomyModel;
 use WP_Statistics\Models\ViewsModel;
 use WP_Statistics\Models\VisitorsModel;
+use WP_Statistics\Service\Admin\Leaderboard\LeaderboardDataProvider;
 use WP_Statistics\Service\Admin\Posts\WordCountService;
 use WP_Statistics\Service\Charts\ChartDataProviderFactory;
 use WP_Statistics\Utils\Request;
@@ -37,13 +38,17 @@ class ContentAnalyticsDataProvider
         ]);
 
         $performanceDataProvider  = ChartDataProviderFactory::performanceChart($args);
-        $searchEngineDataProvider = ChartDataProviderFactory::searchEngineChart(array_merge($args, ['source_channel' => ['search', 'paid_search']]));
         $platformDataProvider     = ChartDataProviderFactory::platformCharts($args);
+
+        // The single post report shows search inside the Channels card, not as a chart
+        $searchEngineData = !empty($this->args['post_id'])
+            ? []
+            : ChartDataProviderFactory::searchEngineChart(array_merge($args, ['source_channel' => ['search', 'paid_search']]))->getData();
 
         return [
             'post_type'                 => Helper::getPostTypeName(Request::get('tab', 'post')),
             'performance_chart_data'    => $performanceDataProvider->getData(),
-            'search_engine_chart_data'  => $searchEngineDataProvider->getData(),
+            'search_engine_chart_data'  => $searchEngineData,
             'os_chart_data'             => $platformDataProvider->getOsData(),
             'browser_chart_data'        => $platformDataProvider->getBrowserData(),
             'device_chart_data'         => $platformDataProvider->getDeviceData(),
@@ -81,7 +86,8 @@ class ContentAnalyticsDataProvider
         $topPostsByComment  = $this->postsModel->getPostsCommentsData($this->args);
         $recentPostsData    = $this->postsModel->getPostsViewsData(array_merge($this->args, ['order_by' => 'post_date', 'show_no_views' => true]));
 
-        $taxonomies         = $this->taxonomyModel->getTaxonomiesData($this->args);
+        // Top Categories widget: one leaderboard per taxonomy of this post type
+        $taxonomies         = LeaderboardDataProvider::termsByTaxonomy($this->args);
 
         $result = [
             'glance' => [
@@ -192,6 +198,7 @@ class ContentAnalyticsDataProvider
         $prevComments   = $this->postsModel->countComments(array_merge($this->args, ['date' => DateRange::getPrevPeriod()]));
 
         $referrersData = $this->visitorsModel->getReferrers($mappedArgs);
+        $entryChannels = $this->visitorsModel->countEntryPageVisitorsByChannel($mappedArgs);
 
         $summary = ChartDataProviderFactory::summaryChart(array_merge($mappedArgs, ['include_total' => true]))->getData();
 
@@ -199,6 +206,7 @@ class ContentAnalyticsDataProvider
             'visitors_country'  => $visitorsCountry,
             'summary'           => $summary,
             'referrers'         => $referrersData,
+            'entry_channels'    => $entryChannels,
             'glance'            => [
                 'views'     => [
                     'value'  => $views,
@@ -210,19 +218,22 @@ class ContentAnalyticsDataProvider
                 ],
                 'entry_page' => [
                     'value'  => $entryPages,
-                    'change' => Helper::calculatePercentageChange($prevEntryPages, $entryPages)
+                    'change' => Helper::calculatePercentageChange($prevEntryPages, $entryPages),
+                    'share'  => Helper::calculatePercentage($entryPages, $visitors)
                 ],
                 'exit_page' => [
                     'value'  => $exitPages,
                     'change' => Helper::calculatePercentageChange($prevExitPages, $exitPages)
                 ],
+                // No visits means no rate: '-' with no change badge, like the counts next to it.
+                // No visits in the previous period means nothing to compare with, so no badge either.
                 'bounce_rate' => [
-                    'value'  => $bounceRate . '%',
-                    'change' => round($bounceRate - $prevBounceRate, 1)
+                    'value'  => $entryPages > 0 ? $bounceRate . '%' : '',
+                    'change' => ($entryPages > 0 && $prevEntryPages > 0) ? round($bounceRate - $prevBounceRate, 1) : null
                 ],
                 'exit_rate' => [
-                    'value'  => $exitRate . '%',
-                    'change' => round($exitRate - $prevExitRate, 1)
+                    'value'  => $visitors > 0 ? $exitRate . '%' : '',
+                    'change' => ($visitors > 0 && $prevVisitors > 0) ? round($exitRate - $prevExitRate, 1) : null
                 ],
                 'comments'  => [
                     'value'  => $comments,

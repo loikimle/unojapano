@@ -59,7 +59,6 @@ class Option
             'update_geoip'                    => true,
             'privacy_audit'                   => true,
             'store_ua'                        => false,
-            'consent_level_integration'       => 'functional',
             'anonymous_tracking'              => false,
             'do_not_track'                    => false,
             'exclude_administrator'           => true,
@@ -77,6 +76,7 @@ class Option
             'display_notifications'           => true,
             'word_count_analytics'            => true,
             'show_privacy_issues_in_report'   => false,
+            'tracking_stopped_alert'          => true,
         );
 
         return $options;

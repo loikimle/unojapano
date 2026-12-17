@@ -1,4 +1,5 @@
 <?php
+if (!defined('ABSPATH')) exit; // Exit if accessed directly
 /**
  * This is a list of all known country codes and their country names.
  * It is used in several places in the plugin and is therefore centralized here for ease of update.
@@ -36,14 +37,12 @@ $ISOCountryCode['BA']  = "Bosnia and Herzegovina";
 $ISOCountryCode['BW']  = "Botswana";
 $ISOCountryCode['BV']  = "Bouvet Island";
 $ISOCountryCode['BR']  = "Brazil";
-$ISOCountryCode['BQ']  = "British Antarctic Territory";
 $ISOCountryCode['IO']  = "British Indian Ocean Territory";
 $ISOCountryCode['BN']  = "Brunei Darussalam";
 $ISOCountryCode['BG']  = "Bulgaria";
 $ISOCountryCode['BF']  = "Burkina Faso";
 $ISOCountryCode['BU']  = "Burma";
 $ISOCountryCode['BI']  = "Burundi";
-$ISOCountryCode['BY']  = "Belarus";
 $ISOCountryCode['KH']  = "Cambodia";
 $ISOCountryCode['CM']  = "Cameroon";
 $ISOCountryCode['CA']  = "Canada";
@@ -68,7 +67,6 @@ $ISOCountryCode['CU']  = "Cuba";
 $ISOCountryCode['CW']  = "Curaçao";
 $ISOCountryCode['CY']  = "Cyprus";
 $ISOCountryCode['CZ']  = "Czech Republic";
-$ISOCountryCode['CS']  = "Czechoslovakia";
 $ISOCountryCode['DY']  = "Dahomey";
 $ISOCountryCode['DK']  = "Denmark";
 $ISOCountryCode['DJ']  = "Djibouti";
@@ -89,7 +87,6 @@ $ISOCountryCode['FJ']  = "Fiji";
 $ISOCountryCode['FI']  = "Finland";
 $ISOCountryCode['FR']  = "France";
 $ISOCountryCode['FX']  = "France, Metropolitan";
-$ISOCountryCode['AI']  = "French Afars and Issas";
 $ISOCountryCode['GF']  = "French Guiana";
 $ISOCountryCode['PF']  = "French Polynesia";
 $ISOCountryCode['FQ']  = "French Southern and Antarctic Territories";
@@ -223,7 +220,6 @@ $ISOCountryCode['RS']  = "Serbia";
 $ISOCountryCode['CS']  = "Serbia and Montenegro";
 $ISOCountryCode['SC']  = "Seychelles";
 $ISOCountryCode['SL']  = "Sierra Leone";
-$ISOCountryCode['SK']  = "Sikkim";
 $ISOCountryCode['SG']  = "Singapore";
 $ISOCountryCode['SX']  = "Sint Maarten (Dutch part)";
 $ISOCountryCode['SK']  = "Slovakia";

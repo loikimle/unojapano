@@ -60,6 +60,9 @@ class THWCFD_Admin_Settings_Advanced extends THWCFD_Admin_Settings{
 
 	public function get_advanced_settings_fields(){
 		return array(
+			'use_legacy_admin_ui' => array(
+				'name'=>'use_legacy_admin_ui', 'label'=>__('Use legacy admin UI', 'woo-checkout-field-editor-pro'), 'type'=>'checkbox', 'value'=>'1', 'checked'=>0, 'default'=>''
+			),
 			'enable_label_override' => array(
 				'name'=>'enable_label_override', 'label'=>__('Enable label override for address fields.', 'woo-checkout-field-editor-pro'), 'type'=>'checkbox', 'value'=>'1', 'checked'=>1
 			),
@@ -182,6 +185,8 @@ class THWCFD_Admin_Settings_Advanced extends THWCFD_Admin_Settings{
 		$this->render_form_elm_row_cb($this->settings_fields['enable_class_override'], $settings, true);
 		$this->render_form_elm_row_cb($this->settings_fields['enable_priority_override'], $settings, true);
 		$this->render_form_elm_row_cb($this->settings_fields['enable_required_override'], $settings, true);
+		echo '<tr><td colspan="3" style="border-bottom: 1px dashed #cecece; padding-top: 15px;"></td></tr>';
+		$this->render_form_elm_row_cb($this->settings_fields['use_legacy_admin_ui'], $settings, true);
 	}
 
 	/************************************************
@@ -217,10 +222,10 @@ class THWCFD_Admin_Settings_Advanced extends THWCFD_Admin_Settings{
 		// 	echo $this->export_settings($plugin_settings);
 		
 		$imp_exp_fields = array(
-			'section_import_export' => array('title'=>__('Backup and Import Settings', 'woo-checkout-field-editor'), 'type'=>'separator', 'colspan'=>'3'),
+			'section_import_export' => array('title'=>__('Backup and Import Settings', 'woo-checkout-field-editor-pro'), 'type'=>'separator', 'colspan'=>'3'),
 			'settings_data' => array(
-				'name'=>'settings_data', 'label'=>__('Plugin Settings Data', 'woo-checkout-field-editor'), 'type'=>'textarea', 'value' => $plugin_settings,
-				'sub_label'=>__('You can transfer the saved settings data between different installs by copying the text inside the text box. To import data from another install, replace the data in the text box with the one from another install and click "Import Settings".', 'woo-checkout-field-editor'),
+				'name'=>'settings_data', 'label'=>__('Plugin Settings Data', 'woo-checkout-field-editor-pro'), 'type'=>'textarea', 'value' => $plugin_settings,
+				'sub_label'=>__('You can transfer the saved settings data between different installs by copying the text inside the text box. To import data from another install, replace the data in the text box with the one from another install and click "Import Settings".', 'woo-checkout-field-editor-pro'),
 			),
 		);
 		?>
@@ -237,7 +242,7 @@ class THWCFD_Admin_Settings_Advanced extends THWCFD_Admin_Settings{
 						<tr valign="top">
 							<td colspan="2">&nbsp;</td>
 							<td class="submit">
-								<input type="submit" name="save_plugin_settings" class="btn btn-small btn-primary" value="<?php esc_attr_e('Import Settings', 'woo-checkout-field-editor'); ?>">
+								<input type="submit" name="save_plugin_settings" class="btn btn-small btn-primary" value="<?php esc_attr_e('Import Settings', 'woo-checkout-field-editor-pro'); ?>">
 								<?php wp_nonce_field( 'import_wcfd_settings', 'import_wcfd_nonce' ); ?>
 							</td>
 						</tr>

@@ -1,6 +1,5 @@
 {
 	"name": "woocommerce/mini-cart-contents",
-	"version": "1.0.0",
 	"title": "Mini-Cart Contents",
 	"description": "Display a Mini-Cart widget.",
 	"category": "woocommerce",
@@ -22,10 +21,6 @@
 		}
 	},
 	"attributes": {
-		"isPreview": {
-			"type": "boolean",
-			"default": false
-		},
 		"lock": {
 			"type": "object",
 			"default": {
