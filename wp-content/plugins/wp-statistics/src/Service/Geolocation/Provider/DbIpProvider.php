@@ -120,6 +120,11 @@ class DbIpProvider extends AbstractGeoIPProvider
         return $this->getFilteredDownloadUrl($defaultUrl);
     }
 
+    /**
+     * Download the GeoIP database, extract it, and handle updates.
+     *
+     * @return bool|WP_Error True on success, or WP_Error on failure.
+     */
     public function downloadDatabase()
     {
         $gzFilePath = $this->getFilePath('dbip-city-lite.mmdb.gz');
@@ -144,11 +149,13 @@ class DbIpProvider extends AbstractGeoIPProvider
             $responseCode = $remoteRequest->getResponseCode();
 
             if ($responseCode !== 200) {
-                throw new Exception(sprintf(__('Unexpected HTTP status code %1$d while downloading GeoIP database from: %2$s', 'wp-statistics'), $responseCode, $downloadUrl));
+                /* translators: %1$d: number value, %2$s: string value */
+                throw new Exception(sprintf(esc_html__('Unexpected HTTP status code %1$d while downloading GeoIP database from: %2$s', 'wp-statistics'), $responseCode, $downloadUrl));
             }
 
             if (is_wp_error($response)) {
-                throw new Exception(sprintf(__('Error downloading GeoIP database from: %1$s - %2$s', 'wp-statistics'), $downloadUrl, $response->get_error_message()));
+                /* translators: %1$s: string value, %2$s: string value */
+                throw new Exception(sprintf(esc_html__('Error downloading GeoIP database from: %1$s - %2$s', 'wp-statistics'), $downloadUrl, $response->get_error_message()));
             }
 
             $dbFile = $this->getDatabasePath();
@@ -183,13 +190,13 @@ class DbIpProvider extends AbstractGeoIPProvider
         try {
             $gzHandle = gzopen($gzFilePath, 'rb');
             if (!$gzHandle) {
-                throw new Exception(__('Failed to open GZ archive.', 'wp-statistics'));
+                throw new Exception(esc_html__('Failed to open GZ archive.', 'wp-statistics'));
             }
 
             $dbFileHandle = fopen($destinationPath, 'wb');
             if (!$dbFileHandle) {
                 gzclose($gzHandle);
-                throw new Exception(__('Failed to open destination file for writing.', 'wp-statistics'));
+                throw new Exception(esc_html__('Failed to open destination file for writing.', 'wp-statistics'));
             }
 
             while (!gzeof($gzHandle)) {
@@ -200,10 +207,11 @@ class DbIpProvider extends AbstractGeoIPProvider
             fclose($dbFileHandle);
 
             if (!file_exists($destinationPath)) {
-                throw new Exception(__('Error extracting GeoIP database file.', 'wp-statistics'));
+                throw new Exception(esc_html__('Error extracting GeoIP database file.', 'wp-statistics'));
             }
 
         } catch (Exception $e) {
+            // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- internal exception, message is not rendered to HTML
             throw new Exception("Failed to extract the database file: " . $e->getMessage());
         }
     }
@@ -224,12 +232,13 @@ class DbIpProvider extends AbstractGeoIPProvider
         try {
             // Ensure the database file exists
             if (!$this->isDatabaseExist()) {
-                throw new Exception(__('GeoIP database does not exist.', 'wp-statistics'));
+                throw new Exception(esc_html__('GeoIP database does not exist.', 'wp-statistics'));
             }
 
             if (empty($this->reader) || !method_exists($this->reader, 'metadata')) {
                 throw new Exception(
-                    sprintf(__('Failed to initialize GeoIP reader or invalid database file. Please remove the existing database file at %s and let the plugin redownload it.', 'wp-statistics'), $this->getDatabasePath())
+                    /* translators: %s: string value */
+                    sprintf(__('Failed to initialize GeoIP reader or invalid database file. Please remove the existing database file at %s and let the plugin redownload it.', 'wp-statistics'), $this->getRelativeDatabasePath())
                 );
             }
 
@@ -237,7 +246,8 @@ class DbIpProvider extends AbstractGeoIPProvider
             $databaseType = $this->reader->metadata()->databaseType;
 
             if (!in_array($databaseType, ['DBIP-Location (compat=City)', 'DBIP-City-Lite'], true)) {
-                throw new Exception(sprintf(__('Unexpected database type %s', 'wp-statistics'), $databaseType));
+                /* translators: %s: string value */
+                throw new Exception(sprintf(esc_html__('Unexpected database type %s', 'wp-statistics'), $databaseType));
             }
 
             return true;

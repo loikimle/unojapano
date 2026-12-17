@@ -1,314 +1,161 @@
-=== Post Grid Gutenberg Blocks for News, Magazines, Blog Websites - PostX ===
+=== Post Grid & Slider Layouts – PostX ===
 Contributors: wpxpo, anik4e, jakirhasan
-Tags: post grid, post list, post slider, ajax filter, post filter
-Requires at least: 5.0
-Tested up to: 6.9
-Requires PHP: 5.6
-Stable tag: 5.0.17
+Tags: post grid, post slider, blog post grid, post carousel, post display
+Requires at least: 6.0
+Tested up to: 7.2
+Requires PHP: 7.4
+Stable tag: 5.2.4
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
-Design professional blogs with advanced Gutenberg blocks, premade templates, dynamic post grids, and smart filters.
+Design professional news and magazine sites with post grid, slider, list layouts, advanced post filters, and pagination.
 
 == Description ==
 
-🥇 The #1 WordPress news, magazine, and blogging solution
-📈 Highest post grid layout variations with enhanced customization
-💕 A plugin by **WPXPO**, that empowers **65K+** businesses!
-📞 Dedicated support team with **4.9/5** customer satisfaction on [**Trustpilot**](https://uk.trustpilot.com/review/wpxpo.com)
+🥇 A Post Grid plugin for WordPress blogs, news, and magazine websites
+📄 Display posts, pages, or a public custom post type with **Post Grids, Post Lists, Post Sliders, Post Carousels, Post Modules, and more**.
+💕 Built by **WPXPO**, used by thousands of websites
+📞 Dedicated support team ready to help
 
-😲 [**Free Demo**](https://trypostx.wpxpo.com/) | 🔥 [**PostX Pro**](https://www.wpxpo.com/postx/) | 📃 [**Starter Templates**](https://www.wpxpo.com/product/postx/templates/) | 📦 [**All Blocks**](https://www.wpxpo.com/product/postx/features/blocks/)
+🔥 [**PostX Pro**](https://www.wpxpo.com/product/postx/) | 📃 [**Starter Templates**](https://www.wpxpo.com/product/postx/templates/)
 
-== Ultimate Blog Website Builder for WordPress ==
+PostX is a post grid plugin for WordPress that helps you build news, magazine, and blog layouts in the block editor. Display posts in customizable grids and lists, start with free templates and patterns, or choose PostX Pro for additional designs and advanced features.
 
-Create modern news, magazine, and blog websites with advanced Gutenberg blocks, ready-made site templates, dynamic grid layouts, and advanced post filtering – all without coding.
+## Watch PostX in Action ##
 
 [youtube https://www.youtube.com/watch?v=FYgSe7kgb6M]
 
-== Key Features of PostX ==
+## Free Blocks and Features in PostX ##
 
-* Ready-to-import starter sites to launch full blog websites in minutes.
-* 45+ advanced Gutenberg blocks for creating dynamic, content-rich layouts.
-* 250+ ready-made pattern designs to speed up page creation.
-* Site builder to create custom templates for posts, categories, tags, authors, etc.
-* Query builder to display posts by category, tag, author, custom taxonomy, or custom logic.
-* Advanced post filtering, search, and pagination with Ajax for seamless browsing.
-* Dynamic content support to pull data from custom fields, post meta, and custom post types.
-* Global style settings to control colors, typography, and more across the entire site.
-* Multi-column layouts and templates to create custom headers, footers, and mega menus.
-* Advanced blogging tools such as table of contents, frontend post submission, and more.
-* Built-in AI (ChatGPT) and SEO plugins integration for content creation
-* Seamless integration with popular page builders such as Elementor, Divi, etc.
-* Use custom fonts, dark mode, and more design options
-* Mobile device responsive design & multi-language support
-* Performance optimized codebase
+The free version includes post blocks for Gutenberg and a selection of free patterns, page templates, and starter sites. In a post block, you can select one public post type at a time.
 
-== Starter Sites - Build Any Blog Website in 3 Steps! ==
+✅ **Post Grid:** Choose from seven post grid blocks to display articles in grid-based sections.
 
-Launch a fully designed blog website in minutes. With PostX starter sites, you can select a premade site template, customize it to match your brand, and go live – no need to spend hours manually creating every page!
+✅ **Post List:** Use four post list blocks to arrange articles in list formats.
 
-**👉 Check out the [Starter Site Templates!](https://www.wpxpo.com/product/postx/templates/)**
+✅ **Post Slider and Post Module:** Show posts in two slider blocks and two module blocks.
 
-With PostX, you can easily build:
+✅ **News Ticker:** Display headlines in a vertical or horizontal ticker.
 
-✅ News Websites
-✅ Magazine Websites
-✅ Sports News Websites
-✅ Tech News Websites
-✅ Gaming News Websites
-✅ Crypto News Websites
-✅ Movie News Websites
-✅ Travel Blog Websites
-✅ Personal Blog Websites
-✅ Food Blog Websites
-✅ And More!
+✅ **Search:** Add an Ajax-powered search block to help visitors find posts.
 
-👉 **Step-by-step guide on creating a news blog website in WordPress using PostX:**
+✅ **Advanced Filter:** Let readers filter posts by category, tag, author and order without a page reload.
+
+✅ **Pagination:** Add Load More, numeric, or next/previous navigation to post blocks.
+
+✅ **Taxonomy, Dark/Light and YouTube Gallery:** List categories and tags, add a dark mode switch, and show videos from a YouTube channel or playlist.
+
+✅ **Row and Wrapper:** Structure page sections and group related blocks.
+
+✅ **List and Button Group:** Present lists and add buttons that guide readers to another page.
+
+✅ **Image Gallery:** Display multiple images together in a gallery.
+
+✅ **Accordion:** Place supporting content inside expandable sections.
+
+✅ **Tabs:** Organize content into separate tabs.
+
+✅ **Table of Contents:** Help readers jump to headings within longer posts.
+
+✅ **Dynamic Site Builder:** Create custom designs for home, single-post, archive, category, tag, author, search, and other pages.
+
+✅ **Dynamic Content:** Insert post data such as excerpts, dates, and author names into PostX blocks.
+
+✅ **Custom Font:** Upload custom fonts and use them in PostX blocks with typography controls.
+
+✅ **Saved Templates:** Create unlimited reusable templates by converting Gutenberg block designs into shortcodes.
+
+✅ **Page Builder Integrations:** Reuse designs through Saved Templates with Elementor, Divi, WPBakery, Oxygen, Bricks Builder, and Beaver Builder.
+
+
+## More Advanced Features in PostX Pro ##
+PostX Pro adds **180+ premium patterns and 36+ premium starter sites**, along with additional page templates and block layouts. More features are listed below:
+
+⭐ **Premium Post Layouts:** Add designs for grids, lists, sliders, and modules, including video popups and image flip effects.
+
+⭐ **Mega Menu:** Add navigation panels with custom layouts and content to the Menu block.
+
+⭐ **Advanced Query:** Combine post types and taxonomies, use Quick Query presets, and exclude selected authors or categories.
+
+⭐ **Advanced Filters and Pagination:** Add search, custom taxonomy, and sorting filters, plus more pagination options and infinite scroll.
+
+⭐ **Dynamic Content Integrations:** Display fields from ACF, Meta Box, and Pods in PostX layouts.
+
+⭐ **Front End Post Submission:** Let writers submit posts without entering the WordPress dashboard.
+
+⭐ **Reading Progress Bar:** Show readers how far they have scrolled through a post.
+
+Explore [**PostX Pro**](https://www.wpxpo.com/product/postx/) for the additional designs and features.
+
+## Learn How to Build a News Website with PostX ##
 
 [youtube https://www.youtube.com/watch?v=xbOsCVvx1a0]
 
-
-== Gutenberg Blocks for Professional Blog Layouts ==
-Get all the essential blocks to build a professional blog website. PostX blocks help you organize and design blog pages that are unique and visually engaging. 
-
-✔ **Post Grid:** Showcase posts with 7+ cool grid layouts - [View Demo](https://www.wpxpo.com/product/postx/features/blocks/#demoid6829)
-✔ **Post List:** Present content in structured list formats - [View Demo ](https://www.wpxpo.com/product/postx/features/blocks/#demoid6836)
-✔ **Post Slider & Carousel:** Highlight featured posts with interactive sliders - [View Demo](https://www.wpxpo.com/product/postx/features/blocks/#demoid7487)
-✔ **Post Module:** Display posts in structured, magazine-style layouts - [View Demo](https://www.wpxpo.com/product/postx/features/blocks/#demoid6825)
-✔ **Mega Menu:** Create advanced navigation menus - [View Demo](https://www.wpxpo.com/product/postx/features/blocks/#demoid8819)
-✔ **Row/Column Block:** Build structured layouts easily - [View Demo](https://www.wpxpo.com/product/postx/features/row-column-block/)
-✔ **Image Block:** Style images with advanced controls - [View Demo](https://www.wpxpo.com/product/postx/features/blocks/#demoid6843)
-✔ **News Ticker:** Display trending posts dynamically - [View Demo](https://www.wpxpo.com/product/postx/features/blocks/#demoid6845)
-✔ **Search Block:** Ajax search for better navigation - [View Demo](https://www.wpxpo.com/product/postx/features/blocks/#demoid8233)
-✔ **Star Rating:** Add rating systems to highlight content - [View Demo](https://www.wpxpo.com/product/postx/features/blocks/#demoid8858)
-✔ **Accordion Block:** Display expandable content sections - [View Demo](https://www.wpxpo.com/product/postx/features/blocks/#demoid8851)
-✔ **Button Group:** Stylish CTA buttons for more engagement - [View Demo](https://www.wpxpo.com/product/postx/features/blocks/#demoid7952)
-✔ **Taxonomy Block:** Categories and tags in engaging designs - [View Demo](https://www.wpxpo.com/product/postx/features/blocks/#demoid6841)
-✔ **Image Gallery Block:** Create visually rich image sections - [View Demo](https://www.wpxpo.com/product/postx/features/blocks/#demoid8951)
-✔ **Tabs Block:** Organize blocks under tabs for improved visual - [View Demo](https://www.wpxpo.com/product/postx/features/blocks/#demoid9045)
-✔ **YouTube Gallery Block:** Show video content in organized layouts - [View Demo](https://www.wpxpo.com/product/postx/features/blocks/#demoid9096)
-✔ [**More 20+**](https://www.wpxpo.com/product/postx/features/blocks/#site-cat-builder) Dynamic builder block
-
-
-== Dynamic Gutenberg Site Builder ==
-
-Design every part of your website exactly the way you want with PostX’s dynamic site builder. Create unique templates for specific pages to make them stand out – or maintain consistency with the same template. 
-
-✔ Diverse layouts for category and tag pages
-✔ Cool designs for archive Pages
-✔ Custom blog post templates
-✔ Custom Search & date pages
-✔ Custom 404 Not Found Pages
-✔ Custom home page designs
-✔ Custom author pages
-
-[**👉 More about the**](https://www.wpxpo.com/product/postx/features/gutenberg-site-builder/) Dynamic Site Builder
-
-== Query Builder for Enhanced Content Display ==
-
-Choose exactly what content to show inside a section. Using the Quick Query feature, you can utilize advanced sorting options and customization options for maximum control over content display.
-
-Here is the list of essential post-displaying options:
-
-✔ Display Posts Based on Category
-✔ Display Posts Based on Tags
-✔ Display Specific Posts/Pages
-✔ Display Posts from Specific Authors
-✔ Display Custom Post Types
-✔ Popular Posts
-✔ Random Posts
-✔ Oldest Posts
-✔ Most Commented Posts
-✔ Top Posts of the Month
-✔ All-time Favorites
-✔ Alphabetical ASC
-✔ Alphabetical DESC
-✔ Reorder Posts
-✔ Exclude Posts
-
-And a lot of other options! 👉 **Learn about [Query Builder](https://www.wpxpo.com/product/postx/features/advanced-query-builder/)**
-
-== Advanced Post Filter ==
-
-Let users easily filter and find the posts they are looking for – without reloading the whole page. You have all essential post-filtering options, including:
-
-✔ Filter By Ascending and Descending
-✔ Filter By Custom Taxonomy
-✔ Post Filter By Category
-✔ Post Filter By Author
-✔ Advanced Sort Filter
-✔ Post Filter Tags
-✔ Order By Filter
-✔ Search Filter
-
-👉 **Details about [Advanced Post Filter](https://www.wpxpo.com/product/postx/features/wordpress-post-filter/)**
-
-== Ajax Pagination ==
-
-Keep users engaged with seamless Ajax-powered pagination that loads content instantly without refreshing the page. PostX offers multiple pagination styles so you can choose what fits your website.
-
-✔ Load More pagination
-✔ Numeric pagination
-✔ Next/previous pagination
-
-**👉 Check out details for [Ajax Pagination](https://www.wpxpo.com/product/postx/features/ajax-pagination/)**
-
-
-== Enhanced Blogging Features ==
-
-Take your blog to the next level with advanced features designed to improve engagement, usability, and content management.
-
-[**Front End Post Submission**](https://www.wpxpo.com/product/postx/features/front-end-post-submission/)
-Allow writers to submit content directly from the front end without giving them access to the WordPress dashboard. Perfect for managing guest and freelance writers.
-
-**Dynamic Content**
-Pull data dynamically from any post type and display information such as post meta, custom fields, and more. 
-
-[**Table of Contents**](https://www.wpxpo.com/product/postx/features/table-of-content-wordpress/)
-Add a structured table of contents to posts that improves readability and navigation – which also helps in SEO.
-
-[**Reading Progress Bar**](https://www.wpxpo.com/product/postx/features/reading-progress-bar/)
-Show a visual progress bar on posts to highlight how much the visitor has read or scrolled. You can also add the progress bar to any page of your WordPress site.
-
-[**Taxonomy Image & Color**](https://www.wpxpo.com/product/postx/features/wordpress-taxonomy-image-and-color/)
-Add featured images and desired colors to categories, tags, and custom post types – making the taxonomies more visually appealing.
-
-== Header, Footer & Mega Menu Builder ==
-
-Improve your site’s navigation and direct visitors to highlighted sections of your site using fully customizable headers, footers, and mega menus.
-
-✔ A wide library of premade header and footer templates
-✔ Option to create different headers/footers for different pages
-✔ Build advanced mega menus with rich layouts, images, and content
-
-**Learn about:** [PostX Mega menu](https://www.wpxpo.com/product/postx/features/mega-menu/)
-**Learn about:** [PostX Header & Footer](https://www.wpxpo.com/product/postx/features/header-footer-builder/)
-
-== Premade Patterns ==
-
-Speed up your blog creation with a library of ready-made designs.
-
-Instead of building sections from scratch, choose from professionally designed layouts and customize them to fit your brand.
-
-**Check out the live demo of [Premade Patterns.](https://www.wpxpo.com/product/postx/features/patterns/)**
-
-== Blog Design & Customization ==
-
-Control the aesthetics of your entire blog effortlessly. Create a unique and consistent brand identity with global settings while having block-level control over designs.
-
-**Block-level Settings**
-Fine-tune every part of your blog layout with powerful styling controls built directly into each block. Easily switch between different layout variations, customize individual elements like title, image, meta, taxonomy, excerpt, and more.
-
-**[Global Styles](https://www.wpxpo.com/product/postx/features/wordpress-global-styles/)**
-Choose the colors and typography that you prefer and apply them globally across your website for a consistent look and feel.
-
-**[Custom Fonts](https://www.wpxpo.com/product/postx/features/custom-fonts-for-wordpress/)**
-Upload and use custom fonts that align with your brand guidelines. Use them with single or multiple variations – and use them inside PostX’s blocks with full typography customization options.
-
-**Dark Mode & RTL Support**
-Give your readers a modern, eye-friendly experience with a built-in Light/Dark mode toggle. Also, we provide RTL support, which ensures a seamless reading experience for users who prefer right-to-left languages.
-
-
-== Integrations & Compatibility ==
-
-PostX works seamlessly with your favorite tools and enhances your blog management workflow.
-
-**AI Integration**
-Integrate with your ChatGPT account to easily create and optimize content directly inside WordPress.
-
-**Gutenberg Blocks in Page Builders**
-Love the comfort of your favorite page builders? Easily use Gutenberg blocks and any PostX-created designs directly inside popular page builders such as:
-
-✔ Elementor
-✔ Divi
-✔ WPBakery
-✔ Oxygen
-✔ Bricks Builder
-✔ Beaver
-
-Design and reuse any set of designs with the help of the [Saved Template](https://www.wpxpo.com/product/postx/features/saved-template/) feature of PostX.
-
-== SEO Plugins Support ==
-Fully compatible with major SEO plugins like Rank Math, Yoast, All-in-One SEO, Squirrly, SEOPress and others to display custom meta descriptions easily inside content. 
-
-== PostX Recommended Themes ==
-PostX should work properly with all popular WordPress themes. We have personally tested with various themes. Here is a list of themes that are fully compatible with PostX.
-
-✔ Twenty Twenty-Five
-✔ Astra
-✔ Blocksy
-✔ Kadence
-✔ Generatepress
-✔ Rishi Theme
-✔ Neve
-✔ Ocean WP
-✔ Blossom Theme
-✔ Block WP
-
-== Upcoming Features ==
-* Dynamic Image Generation
-* Infinite Scroll
-* Icon Block
-* Instagram Blocks
-* Countdown Timer Blocks
-
-**Have a cool idea for a feature? Let us know: [Request a feature](https://www.wpxpo.com/product/postx/roadmap/)**
-
-== Recommended by the WordPress Experts ==
+== What Reviewers Say ==
 
 Check out what Paul C (WPTuts) had to say about PostX.
 [youtube https://www.youtube.com/watch?v=fh72g1wPVa0]
-
 Check out the video of Jack Cao and learn how to create a News Magazine Website for free.
 [youtube https://www.youtube.com/watch?v=X4vKrjcSpI8]
-
+Check out how Alyssa creates a complete news website in minutes using PostX.
+[youtube https://www.youtube.com/watch?v=s9w8Mt34_AQ]
 
 == Translations  ==
 
-PostX plugin is compatible with WPML Plugin and also it works perfectly with loco translate plugin. 
+PostX plugin is compatible with WPML Plugin and also it works perfectly with loco translate plugin.
 You can Translate PostX on [translate.wordpress.org](https://translate.wordpress.org/projects/wp-plugins/ultimate-post/).
-
-== Liked PostX? ==
-
-- Join our [Facebook Group](https://www.facebook.com/groups/gutenbergpostx).
-- Learn from our tutorials on [YouTube Channel](https://www.youtube.com/channel/UC9I7kzTtG31YlWdG3iL42Jg).
 
 == Author ==
 
-Developed by [WPXPO](https://www.wpxpo.com). [Contribute to Gutenberg Post Blocks on Bitbucket](https://bitbucket.org/wpstabon/ultimate-post/src/master/) and join the party.
+Developed by [WPXPO](https://www.wpxpo.com). [Contribute to Gutenberg Post Blocks on Bitbucket](https://bitbucket.org/wpstabon/ultimate-post/src/dev/) and join the party.
 
-== Other Plugins by WPXPO ==
+== Development ==
 
-We are glad that you are considering PostX. We have more amazing plugins that you can check out:
+The matching human-readable JavaScript, React and stylesheet sources for this package are included in `src/`. The plugin root includes the build inputs: `package.json`, `package-lock.json`, `webpack.config.js`, `gulpfile.mjs`, `generate-style-schema.cjs`, `.babelrc`, `tsconfig.json` and `eslint.config.mjs`.
 
-🚚 [**WowShipping 🔥:**](https://wordpress.org/plugins/wow-table-rate-shipping/) The complete table rate shipping plugin for WooCommerce, featuring 30+ flexible conditions and integrations with popular carriers like UPS, USPS, DHL, Sendle, and more.
+To rebuild the frontend, block editor, dashboard and setup assets, use a Node.js version matching the `engines` requirement in `package.json`, run `npm ci`, then run `npm run build-release:ci`. Run `npm run build-package:ci` to create the installable ZIP. These sources and build inputs travel with the package, including changes that have not yet reached a public repository branch.
 
-➕ [**WowAddons 🔥 :**](https://wordpress.org/plugins/product-addons/) The ultimate product addons plugin with 25+ extra product options, custom fields, allowing you to sell customizable products and increase average order value.
+The public development repository is available below. It can contain changes beyond this package; use the included sources when rebuilding this package:
 
-🧲 [**WowOptin:**](https://wordpress.org/plugins/optin/) The next-gen optin and popup builder plugin with Canva-like design flexibility and detailed audience targeting.
+https://bitbucket.org/wpstabon/ultimate-post/src/dev/
 
-💝 [**WowStore:**](https://wordpress.org/plugins/product-blocks/) An all-in-one WooCommerce solution to create professional and conversion-focused eCommerce stores.
+== Privacy ==
 
-💸 [**WowRevenue:**](https://wordpress.org/plugins/revenue/) Collections of various WooCommerce discount campaigns to boost revenue by increasing the average order value.
+PostX stores view totals in WordPress. The browser's local storage keeps editor preferences, dashboard notice state, and data loaded from your own site. The Post Comments block uses WordPress's comment form and its optional comment cookies.
 
-📦 [**WholesaleX:**](https://wordpress.org/plugins/wholesalex/) A complete WooCommerce Wholesale solution with additional features like a bulk order form, dynamic pricing & discount rules.
+* `ultp_view_<post_id>`: default on individual posts; stores `1` for 24 hours to avoid recounting a browser. Saving **Disable Post View Cookies** (PostX > Settings > General Settings) stops new cookies and counts; existing cookies expire.
+* `ultplocalDLMode`: saves a visitor's dark/light choice for 60 days after using the toggle, separately from view counting. Both cookies are first-party and contain no name or email.
+
+== External services ==
+
+Activation and the PostX dashboard Home screen do not automatically fetch the WPXPO template catalogue or preview images. Browser requests may reveal a visitor’s IP, browser details, referrer, or cookies. Server requests reveal the server IP and may include the site URL and WordPress version.
+
+* **[WPXPO template library](https://postxkit.wpxpo.com/).** Opening Starter Sites, Site Builder, or an editor library fetches uncached catalogues and may load preview images before import. Previews and imports may load a live demo and send the selected item ID, request type, PostX version, and starter-site URL. Applicable requests include a saved licence key when Pro is active; the Free editor licence field is empty. Imported content may still load media from its original host. [Privacy](https://www.wpxpo.com/policy/privacy/)
+
+* **WordPress.org.** Importing a starter site with “Install required plugins” selected sends the listed plugin slugs to WordPress.org to download missing plugins. [Privacy](https://wordpress.org/about/privacy/)
+
+* **Google Fonts.** Remote fonts are off by default. Enabling them lets pages, the editor, and previews request selected font families and variants from Google. [Privacy](https://policies.google.com/privacy) | [Fonts privacy FAQ](https://developers.google.com/fonts/faq/privacy)
+
+* **YouTube.** Help-video players load on click. Gallery previews and published galleries may load video data, thumbnails, and players before playback, sending the API key, channel, playlist or handle, and request options. Editor players also send the site origin. Featured videos may send their URL and dimensions from your server for embed details before playback. [Privacy](https://policies.google.com/privacy)
+
+* **Vimeo.** Popup players load on click. Rendering a featured video may first send its URL and dimensions from your server for embed details. [Privacy](https://vimeo.com/privacy)
 
 
 == Installation ==
 
 = Minimum Requirements =
 
-* WordPress 5.0.0 or greater
-* PHP version 7.3 or greater
+* WordPress 6.0 or greater
+* PHP version 7.4 or greater
 * MySQL version 5.6 or greater
 
 = Automatic installation =
 
-Automatic installation is the easiest option as WordPress handles the file transfers itself and you don’t even need to leave your web browser. 
+Automatic installation is the easiest option as WordPress handles the file transfers itself and you don’t even need to leave your web browser.
 
 1. Go to your WordPress Plugin installation menu (Dashboard > Plugins > Add New)
 2. In the search field type PostX and press enter.
-3. "Install Now" and then click "Active"
+3. Click "Install Now" and then "Activate"
 
 
 = Manual installation =
@@ -328,9 +175,23 @@ Sometimes because of the permalink issue during the plugin update, just go to Wo
 
 == Frequently Asked Questions ==
 
-= Is this a Gutenberg Blocks plugin? =
+Find answers about the block editor, free designs, Pro features, and support.
 
-Yes, but it is a Gutenberg Post Block plugin.  It displays the dynamic post on your page. 
+= Is PostX a Gutenberg blocks plugin? =
+
+Yes. PostX adds blocks and design tools to the WordPress block editor for building news, magazine, and blog layouts.
+
+= Do I need coding knowledge to use PostX? =
+
+No. You can add blocks, import available designs, and customize layouts through the editor settings.
+
+= Are all templates and patterns free? =
+
+No. The free plugin includes a selection of starter sites, templates, and patterns. Premium designs require PostX Pro.
+
+= Do I need PostX Pro to use the free plugin? =
+
+No. The free plugin works on its own. PostX Pro requires the free plugin and adds the features listed above; premium imports and Pro editor controls require a valid Pro licence.
 
 = Where can I request new features? =
 
@@ -340,207 +201,55 @@ We are available on the WordPress support forum.
 
 Bugs can be reported on the WordPress support forum.
 
-= Is it working with older version of WordPress? =
+= Does PostX support WordPress 5.x? =
 
-It is a Gutenberg plugin it works great with WordPress version 5.x.x or more. And WordPress older version with Gutenberg plugin.
-
+No. PostX requires WordPress 6.0 or greater and PHP 7.4 or greater.
 
 == Screenshots ==
+ 
+1. Post query settings for selecting and ordering content.
+2. Pagination settings for supported post blocks.
+3. Ajax post filtering by category and tag.
+4. Post Slider block with responsive images.
+5. Starter sites for news, magazine, and blog websites.
+6. Premade post block designs.
+7. Post block layout variations.
+8. PostX addons, including free tools and separate Pro features.
+9. Table of Contents block settings and designs.
+10. News Ticker block for displaying headlines.
+11. Reusing PostX designs with Elementor and Saved Templates.
 
-1. Display desired posts and pages on specific blocks based on categories, tags, popular posts, related posts, recent posts, random posts, most commented posts, etc.
-2. Add and customize any of the available pagination types that include Ajax load more pagination, post pagination, navigation, and numeric pagination.
-3. The Ajax filter is also well known as a category filter, and the posts filter helps to let the visitors filter posts by categories and tags.
-4. The Slider blocks show blog posts with responsive images that you can use at home or on any other pages you want.
-5. There are multiple starter packs for different niches that include News, Magazine, Blog, Travel, Health, Sports News, Food, Gaming News, Crypto News, Beauty etc.
-6. All the Post Blocks have multiple premade designs that will be available to change once you add a block to any page.
-7. All blocks have multiple layout variations that will be available to change once you add a block to any page.
-8. PostX offers multiple addons to expand its functionalities that include Category, Builder, Progress Bar, Elementor, Table of Contents, Saved Templates, SEO Meta addons.
-9. The Gutenberg Table of Contents blocks is a complete solution multiple design, features and customization options.
-10. The Scrolling Breaking News Ticker is finely crafted for all types of News Magazine sites with lots of variations and customization options.
-11. With the help of the Elementor and Saved Template addons, you can use any of the post blocks of PostX to any pages while editing with Elementor builder.
 
 == Changelog ==
-= 5.0.17 – 26 April 2026 =
-* Fix: Advanced fIlter dynamic label issue 
-* Fix: Advanced filter tag inline view issue 
-* Fix: Advanced fIlter reset button nameing issue
-* Fix: Advanced filter postid removed from backend
+= 5.2.4 – 15 December 2026 =
+* New: Export and import Site Builder templates
+* New: Bluesky, Threads and Telegram share options in the Post Social Share block
+* New: Text alignment option for the Archive Title block
+* New: Change the text of the Advanced Sort Filter and Order By Filter blocks
+* New: Option to turn off the author link in the Post Author Box block
+* New: Support section on the PostX dashboard
+* Update: December and holiday sale offers on the PostX dashboard and the Plugins page
+* Update: Blocks use Block API version 3
+* Update: Plugin name is now "Post Grid & Slider Layouts – PostX"
+* Update: Tested up to WordPress 7.2 and ready for React 19
+* Security: Shortcodes in PostX templates run before blocks, so visitor input such as a search term is never run as a shortcode
+* Fix: Press Enter to split an Advanced List or Button Group item into a new one
+* Fix: Templates in the Accordion, Advanced List, Advanced Filter, Button Group and Menu blocks
+* Fix: Menu block layout in the editor
+* Fix: Random posts in Archive Builder no longer show duplicates
+* Fix: Layout shift (CLS) while the page loads
+* Fix: Preset typography font size
+* Fix: Clear button position in the Search block
+* Fix: Number of slides per device in sliders
+* Fix: "All Content" text in the Advanced Filter block when inline display is off
+* Fix: Terms sort in their parent and child order
+* Fix: Units for tablet and mobile settings
+* Fix: List block icons now look the same in the editor and on the front end
+* Fix: Image caption stays centred when an image block is aligned
+* Fix: Page no longer scrolls behind the video popup
+* Fix: Site Builder dashboard layout
 
-= 5.0.16 – 16 April 2026 =
-* Fix: Starter pack Dark/Light mode css optimized
+= 5.2.3 – 13 December 2026 =
+* Security: The Breadcrumb and Archive Title blocks on search results pages no longer let a search term be read as a shortcode
 
-= 5.0.15 – 15 April 2026 =
-* Fix: Optimized ajax request handling using apiFetch
-* Fix: Synchronized dark/light mode in the starter pack
-
-= 5.0.14 – 08 April 2026 =
-* Fix: Advanced Filter issue
-
-= 5.0.13 – 07 April 2026 =
-* Fix: Post Grid 2 Video popup issue
-* Fix: Post Comment Block Vulnerability Patched
-* Fix: Advanced Filter ASC/DESC translation issue
-* Fix: Advanced Filter Custom taxonomy block issue
-
-= 5.0.12 – 01 April 2026 =
-* Fix: Image Block Cover issue
-* Fix: Starter pack typography issue
-* Fix: Block theme css conflict issue
-* Fix: Advanced Filter inline categories not visible
-
-= 5.0.11 – 12 March 2026 =
-* Fix: Tab Block deprecated issue
-
-= 5.0.10 – 8 March 2026 =
-* Fix: News ticker block query field issue
-* Fix: Duplicate wp_head issue on Builder template
-* Fix: Typography settings Font family searching issue
-* Fix: Starter Pack preview mobile break point updated
-* Fix: Advanced filter and Archive builder conflict issue
-
-= 5.0.9 – 25 February 2026 =
-* New: Post Block inline video optimized
-* Fix: SSRF vulnerability in Starter pack importer
-* Fix: Pagination nonce conflict with cache plugins
-* Fix: Advanced Filter orderby conflict with pagination
-
-= 5.0.8 – 23 February 2026 =
-* Fix: Menu Item icon broken issue
-* Fix: Compatibility issue with older PHP versions
-
-= 5.0.7 – 22 February 2026 =
-* Fix: PostX button block attribute issue
-
-= 5.0.6 – 2 February 2026 =
-* Fix: Post Grid 5 layout broken
-* Fix: License page Upgrade to pro issue
-* Fix: Advanced Filter block default order
-* Fix: Post Share Count vulnerability patch
-* Fix: Author filter block author value issue
-* Fix: Gallery and Taxonomy block responsive issue
-* Fix: Server requests secured against vulnerabilities
-* Fix: Advanced Filter block inline settings enhancements
-* Fix: Single select for Category, Tags, and Custom Taxonomy filter block
-
-= 5.0.5 – 22 December 2025 =
-* Fix: Menu icon issue
-
-= 5.0.4 – 17 December 2025 = 
-* Fix: Svg icon color issue
-* Fix: Wordpress 6.9 compatibility
-* Fix: Toolbar deprecation issue 
-* Fix: Starter site font family issue
-* Fix: Dynamic Content patchstack issue
-* Fix: Post grid block font size unit issue
-* Fix: Scroll to top after click block Navigation
-* Fix: Post Block pagination patchstack issue
-
-= 5.0.3 – 25 November 2025 =
-* New: YouTube Gallery block
-
-= 5.0.1 – 05 November 2025 =
-* Fix: Dashboard menu broken issue 
-* Fix: Image block caption setting issue
-* Fix: Accordion block rendering issue on frontend
-
-= 5.0.0 – 04 November 2025 =
-* New: Tab block
-* New: Gallery Block
-* New: Replace All Svg Icon with new Icon Pack
-* New: Post List, Grid Block transferable option added
-* New: Block Settings Panel with new updated Field
-* Update: Dashboard UI and Setup wizard
-* Fix: Deprecated warning issue
-
-= 4.1.40 – 29 October 2025 =
-* Fix: WowOptin template compatibility improved with PostX Starter Pack
-
-= 4.1.37 – 6 August 2025 =
-* Fix: Plugin installation access control issue
-* Fix: Video autoplay issue in post blocks
-
-= 4.1.36 – 5 August 2025 =
-* Fix: Post Comment Blocks Placeholder updated
-* Fix: Preset accessibility issue
-
-= 4.1.35 – 22 July 2025 =
-* Fix: Builder post comment block only manually approved comment showing issue
-
-= 4.1.34 – 21 July 2025 =
-* Fix: Builder template import issue 
-* Fix: PostX Block video inline playing issue
-
-= 4.1.33 – 16 July 2025 =
-* Fix: Archive builder specific condition removing issue
-
-= 4.1.32 – 15 July 2025 =
-* Fix: License page user experience improved
-
-= 4.1.31 – 18 June 2025 =
-* Fix: Notice updated
-
-= 4.1.30 – 28 May 2025 =
-* New: Star Ratings block
-
-= 4.1.29 – 26 May 2025 =
-* New: Accordion Block
-* Fix: Php Namespace declaration issue
-* Fix: Menu block active link issue
-
-= 4.1.28 – 20 May 2025 =
-* Fix: Header block highlight color issue in frontend
-* Fix: Header Footer Builder condition issue
-* Fix: Post Slider 2 image attribute issue
-* Fix: Post Grid 1 Separator gap and style issue
-
-= 4.1.27 – 8 April 2025 =
-* Fix: Dynamic Content attribute issue
-* Fix: Dynamic Content Toolbar dropdown icon broken issue
-
-= 4.1.26 – 25 March 2025 =
-* Fix: Advanced Search Block Security issue 
-
-= 4.1.25 – 9 March 2025 =
-* Fix: php 7 compatibility issue
-* Fix: Wordpress Deprecated function removed
-* Fix: All Pro block can be visible after expired licenses
-* Fix: Frontend Post Submission Guest Post shortcode issue
-* Fix: Most visible post query content updated
-
-= 4.1.24 – 17 February 2025 =
-* Fix: Advanced Filter translation issue
-* Fix: Advanced Filter issue with FSE Theme
-* Fix: Author Filter valid author data issue
-* Fix: PostX Block Toolbar layout popup issue
-* Fix: Initial setup broken issue in Mozila Firefox
-* Update: Improved arrow position settings for Post Slider 2
-* Update: Table of Contents Block performance improvement
-* Update: Added Web URL disable setting for Post Comment Block
-* Update: Introduced active navigation style settings for Mega Menu Block
-
-
-= 4.1.23 – 21 January 2025 =
-* Fix: Non-Ajax pagination issue
-* Fix: Progress bar color value accuracy issue
-* Fix: Heading block View More button URL issue
-* Fix: Taxonomy block background hover color issue
-* Fix: Advanced meta block category, tag content width overlay issue
-
-= 4.1.22 – 9 January 2025 =
-* Fix: Dynamic Content setting issue
-* Fix: YouTube Embed is not working inside Saved Template and Builder Pages
-* Fix: Posts not found message added in advanced filter
-* Fix: Blocks in search page excludes post types given in Search Block
-
-
-= 4.1.21 – 24 December 2024 =
-* Fix: Mega Menu Block style issue
-
-= 4.1.20 – 3 December 2024 =
-* Fix: Sticky Row settings improve usability
-
-= 4.1.19 – 3 December 2024 =
-* New: Sticky Row
-* Fix: Default value in Advance filter dropdown was not correctly set in some instances.
-
-[See changelog for all versions](https://bitbucket.org/wpstabon/ultimate-post/raw/master/changelog.txt).
+[See changelog for all versions](https://plugins.svn.wordpress.org/ultimate-post/trunk/changelog.txt).

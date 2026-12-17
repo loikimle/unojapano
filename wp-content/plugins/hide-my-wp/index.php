@@ -6,7 +6,7 @@
   Plugin Name: WP Ghost Lite
   Plugin URI: https://wordpress.org/plugins/hide-my-wp/
   Description: Proactive WordPress Hack Prevention: Secure WP paths & login, firewall protection, brute force defense, 2FA, GEO security & bot blocking.
-  Version: 7.0.01
+  Version: 7.1.01
   Author: WP Ghost
   Company: MINBO QRE SRL
   Author URI: https://wpghost.com
@@ -24,10 +24,10 @@ defined( 'ABSPATH' ) || die( 'Cheating uh?' );
 if ( ! defined( 'HMW_VERSION' ) ) {
 
 	//Set current plugin version
-	define( 'HMWP_VERSION', '7.0.01' );
+	define( 'HMWP_VERSION', '7.1.01' );
 
-	// Set the last stable version of the plugin
-	define( 'HMWP_STABLE_VERSION', '5.5.04' );
+	// Oldest version offered in Rollback, raise it when a security fix ships
+	define( 'HMWP_STABLE_VERSION', '7.0.16' );
 
 	//Set the type of plugin
 	define( 'HMWP_CLASS_CTA', 'hmwp_pro' );
@@ -61,6 +61,24 @@ if ( ! defined( 'HMW_VERSION' ) ) {
 
 			// Load Front Controller
 			HMWP_Classes_ObjController::getClass( 'HMWP_Classes_FrontController' );
+
+			// WP-CLI commands: "wp help hmwp"
+			if ( defined( 'WP_CLI' ) && WP_CLI && ! ( defined( 'HMWP_DISABLE' ) && HMWP_DISABLE ) ) {
+				if ( HMWP_Classes_Tools::getOption( 'hmwp_wpcli' ) ) {
+					HMWP_Classes_ObjController::getClass( 'HMWP_Controllers_Cli' );
+					WP_CLI::add_command( 'hmwp', 'HMWP_Controllers_Cli' );
+				} else {
+					// Switched off in Overview: say so instead of "not a registered command"
+					WP_CLI::add_command( 'hmwp', function () {
+						WP_CLI::error( 'WP Ghost commands are switched off. Turn on "WP-CLI Commands" in WP Ghost > Overview.' );
+					} );
+				}
+			}
+
+			// Read-only abilities for AI assistants (MCP plugins read the WordPress Abilities registry)
+			if ( ! ( defined( 'HMWP_DISABLE' ) && HMWP_DISABLE ) && function_exists( 'wp_register_ability' ) && HMWP_Classes_Tools::getOption( 'hmwp_ai_abilities' ) ) {
+				HMWP_Classes_ObjController::getClass( 'HMWP_Controllers_Abilities' );
+			}
 
 			// If the disabled signal is on, return
 			// Don't run cron hooks and update if there are installations
@@ -111,6 +129,11 @@ if ( ! defined( 'HMW_VERSION' ) ) {
 						HMWP_Classes_ObjController::getClass('HMWP_Controllers_Twofactor');
 					}
 				}
+
+			} else {
+
+				// The firewall still checks a cron call that carries request fields
+				HMWP_Classes_ObjController::getClass( 'HMWP_Controllers_Firewall' )->initCron();
 
 			}
 

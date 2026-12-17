@@ -30,10 +30,25 @@ class HMWP_Controllers_ThreatsLog extends HMWP_Classes_FrontController {
 	public function __construct() {
 		parent::__construct();
 
+		// Report if the security threats log is turned off from the dashboard
+		add_action( 'update_option_hmwp_options', function ( $old, $new ) {
+			if ( is_string( $old ) ) { $old = json_decode( $old, true ); }
+			if ( is_string( $new ) ) { $new = json_decode( $new, true ); }
+			if ( is_array( $old ) && is_array( $new ) && ! empty( $old['hmwp_threats_log'] ) && empty( $new['hmwp_threats_log'] ) ) {
+				HMWP_Classes_ObjController::getClass( 'HMWP_Models_EventsLog' )->alertLoggingDisabled( esc_html__( 'security threats log', 'hide-my-wp' ) );
+			}
+		}, 10, 2 );
+
 		if ( HMWP_Classes_Tools::getValue( 'hmwp_preview' ) == HMWP_Classes_Tools::getOption( 'hmwp_disable_name' ) ) {
 			return;
 		}
 
+		// One row per request, by design. Each detection overwrites the previous
+		// one and the shutdown callback is identical every time, so WordPress
+		// registers it once: a request that trips several rules is still logged
+		// as the last threat it tripped. This is the only thing limiting how many
+		// threats a day can be recorded, so the daily count can never exceed the
+		// number of requests.
 		add_action( 'hmwp_threat_detected', function ( $threat ) {
 			$this->threat = $threat;
 			add_action( 'shutdown', array( $this, 'run' ) );

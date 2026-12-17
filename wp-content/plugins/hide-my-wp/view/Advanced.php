@@ -42,7 +42,7 @@ if ( ! isset($view)) {
                                 </div>
                                 <div class="col-sm-8 p-0 input-group">
                                     <input type="text" class="form-control " name="hmwp_disable_name" value="<?php echo esc_attr(HMWP_Classes_Tools::getOption('hmwp_disable_name')) ?>" placeholder="<?php echo esc_attr(HMWP_Classes_Tools::getOption('hmwp_disable_name')) ?>"/>
-                                    <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/rollback-settings/#ghost-how-to-customize-the-safe-url-in-wp-ghost' ) ?>" target="_blank" class="position-absolute float-right" style="right: 7px;top: 20%;"><i class="dashicons dashicons-editor-help"></i></a>
+                                    <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/rollback-settings/#ghost-customize-safe-url' ) ?>" target="_blank" class="position-absolute float-right" style="right: 7px;top: 20%;"><i class="dashicons dashicons-editor-help"></i></a>
                                 </div>
                                 <div class="col-sm-12 py-3">
                                     <div class="small text-black-50 text-center my-2"><?php echo esc_html__("The Safe URL will deactivate all the custom paths. Use it only if you can't login.", 'hide-my-wp'); ?></div>
@@ -56,10 +56,43 @@ if ( ! isset($view)) {
                                         <input type="hidden" name="prevent_slow_loading" value="0"/>
                                         <input type="checkbox" id="prevent_slow_loading" name="prevent_slow_loading" class="switch" <?php echo(HMWP_Classes_Tools::getOption('prevent_slow_loading') ? 'checked="checked"' : '') ?> value="1"/>
                                         <label for="prevent_slow_loading"><?php echo esc_html__('Prevent Broken Website Layout', 'hide-my-wp'); ?>
-                                            <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/rollback-settings/#ghost-prevent-broken-website-layout' ) ?>" target="_blank" class="d-inline ml-1"><i class="dashicons dashicons-editor-help d-inline"></i></a>
+                                            <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/rollback-settings/#ghost-prevent-broken-layout' ) ?>" target="_blank" class="d-inline ml-1"><i class="dashicons dashicons-editor-help d-inline"></i></a>
                                         </label>
                                         <div class="text-black-50 ml-5"><?php echo esc_html__("If the rewrite rules are not loading correctly in the config file, do not load the plugin and do not change the paths.", 'hide-my-wp'); ?></div>
                                     </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="notifications" style="<?php echo ( $current_tab === 'notifications' ? '' : 'display:none;' ); ?>" class="col-sm-12 p-0 m-0 tab-panel">
+                    <div class="card col-sm-12 p-0 m-0">
+                        <h3 class="card-title hmwp_header p-2 m-0">
+                            <?php echo esc_html__('Notifications', 'hide-my-wp'); ?>
+                        </h3>
+                        <div class="card-body">
+                            <div class="col-sm-12 row mb-1 ml-1 p-2">
+                                <div class="checker col-sm-12 row my-2 py-1">
+                                    <div class="col-sm-12 p-0 switch switch-sm">
+                                        <input type="hidden" name="hmwp_weekly_digest" value="0"/>
+                                        <input type="checkbox" id="hmwp_weekly_digest" name="hmwp_weekly_digest" class="switch" <?php echo(HMWP_Classes_Tools::getOption('hmwp_weekly_digest') ? 'checked="checked"' : '') ?> value="1"/>
+                                        <label for="hmwp_weekly_digest"><?php echo esc_html__('Weekly Email Summary', 'hide-my-wp'); ?></label>
+                                        <div class="text-black-50 ml-5"><?php echo esc_html__("Email the site administrator a weekly summary of blocked threats, logins and blocked IP addresses.", 'hide-my-wp'); ?></div>
+                                    </div>
+                                </div>
+                                <div class="col-sm-12 row py-2 mx-0">
+                                    <div class="col-sm-3 p-1">
+                                        <div class="font-weight-bold"><?php echo esc_html__('Send Notifications To', 'hide-my-wp'); ?>:</div>
+                                    </div>
+                                    <div class="col-sm-9 p-0 input-group mb-1">
+                                        <input type="email" name="hmwp_notification_email" class="form-control" value="<?php echo esc_attr(HMWP_Classes_Tools::getOption('hmwp_notification_email')) ?>" placeholder="<?php echo esc_attr(get_option('admin_email')) ?>"/>
+                                        <div class="text-black-50 col-sm-12 p-0 mt-1"><?php echo esc_html__("Send the notifications to this email address. Leave empty to use the site admin email.", 'hide-my-wp'); ?></div>
+                                    </div>
+                                </div>
+                                <div class="col-sm-12 py-2 px-2 text-danger">
+                                    <?php /* translators: 1: Opening <a> tag to Easy WP SMTP plugin page, 2: Closing </a> tag. */
+                                    echo wp_kses_post( sprintf( __( 'Guarantee email delivery using the complimentary email plugin like %1$sEasy WP SMTP%2$s', 'hide-my-wp' ), '<a href="' . esc_url( 'https://wordpress.org/plugins/easy-wp-smtp/' ) . '" target="_blank">', '</a>' ) ); ?>
                                 </div>
                             </div>
                         </div>

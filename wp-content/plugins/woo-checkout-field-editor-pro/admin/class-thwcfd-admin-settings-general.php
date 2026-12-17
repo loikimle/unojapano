@@ -353,6 +353,8 @@ class THWCFD_Admin_Settings_General extends THWCFD_Admin_Settings{
 				}else if(($pname === 'label')){
 					//$pvalue = !empty($posted[$iname]) ? htmlentities(stripslashes($posted[$iname])) : "";
 					$pvalue = !empty($posted[$iname]) ? wp_unslash(wp_filter_post_kses($posted[$iname])) : "";
+				}else if($pname === 'title_type'){
+					$pvalue = in_array($posted[$iname], array('h1', 'h2', 'h3', 'h4', 'h5', 'h6'), true) ? $posted[$iname] : 'h3';
 				}else if(($pname === 'validate')){
 					$pvalue = !empty($posted[$iname]) ? (array) $posted[$iname] : array();
 					$pvalue = array_map( 'sanitize_key', $pvalue );

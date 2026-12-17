@@ -2,6 +2,8 @@
 
 namespace WP_Statistics\Core\Operations;
 
+if (!defined('ABSPATH')) exit; // Exit if accessed directly
+
 use WP_Statistics\Core\AbstractCore;
 use WP_Statistics\Components\AssetNameObfuscator;
 use WP_Statistics\Components\DateTime;
@@ -12,6 +14,7 @@ use WP_STATISTICS\Option;
 use WP_Statistics\Service\Database\Managers\SchemaMaintainer;
 use WP_Statistics\Service\Database\Managers\TableHandler;
 use WP_Statistics\Service\Database\Migrations\Schema\SchemaManager;
+use WP_Statistics\Service\Admin\TrackerDebugger\TrackingHealth;
 use WP_Statistics\Service\Integrations\IntegrationHelper;
 
 /**
@@ -304,14 +307,15 @@ class Updater extends AbstractCore
         }
 
         /**
-         * Update consent integration to WP Consent API for backward compatibility
+         * The Tracker Debugger no longer stores PHP errors raised during hits, so drop
+         * the log it kept.
          */
-        $integration          = Option::get('consent_integration');
-        $isWpConsentApiActive = IntegrationHelper::getIntegration('wp_consent_api')->isActive();
-
-        if ($isWpConsentApiActive && empty($integration)) {
-            Option::update('consent_integration', 'wp_consent_api');
+        if (version_compare($this->currentVersion, '14.16.19', '<')) {
+            delete_option('wp_statistics_tracker_js_errors');
         }
+
+        $this->migrateConsentIntegration();
+        $this->keepTrackingAlertOffOnUpdate();
 
         /**
          * Removes duplicate entries from the visitor_relationships table.
@@ -378,6 +382,46 @@ class Updater extends AbstractCore
         if (Option::get('schedule_dbmaint') && version_compare($this->currentVersion, '14.15.5', '<')) {
             Event::reschedule('wp_statistics_dbmaint_hook', 'daily', DateTime::get('tomorrow midnight', 'U'));
         }
+    }
+
+    /**
+     * Before 14.14 WP Statistics always followed WP Consent API when it was active. 14.14 made it a
+     * setting, so sites updating from an older version get it selected once, to keep that behaviour.
+     *
+     * Only for those updates: on later updates an empty setting is the admin's choice (None). Since
+     * 14.17 the setting is no longer cleared on the next request, so selecting it on every update
+     * silently switched sites to consent-only tracking (issue #1258).
+     *
+     * @return void
+     */
+    private function migrateConsentIntegration()
+    {
+        if (version_compare($this->currentVersion, '14.14', '>=')) {
+            return;
+        }
+
+        $integration          = Option::get('consent_integration');
+        $isWpConsentApiActive = IntegrationHelper::getIntegration('wp_consent_api')->isActive();
+
+        if ($isWpConsentApiActive && empty($integration)) {
+            Option::update('consent_integration', 'wp_consent_api');
+        }
+    }
+
+    /**
+     * The "visits stopped" email alert (14.17) is on for new installs only. Sites that updated
+     * and never saved the setting got it switched on without asking, so it is stored as off for
+     * them; a site that saved it keeps its choice.
+     *
+     * @return void
+     */
+    private function keepTrackingAlertOffOnUpdate()
+    {
+        if (array_key_exists(TrackingHealth::SETTING, Option::getOptions())) {
+            return;
+        }
+
+        Option::update(TrackingHealth::SETTING, false);
     }
 
     /**

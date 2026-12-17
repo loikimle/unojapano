@@ -21,11 +21,11 @@ $gravatar_image = plugins_url( '/assets/img/default_profile.png', URAF_PLUGIN_FI
 		<p id="profile_pic_url_field">
 			<img class="profile-preview" alt="profile-picture" src="<?php echo $gravatar_image; ?>" style="max-width:96px; max-height:96px;">
 		</p>
-		<button disabled type="button" class="button wp_uraf_take_snapshot">Take Picture</button>
-		<button disabled type="button" class="button wp_uraf_profile_picture_upload">Upload file</button>
+		<button disabled type="button" class="button wp_uraf_take_snapshot"><?php echo esc_html_e( 'Take Picture', 'user-registration-advanced-fields' ); ?></button>
+		<button disabled type="button" class="button wp_uraf_profile_picture_upload"><?php esc_html_e( 'Upload file', 'user-registration-advanced-fields' ); ?></button>
 	</div>
 
 	<?php
-	UR_Form_Field_Multi_Select2::get_instance()->get_setting();
+	UR_Form_Field_Profile_Picture::get_instance()->get_setting();
 	?>
 </div>

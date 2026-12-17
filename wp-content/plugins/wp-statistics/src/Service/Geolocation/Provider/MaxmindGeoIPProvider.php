@@ -80,8 +80,14 @@ class MaxmindGeoIPProvider extends AbstractGeoIPProvider
         }
 
         try {
-            // Check if the GeoIP database exists and download it immediately.
-            if (!$this->isDatabaseExist() && !Env::isLocal()) {
+            // Auto-download only when MaxMind is the user's chosen provider.
+            // On dbip or cf mode this code path can still be reached (e.g.
+            // background backfill that forces MaxMind), but silently
+            // re-downloading the database for users who explicitly opted out
+            // is the regression behind issue #1093.
+            if (!$this->isDatabaseExist()
+                && !Env::isLocal()
+                && Option::get('geoip_location_detection_method', 'maxmind') === 'maxmind') {
                 $this->downloadDatabase();
 
                 throw new Exception('GeoIP database not found. Attempting to download...');
@@ -119,13 +125,17 @@ class MaxmindGeoIPProvider extends AbstractGeoIPProvider
     /**
      * Download the GeoIP database, extract it, and handle updates.
      *
-     * @return array
+     * @return bool|WP_Error
      */
     public function downloadDatabase()
     {
         $gzFilePath = $this->getFilePath('GeoLite2-City.mmdb.gz');
+        $dbFile     = $this->getDatabasePath();
+        $tempDbFile = $dbFile . '.tmp';
 
         try {
+            $this->deleteFile($tempDbFile);
+
             $downloadUrl = $this->getDownloadUrl();
             $response    = wp_remote_get($downloadUrl, [
                 'stream'   => true,
@@ -133,34 +143,35 @@ class MaxmindGeoIPProvider extends AbstractGeoIPProvider
                 'timeout'  => 120,
             ]);
 
+            if (is_wp_error($response)) {
+                /* translators: %s: transport error message */
+                throw new Exception(sprintf(esc_html__('Error downloading GeoIP database: %s', 'wp-statistics'), $response->get_error_message()));
+            }
+
             // Check the HTTP status code
             $statusCode = wp_remote_retrieve_response_code($response);
             if ($statusCode !== 200) {
-                throw new Exception(sprintf(__('Unexpected HTTP status code %1$d while downloading GeoIP database from: %2$s', 'wp-statistics'), $statusCode, $downloadUrl));
+                /* translators: %d: HTTP status code */
+                throw new Exception(sprintf(esc_html__('Unexpected HTTP status code %d while downloading GeoIP database.', 'wp-statistics'), $statusCode));
             }
 
-            if (is_wp_error($response)) {
-                throw new Exception(sprintf(__('Error downloading GeoIP database from: %1$s - %2$s', 'wp-statistics'), $downloadUrl, $response->get_error_message()));
+            $this->extractGzFile($gzFilePath, $tempDbFile);
+            $this->validateDownloadedDatabaseFile($tempDbFile);
+
+            if (!rename($tempDbFile, $dbFile)) {
+                throw new Exception(esc_html__('Failed to replace the existing GeoIP database. The existing database was left unchanged.', 'wp-statistics'));
             }
 
-            $dbFile = $this->getDatabasePath();
-
-            $this->extractGzFile($gzFilePath, $dbFile); // Extract the downloaded file
             $this->deleteFile($gzFilePath); // Clean up the temporary file
+            $this->reader = new Reader($dbFile);
 
-            // Update options and send notifications
+            // Update options
             $this->updateLastDownloadTimestamp();
             $this->batchUpdateIncompleteGeoIp();
 
-            /*
-             * @since 14.11.3
-             * Email notification is currently disabled because the associated option was removed.
-             * However, the sendGeoIpUpdateEmail method is retained here in case future requirements necessitate enabling email notifications via a hook.
-             */
-            //$this->sendGeoIpUpdateEmail(__('GeoIP Database successfully updated.', 'wp-statistics'));
-
         } catch (Exception $e) {
             $this->deleteFile($gzFilePath); // Ensure temporary file is deleted in case of an error
+            $this->deleteFile($tempDbFile);
 
             WP_Statistics::log($e->getMessage()); // Log the error for debugging
 
@@ -168,6 +179,32 @@ class MaxmindGeoIPProvider extends AbstractGeoIPProvider
         }
 
         return true;
+    }
+
+    /**
+     * Validate a downloaded database before replacing the active database.
+     *
+     * @param string $databasePath
+     * @return void
+     * @throws Exception
+     */
+    protected function validateDownloadedDatabaseFile(string $databasePath)
+    {
+        try {
+            $reader       = new Reader($databasePath);
+            $databaseType = $reader->metadata()->databaseType;
+
+            if ($databaseType !== 'GeoLite2-City') {
+                /* translators: %s: string value */
+                throw new Exception(sprintf(esc_html__('Unexpected database type %s', 'wp-statistics'), $databaseType));
+            }
+        } catch (Exception $e) {
+            throw new Exception(sprintf(
+                /* translators: %s: validation error message */
+                esc_html__('The downloaded MaxMind GeoIP database is invalid: %s The existing database was left unchanged. Please delete the MaxMind database and retry the update, or switch to DB-IP and download its database.', 'wp-statistics'),
+                $e->getMessage()
+            ));
+        }
     }
 
     /**
@@ -188,7 +225,7 @@ class MaxmindGeoIPProvider extends AbstractGeoIPProvider
              */
             if (Option::get('geoip_license_type') === "user-license" && Option::get('geoip_license_key')) {
                 if (!class_exists('PharData')) {
-                    throw new Exception(__('PharData class not found.', 'wp-statistics'));
+                    throw new Exception(esc_html__('PharData class not found.', 'wp-statistics'));
                 }
 
                 $tarGz         = new PharData($gzFilePath);
@@ -207,7 +244,7 @@ class MaxmindGeoIPProvider extends AbstractGeoIPProvider
                 }
 
                 // Remove the extracted file and its parent directory
-                unlink($fileExtractedPath);
+                wp_delete_file($fileExtractedPath);
                 rmdir(dirname($fileExtractedPath));
 
                 return;
@@ -215,13 +252,13 @@ class MaxmindGeoIPProvider extends AbstractGeoIPProvider
 
             $gzHandle = gzopen($gzFilePath, 'rb');
             if (!$gzHandle) {
-                throw new Exception(__('Failed to open GZ archive.', 'wp-statistics'));
+                throw new Exception(esc_html__('Failed to open GZ archive.', 'wp-statistics'));
             }
 
             $dbFileHandle = fopen($destinationPath, 'wb'); // Open the destination file for writing
             if (!$dbFileHandle) {
                 gzclose($gzHandle);
-                throw new Exception(__('Failed to open destination file for writing.', 'wp-statistics'));
+                throw new Exception(esc_html__('Failed to open destination file for writing.', 'wp-statistics'));
             }
 
             while (!gzeof($gzHandle)) {
@@ -232,10 +269,11 @@ class MaxmindGeoIPProvider extends AbstractGeoIPProvider
             fclose($dbFileHandle);
 
             if (!file_exists($destinationPath)) {
-                throw new Exception(__('Error extracting GeoIP database file.', 'wp-statistics'));
+                throw new Exception(esc_html__('Error extracting GeoIP database file.', 'wp-statistics'));
             }
 
         } catch (Exception $e) {
+            // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- internal exception, message is not rendered to HTML
             throw new Exception("Failed to extract the database file: " . $e->getMessage());
         }
     }
@@ -266,19 +304,21 @@ class MaxmindGeoIPProvider extends AbstractGeoIPProvider
         try {
             // Ensure the database file exists
             if (!$this->isDatabaseExist()) {
-                throw new Exception(__('GeoIP database does not exist.', 'wp-statistics'));
+                throw new Exception(esc_html__('GeoIP database does not exist.', 'wp-statistics'));
             }
 
             if (empty($this->reader) || !method_exists($this->reader, 'metadata')) {
                 throw new Exception(
-                    sprintf(__('Failed to initialize GeoIP reader or invalid database file. Please remove the existing database file at %s and let the plugin redownload it.', 'wp-statistics'), $this->getDatabasePath())
+                    /* translators: %s: string value */
+                    sprintf(__('Failed to initialize GeoIP reader or invalid database file. Please remove the existing database file at %s and let the plugin redownload it.', 'wp-statistics'), $this->getRelativeDatabasePath())
                 );
             }
 
             // Verify the database type and metadata
             $databaseType = $this->reader->metadata()->databaseType;
             if ($databaseType !== 'GeoLite2-City') {
-                throw new Exception(sprintf(__('Unexpected database type %s', 'wp-statistics'), $databaseType));
+                /* translators: %s: string value */
+                throw new Exception(sprintf(esc_html__('Unexpected database type %s', 'wp-statistics'), $databaseType));
             }
 
             return true;

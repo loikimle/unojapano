@@ -2,6 +2,8 @@
 
 namespace WP_STATISTICS;
 
+if (!defined('ABSPATH')) exit; // Exit if accessed directly
+
 use WP_Statistics\Models\ViewsModel;
 use WP_Statistics\Models\VisitorsModel;
 use WP_Statistics\Traits\TransientCacheTrait;
@@ -73,6 +75,13 @@ class ShortCode
             case 'visits':
                 $visitorsModel = new VisitorsModel();
                 $args          = $this->parseArgs($atts['time'], $atts);
+
+                // "total" includes the historical views, the same as stat=visitors time=total
+                // includes the historical visitors.
+                if (isset($atts['time']) && $atts['time'] === 'total') {
+                    $args['historical'] = true;
+                }
+
                 $result        = $visitorsModel->countHits($args);
                 break;
 
@@ -203,8 +212,8 @@ class ShortCode
                 $args['date'] = $timeMap[$atts['time']];
             } elseif (is_numeric($atts['time'])) {
                 $args['date'] = [
-                    'from' => date('Y-m-d', strtotime("{$atts['time']} days")),
-                    'to'   => date('Y-m-d'),
+                    'from' => gmdate('Y-m-d', strtotime("{$atts['time']} days")),
+                    'to'   => gmdate('Y-m-d'),
                 ];
             } else {
                 $args['date'] = $atts['time'];

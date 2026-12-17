@@ -1,1 +1,1 @@
-<?php return array('dependencies' => array('lodash', 'moment', 'wp-i18n'), 'version' => 'c962cdaf298bb5c36923');
+<?php return array('dependencies' => array('lodash', 'moment', 'wp-date', 'wp-i18n'), 'version' => 'cc8fe722e2c52460877d');

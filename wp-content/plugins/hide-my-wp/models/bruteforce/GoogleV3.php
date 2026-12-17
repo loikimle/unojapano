@@ -61,7 +61,12 @@ class HMWP_Models_Bruteforce_GoogleV3 extends HMWP_Models_Bruteforce_Abstract {
         $secret  = HMWP_Classes_Tools::getOption( 'brute_captcha_secret_key_v3' );
 
         if ( $secret <> '' ) {
-            $response = json_decode( HMWP_Classes_Tools::hmwp_remote_get( "https://www.google.com/recaptcha/api/siteverify?secret=$secret&response=" . $captcha . "&remoteip=" . wp_unslash( ( $_SERVER['REMOTE_ADDR'] ?? '') ) ), true ); //phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+            $response = json_decode( $this->siteVerify( $secret, $captcha ), true );
+
+            // Google says success for bots too, the score tells them apart
+            if ( ! empty( $response['success'] ) && isset( $response['score'] ) && (float) $response['score'] < (float) apply_filters( 'hmwp_recaptcha_v3_score', 0.5 ) ) {
+                $response['success'] = false;
+            }
 
             if ( isset( $response['success'] ) && ! $response['success'] ) {
                 //If captcha errors, let the user login and fix the error
@@ -106,12 +111,8 @@ class HMWP_Models_Bruteforce_GoogleV3 extends HMWP_Models_Bruteforce_Abstract {
      */
     public function form() {
         if ( HMWP_Classes_Tools::getOption( 'brute_captcha_site_key_v3' ) <> '' && HMWP_Classes_Tools::getOption( 'brute_captcha_secret_key_v3' ) <> '' ) {
-            global $hmwp_bruteforce;
-
-            //load header first if not triggered
-            if ( ! $hmwp_bruteforce && ! did_action( 'login_head' ) ) {
-                $this->head();
-            }
+            // The head hook runs only with login protection on: load here too, once
+            $this->head();
 
             ?>
             <script>
@@ -176,13 +177,33 @@ class HMWP_Models_Bruteforce_GoogleV3 extends HMWP_Models_Bruteforce_Abstract {
                     });
                 }
 
-                if (document.getElementsByTagName("form").length > 0) {
-                    var x = document.getElementsByTagName("form");
-                    for (var i = 0; i < x.length; i++) {
-                        // capture phase so token injection happens before most AJAX serializers
-                        x[i].addEventListener("submit", reCaptchaSubmit, true);
+                // Bind only to the form this script was printed inside, so no other
+                // form on the page is touched.
+                (function () {
+                    var script = document.currentScript;
+                    var owner  = (script && script.closest) ? script.closest("form") : null;
+
+                    if (owner) {
+                        if (!owner.__hmwpRecaptchaBound) {
+                            owner.__hmwpRecaptchaBound = true;
+                            // capture phase so token injection happens before most AJAX serializers
+                            owner.addEventListener("submit", reCaptchaSubmit, true);
+                        }
+                        return;
                     }
-                }
+
+                    // No owning form: printed outside it, or the form is added later.
+                    // Listen on the document once, skipping forms already bound above.
+                    if (!window.__hmwpRecaptchaDelegated) {
+                        window.__hmwpRecaptchaDelegated = true;
+                        document.addEventListener("submit", function (e) {
+                            var form = e.target;
+                            if (form && form.tagName === "FORM" && !form.__hmwpRecaptchaBound) {
+                                reCaptchaSubmit.call(form, e);
+                            }
+                        }, true);
+                    }
+                })();
             </script>
             <?php
         }

@@ -30,7 +30,7 @@ class UR_Setting_Timepicker extends UR_Field_Settings {
 	public function register_fields() {
 		$fields = array(
 
-			'custom_class' => array(
+			'custom_class'  => array(
 				'label'       => esc_html__( 'Custom Class', 'user-registration-advanced-fields' ),
 				'data-id'     => $this->field_id . '_custom_class',
 				'name'        => $this->field_id . '[custom_class]',
@@ -39,10 +39,10 @@ class UR_Setting_Timepicker extends UR_Field_Settings {
 				'required'    => false,
 				'default'     => '',
 				'placeholder' => esc_html__( 'Custom Class', 'user-registration' ),
-				'tip'         => __( 'Custom css class to embed in this field.', 'user-registration-advanced-fields' ),
+				'tip'         => __( 'Custom CSS class to embed in this field.', 'user-registration-advanced-fields' ),
 			),
 
-			'time_min'                  => array(
+			'time_min'      => array(
 				'label'       => __( 'Minimum Time', 'user-registration-advanced-fields' ),
 				'data-id'     => $this->field_id . '_time_min',
 				'name'        => $this->field_id . '[time_min]',
@@ -54,8 +54,8 @@ class UR_Setting_Timepicker extends UR_Field_Settings {
 				'tip'         => __( 'Minimum allowed time.', 'user-registration-advanced-fields' ),
 			),
 
-			'time_max'                  => array(
-				'label'       => __( 'Maximum Value', 'user-registration-advanced-fields' ),
+			'time_max'      => array(
+				'label'       => __( 'Maximum Time', 'user-registration-advanced-fields' ),
 				'data-id'     => $this->field_id . '_time_max',
 				'name'        => $this->field_id . '[time_max]',
 				'class'       => $this->default_class . ' ur-settings-time-max',
@@ -66,22 +66,18 @@ class UR_Setting_Timepicker extends UR_Field_Settings {
 				'tip'         => __( 'Maximum allowed time.', 'user-registration-advanced-fields' ),
 			),
 
-			'current_time' => array(
-				'type'     => 'select',
+			'current_time'  => array(
+				'type'     => 'toggle',
 				'data-id'  => $this->field_id . 'current_time',
 				'label'    => __( 'Set Current Time', 'user-registration-advanced-fields' ),
 				'name'     => $this->field_id . '[current_time]',
 				'class'    => $this->default_class . ' ur-settings-current_time',
 				'default'  => 'false',
 				'required' => false,
-				'options'  => array(
-					'no'  => __( 'No', 'user-registration-advanced-fields' ),
-					'yes' => __( 'Yes', 'user-registration-advanced-fields' ),
-				),
-				'tip'      => __( 'Enable this if you want set the current time .', 'user-registration-advanced-fields' ),
+				'tip'      => __( 'Enable this if you want to set the current time as the default value .', 'user-registration-advanced-fields' ),
 			),
 
-			'time_interval'   => array(
+			'time_interval' => array(
 				'label'       => __( 'Time Interval', 'user-registration-advanced-fields' ),
 				'data-id'     => $this->field_id . '_time_interval',
 				'name'        => $this->field_id . '[time_interval]',
@@ -90,7 +86,7 @@ class UR_Setting_Timepicker extends UR_Field_Settings {
 				'required'    => false,
 				'default'     => 30,
 				'placeholder' => __( 'Time Interval', 'user-registration-advanced-fields' ),
-				'tip'         => __( 'Allows users to enter specific time intervals.', 'user-registration-advanced-fields' ),
+				'tip'         => __( 'Users can select from the list of times spaced by the given time interval.', 'user-registration-advanced-fields' ),
 			),
 		);
 

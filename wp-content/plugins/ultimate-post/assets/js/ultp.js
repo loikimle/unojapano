@@ -1,13 +1,43 @@
 (function ($) {
 	"use strict";
 
-	const isFront = $("body.postx-admin-page").length == 0;
 	// *************************************
 	// Nonce Generation for AJAX
 	// *************************************
-	async function getUltpNonce() {
-		const nonce = sessionStorage.getItem("ultp_nonce");
-		if (nonce) return nonce;
+	const ULTP_NONCE_KEY = "ultp_public_nonce";
+
+	// sessionStorage throws outright when the browser blocks site data (private
+	// windows, cookie-blocking extensions). Guard every access so that degrades to
+	// "fetch a nonce per request" instead of breaking the block entirely.
+	function readStoredNonce() {
+		try {
+			return sessionStorage.getItem(ULTP_NONCE_KEY);
+		} catch {
+			return null;
+		}
+	}
+
+	function storeNonce(value) {
+		try {
+			sessionStorage.setItem(ULTP_NONCE_KEY, value);
+		} catch {
+			// Not cacheable in this browser; every call refetches instead.
+		}
+	}
+
+	function clearStoredNonce() {
+		try {
+			sessionStorage.removeItem(ULTP_NONCE_KEY);
+		} catch {
+			// Nothing was stored, so nothing to clear.
+		}
+	}
+
+	async function getUltpNonce(forceRefresh = false) {
+		if (!forceRefresh) {
+			const nonce = readStoredNonce();
+			if (nonce) return nonce;
+		}
 
 		try {
 			const response = await $.ajax({
@@ -17,19 +47,112 @@
 			});
 
 			if (response?.success && response?.data?.nonce) {
-				sessionStorage.setItem("ultp_nonce", response.data.nonce);
+				storeNonce(response.data.nonce);
 				return response.data.nonce;
 			}
 
-			console.log("Failed to fetching nonce");
+			console.error("PostX: Failed to fetch nonce.");
 			return null;
 		} catch (xhr) {
-			console.log(
-				"Error occured.please try again" + xhr.statusText + xhr.responseText,
+			console.error(
+				"PostX request failed. Please try again.",
+				xhr.statusText,
+				xhr.responseText,
 			);
-			console.log("Nonce Not Generating Properly");
+			console.error("PostX: Nonce generation failed.");
 			return null;
 		}
+	}
+
+	// A front-end nonce goes stale in normal use: WordPress nonces last 12-24h and
+	// a tab can stay open longer, a full-page cache can serve HTML carrying a nonce
+	// minted for an earlier visitor, and a plugin update can change the action name
+	// under a tab that is already open. All three look identical from here, and
+	// before this existed all three broke the block with no way back short of a
+	// reload. PHP marks exactly this case with ultp_invalid_nonce.
+	function isExpiredNonce(xhr) {
+		return (
+			xhr?.status === 403 &&
+			xhr?.responseJSON?.data?.code === "ultp_invalid_nonce"
+		);
+	}
+
+	/**
+	 * $.ajax for the nonce-guarded front-end endpoints.
+	 *
+	 * Takes the same options as $.ajax plus `nonce`, the value to try first, and
+	 * injects it as `wpnonce`. On an expired-nonce 403 it discards the cached
+	 * nonce, fetches a fresh one and replays the request once. The retry is
+	 * invisible to the caller: `success` runs only for the attempt that worked,
+	 * and `complete`/`error` are suppressed on an attempt that is being retried,
+	 * so loading states are not torn down half way.
+	 */
+	function ultpAjax(options) {
+		const {
+			nonce: initialNonce,
+			data = {},
+			success,
+			error,
+			complete,
+			...rest
+		} = options;
+
+		let retried = false;
+
+		function fail(xhr, ...args) {
+			if (typeof error === "function") error.call(this, xhr, ...args);
+			if (typeof complete === "function") complete.call(this, xhr, ...args);
+		}
+
+		function send(nonce) {
+			// Set per attempt, not per call: it must not leak into the retry.
+			let retrying = false;
+
+			$.ajax({
+				...rest,
+				data: { ...data, wpnonce: nonce },
+				success,
+				error(xhr, ...args) {
+					if (!retried && isExpiredNonce(xhr)) {
+						retried = true;
+						retrying = true;
+						clearStoredNonce();
+						getUltpNonce(true).then((fresh) => {
+							if (fresh) {
+								send(fresh);
+							} else {
+								fail.call(this, xhr, ...args);
+							}
+						});
+						return;
+					}
+					if (typeof error === "function") error.call(this, xhr, ...args);
+				},
+				complete(xhr, ...args) {
+					if (retrying) return;
+					if (typeof complete === "function") complete.call(this, xhr, ...args);
+				},
+			});
+		}
+
+		// Prefer a nonce fetched live over whatever the caller passed. A caller's
+		// nonce comes either from page HTML, which a full-page cache can serve
+		// stale, or from a value captured once at init and reused for the life of
+		// the page (the infinite scroll script does this). Reading storage first costs
+		// nothing and stops those callers replaying a known-dead nonce forever.
+		const storedNonce = readStoredNonce();
+		if (storedNonce || initialNonce) {
+			send(storedNonce || initialNonce);
+			return;
+		}
+
+		getUltpNonce().then((nonce) => {
+			if (nonce) {
+				send(nonce);
+			} else {
+				fail({ status: 0, statusText: "no nonce", responseText: "" });
+			}
+		});
 	}
 
 	// *************************************
@@ -67,20 +190,20 @@
 			let count = $(this)
 				.parents(".ultp-post-share-item-inner-block")
 				.attr("count");
-			$.ajax({
+			ultpAjax({
 				url: ultp_data_frontend.ajax,
 				type: "POST",
+				nonce: ultp_data_frontend.security,
 				data: {
 					action: "ultp_share_count",
 					shareCount: count,
 					postId: id,
-					wpnonce: ultp_data_frontend.security,
 				},
 				error: function (xhr) {
-					console.log(
-						"Error occured.please try again" +
-							xhr.statusText +
-							xhr.responseText,
+					console.error(
+						"PostX request failed. Please try again.",
+						xhr.statusText,
+						xhr.responseText,
 					);
 				},
 			});
@@ -142,24 +265,20 @@
 	function scrollTopButton() {
 		if ($(document).scrollTop() > 1000) {
 			$(".ultp-toc-backtotop").addClass("tocshow");
-			$(".wp-block-ultimate-post-table-of-content").addClass("ultp-toc-scroll");
 		} else {
 			$(".ultp-toc-backtotop").removeClass("tocshow");
-			$(".wp-block-ultimate-post-table-of-content").removeClass(
-				"ultp-toc-scroll",
-			);
 		}
 	}
 	scrollTopButton();
 
-	$(".ultp-collapsible-open").on("click", function (e) {
+	$(".ultp-collapsible-open").on("click", function () {
 		$(this)
 			.closest(".ultp-collapsible-toggle")
 			.removeClass("ultp-toggle-collapsed");
 		$(this).parents(".ultp-block-toc").find(".ultp-block-toc-body").show();
 	});
 
-	$(".ultp-collapsible-hide").on("click", function (e) {
+	$(".ultp-collapsible-hide").on("click", function () {
 		$(this)
 			.closest(".ultp-collapsible-toggle")
 			.addClass("ultp-toggle-collapsed");
@@ -199,7 +318,7 @@
 	$(document).on(
 		"click",
 		".ultp-filter-navigation .flexMenu-popup .filter-item",
-		function (e) {
+		function () {
 			$(".flexMenu-viewMore").removeClass("active");
 			$(".flexMenu-viewMore")
 				.children("ul.flexMenu-popup")
@@ -236,7 +355,7 @@
 	$(document).off(
 		"click",
 		".ultp-pagination-ajax-action li, .ultp-loadmore-action, .ultp-prev-action, .ultp-next-action",
-		function (e) {},
+		function () {},
 	);
 	$(document).on("click", ".ultp-prev-action, .ultp-next-action", function (e) {
 		e.preventDefault();
@@ -305,10 +424,6 @@
 			let widget_items = widgetBlock.attr("id").split("-");
 			widgetBlockId = widget_items[widget_items.length - 1];
 		}
-		const ultpUniqueIds = sessionStorage.getItem("ultp_uniqueIds");
-		const ultpCurrentUniquePosts = JSON.stringify(
-			wrap.find(".ultp-current-unique-posts").data("current-unique-posts"),
-		);
 
 		// Adv Filter Integration
 		const filterValue = parents.data("filter-value") || "";
@@ -324,27 +439,27 @@
 			advFilterData.adv_sort = parents.data("filter-adv-sort") || "";
 		}
 
-		$.ajax({
+		ultpAjax({
 			url: ultp_data_frontend.ajax,
 			type: "POST",
-			data: {
-				action: "ultp_next_prev",
-				paged: paged,
-				blockId: parents.data("blockid"),
-				postId: post_ID,
-				exclude: parents.data("expost"),
-				blockName: parents.data("blockname"),
-				builder: parents.data("builder"),
-				filterValue: filterValue,
-				filterType: parents.data("filter-type") || "",
-				widgetBlockId: widgetBlockId,
-				ultpUniqueIds: ultpUniqueIds || [],
-				ultpCurrentUniquePosts: ultpCurrentUniquePosts || [],
+			nonce: ultp_data_frontend.security,
+			data: postsRequestData(
+				{
+					action: "ultp_next_prev",
+					paged: paged,
+					blockId: parents.data("blockid"),
+					postId: post_ID,
+					exclude: parents.data("expost"),
+					blockName: parents.data("blockname"),
+					builder: parents.data("builder"),
+					filterValue: filterValue,
+					filterType: parents.data("filter-type") || "",
+					widgetBlockId: widgetBlockId,
 
-				...advFilterData,
-
-				wpnonce: ultp_data_frontend.security,
-			},
+					...advFilterData,
+				},
+				wrap,
+			),
 			beforeSend: function () {
 				if (blockWrapper.length < 1 && postBlock.length > 0) {
 					postBlock.find(".ultp-block-wrapper").addClass("ultp-loading-active");
@@ -355,12 +470,7 @@
 			success: function (data) {
 				if (data) {
 					wrap.html(data);
-					setSession(
-						"ultp_uniqueIds",
-						JSON.stringify(
-							wrap.find(".ultp-current-unique-posts").data("ultp-unique-ids"),
-						),
-					);
+					postsLoaded(wrap, "replace");
 					if ($(window).scrollTop() > wrap.offset().top) {
 						$([document.documentElement, document.body]).animate(
 							{
@@ -379,11 +489,13 @@
 				} else {
 					blockWrapper.removeClass("ultp-loading-active");
 				}
-				handleDailyMotion();
+				contentUpdated();
 			},
 			error: function (xhr) {
-				console.log(
-					"Error occured.please try again" + xhr.statusText + xhr.responseText,
+				console.error(
+					"PostX request failed. Please try again.",
+					xhr.statusText,
+					xhr.responseText,
 				);
 				parents
 					.closest(".ultp-block-wrapper")
@@ -445,11 +557,6 @@
 			widgetBlockId = widget_items[widget_items.length - 1];
 		}
 
-		const ultpUniqueIds = sessionStorage.getItem("ultp_uniqueIds");
-		const ultpCurrentUniquePosts = JSON.stringify(
-			parents.find(".ultp-current-unique-posts").data("current-unique-posts"),
-		);
-
 		// Adv Filter Integration
 		const filterValue = that.data("filter-value") || "";
 		const advFilterData = {};
@@ -464,27 +571,27 @@
 			advFilterData.adv_sort = that.data("filter-adv-sort") || "";
 		}
 
-		$.ajax({
+		ultpAjax({
 			url: ultp_data_frontend.ajax,
 			type: "POST",
-			data: {
-				action: "ultp_next_prev",
-				paged: paged,
-				blockId: that.data("blockid"),
-				postId: post_ID,
-				blockName: that.data("blockname"),
-				builder: that.data("builder"),
-				exclude: that.data("expost"),
-				filterValue: filterValue,
-				filterType: that.data("filter-type") || "",
-				widgetBlockId: widgetBlockId,
-				ultpUniqueIds: ultpUniqueIds || [],
-				ultpCurrentUniquePosts: ultpCurrentUniquePosts || [],
+			nonce: ultp_data_frontend.security,
+			data: postsRequestData(
+				{
+					action: "ultp_next_prev",
+					paged: paged,
+					blockId: that.data("blockid"),
+					postId: post_ID,
+					blockName: that.data("blockname"),
+					builder: that.data("builder"),
+					exclude: that.data("expost"),
+					filterValue: filterValue,
+					filterType: that.data("filter-type") || "",
+					widgetBlockId: widgetBlockId,
 
-				...advFilterData,
-
-				wpnonce: ultp_data_frontend.security,
-			},
+					...advFilterData,
+				},
+				parents,
+			),
 			beforeSend: function () {
 				parents.addClass("ultp-loading-active");
 
@@ -497,8 +604,6 @@
 				if (data) {
 					// Fix for grids that have fixed max-height (Adv Pagination Block integration)
 					parents.find(".ultp-block-row").css("max-height", "unset");
-
-					parents.find(".ultp-current-unique-posts").remove();
 
 					const insertPoint = parents.find(".ultp-loadmore-insert-before");
 
@@ -525,14 +630,7 @@
 						cardDiv.append(data);
 					}
 
-					setSession(
-						"ultp_uniqueIds",
-						JSON.stringify(
-							parents
-								.find(".ultp-current-unique-posts")
-								.data("ultp-unique-ids"),
-						),
-					);
+					postsLoaded(parents, "append");
 				}
 			},
 
@@ -545,8 +643,10 @@
 			},
 
 			error: function (xhr) {
-				console.log(
-					"Error occured.please try again" + xhr.statusText + xhr.responseText,
+				console.error(
+					"PostX request failed. Please try again.",
+					xhr.statusText,
+					xhr.responseText,
 				);
 				parents.removeClass("ultp-loading-active");
 
@@ -590,27 +690,23 @@
 				widgetBlockId = widget_items[widget_items.length - 1];
 			}
 
-			const ultpUniqueIds = sessionStorage.getItem("ultp_uniqueIds");
-			const ultpCurrentUniquePosts = JSON.stringify(
-				wrap.find(".ultp-current-unique-posts").data("current-unique-posts"),
-			);
-
 			if (parents.data("blockid")) {
-				$.ajax({
+				ultpAjax({
 					url: ultp_data_frontend.ajax,
 					type: "POST",
-					data: {
-						action: "ultp_filter",
-						taxtype: parents.data("taxtype"),
-						taxonomy: that.data("taxonomy"),
-						blockId: parents.data("blockid"),
-						postId: post_ID,
-						blockName: parents.data("blockname"),
-						widgetBlockId: widgetBlockId,
-						ultpUniqueIds: ultpUniqueIds || [],
-						ultpCurrentUniquePosts: ultpCurrentUniquePosts || [],
-						wpnonce: ultpNonce,
-					},
+					nonce: ultpNonce,
+					data: postsRequestData(
+						{
+							action: "ultp_filter",
+							taxtype: parents.data("taxtype"),
+							taxonomy: that.data("taxonomy"),
+							blockId: parents.data("blockid"),
+							postId: post_ID,
+							blockName: parents.data("blockname"),
+							widgetBlockId: widgetBlockId,
+						},
+						wrap,
+					),
 					beforeSend: function () {
 						wrap.addClass("ultp-loading-active");
 					},
@@ -673,19 +769,14 @@
 					},
 					complete: function () {
 						wrap.removeClass("ultp-loading-active");
-						setSession(
-							"ultp_uniqueIds",
-							JSON.stringify(
-								wrap.find(".ultp-current-unique-posts").data("ultp-unique-ids"),
-							),
-						);
-						handleDailyMotion();
+						postsLoaded(wrap, "replace");
+						contentUpdated();
 					},
 					error: function (xhr) {
-						console.log(
-							"Error occured.please try again" +
-								xhr.statusText +
-								xhr.responseText,
+						console.error(
+							"PostX request failed. Please try again.",
+							xhr.statusText,
+							xhr.responseText,
 						);
 						wrap.removeClass("ultp-loading-active");
 					},
@@ -755,15 +846,6 @@
 		parents.find(".ultp-next-page-numbers a").blur();
 	}
 
-	// set session value for unique content on page reload
-	if ($(".ultp-current-unique-posts").length > 0) {
-		$(".ultp-current-unique-posts").each(function () {
-			setSession(
-				"ultp_uniqueIds",
-				JSON.stringify($(this).data("ultp-unique-ids")),
-			);
-		});
-	}
 	// session value set function
 	function setSession(key, value) {
 		if (value != undefined) {
@@ -793,6 +875,72 @@
 		);
 	}
 
+	// *************************************
+	// Common Pagination AJAX Dispatcher
+	// *************************************
+	function paginationAjaxCall({
+		wrap, // .ultp-block-wrapper Selector
+		builder, // Get Builder Data
+		post_ID,
+		exclude,
+		pageNum,
+		blockid,
+		ultpNonce, // Get Nonce
+		blockName,
+		filterType,
+		widgetBlockId,
+		filterValue,
+		advFilterData = {},
+		onSuccess,
+		onBeforeSend,
+	}) {
+		if (!pageNum) return;
+
+		ultpAjax({
+			url: ultp_data_frontend.ajax,
+			type: "POST",
+			nonce: ultpNonce,
+			data: postsRequestData(
+				{
+					exclude,
+					action: "ultp_pagination",
+					paged: pageNum,
+					blockId: blockid,
+					postId: post_ID,
+					blockName,
+					builder,
+					widgetBlockId,
+					filterType: filterType || "",
+					filterValue,
+					...advFilterData,
+				},
+				wrap,
+			),
+			beforeSend() {
+				if (typeof onBeforeSend === "function") {
+					onBeforeSend();
+				} else {
+					wrap.addClass("ultp-loading-active");
+				}
+			},
+			success(data) {
+				if (typeof onSuccess === "function") onSuccess(data);
+			},
+			complete() {
+				wrap.removeClass("ultp-loading-active");
+				contentUpdated();
+			},
+			error(xhr) {
+				console.error(
+					"PostX request failed. Please try again.",
+					xhr.statusText,
+					xhr.responseText,
+				);
+				wrap.removeClass("ultp-loading-active");
+			},
+		});
+	}
+
 	$(document).on(
 		"click",
 		".ultp-pagination-ajax-action li",
@@ -804,7 +952,19 @@
 				parents = that.closest(".ultp-pagination-ajax-action"),
 				wrap = that.closest(".ultp-block-wrapper");
 
+			if (parents.is(".ultp-disable-editor-click")) {
+				return;
+			}
+
+			let pageNum = 1;
+			let pages = parents.attr("data-pages");
+
+			const exclude = parents.data("expost");
+			const builder = parents.data("builder");
+			const blockName = parents.data("blockname");
 			const blockid = parents.attr("data-blockid");
+			const filterType = parents.data("filter-type") || "";
+			const filterValue = parents.data("filter-value") || "";
 
 			// Pagination block integration
 			if (wrap.length < 1) {
@@ -813,12 +973,6 @@
 					wrap = $("." + pagiFor + " .ultp-block-wrapper");
 				}
 			}
-
-			if (parents.is(".ultp-disable-editor-click")) {
-				return;
-			}
-			let pageNum = 1;
-			let pages = parents.attr("data-pages");
 
 			if (that.attr("data-current")) {
 				pageNum = Number(that.attr("data-current"));
@@ -850,6 +1004,13 @@
 				}
 			}
 
+			let widgetBlockId = "";
+			let widgetBlock = that.parents(".widget_block:first");
+			if (widgetBlock.length > 0) {
+				let widget_items = widgetBlock.attr("id").split("-");
+				widgetBlockId = widget_items[widget_items.length - 1];
+			}
+
 			let post_ID =
 				parents.parents(".ultp-shortcode").length != 0 &&
 				parents.data("selfpostid") == "no"
@@ -859,22 +1020,9 @@
 			if (that.closest(".ultp-builder-content").length > 0) {
 				post_ID = that.closest(".ultp-builder-content").data("postid");
 			}
-			let widgetBlockId = "";
-			let widgetBlock = $(this).parents(".widget_block:first");
-			if (widgetBlock.length > 0) {
-				let widget_items = widgetBlock.attr("id").split("-");
-				widgetBlockId = widget_items[widget_items.length - 1];
-			}
 
-			const ultpUniqueIds = sessionStorage.getItem("ultp_uniqueIds");
-			const ultpCurrentUniquePosts = JSON.stringify(
-				wrap.find(".ultp-current-unique-posts").data("current-unique-posts"),
-			);
-
-			// Adv Filter Integration
-			const filterValue = parents.data("filter-value") || "";
+			// Build adv filter data from pagination element
 			const advFilterData = {};
-
 			if (Array.isArray(filterValue) && filterValue.length > 0) {
 				advFilterData.filterShow = true;
 				advFilterData.checkFilter = true;
@@ -885,67 +1033,34 @@
 				advFilterData.adv_sort = parents.data("filter-adv-sort") || "";
 			}
 
-			if (pageNum) {
-				if (blockid) {
-					setCurrPage(blockid, pageNum, getCurrPage(blockid));
-				}
-
-				$.ajax({
-					url: ultp_data_frontend.ajax,
-					type: "POST",
-					data: {
-						exclude: parents.data("expost"),
-						action: "ultp_pagination",
-						paged: pageNum,
-						blockId: parents.data("blockid"),
-						postId: post_ID,
-						blockName: parents.data("blockname"),
-						builder: parents.data("builder"),
-						widgetBlockId: widgetBlockId,
-						ultpUniqueIds: ultpUniqueIds || [],
-						ultpCurrentUniquePosts: ultpCurrentUniquePosts || [],
-
-						filterType: parents.data("filter-type") || "",
-						filterValue: filterValue,
-
-						...advFilterData,
-
-						wpnonce: ultpNonce,
-					},
-					beforeSend: function () {
-						wrap.addClass("ultp-loading-active");
-					},
-					success: function (data) {
-						wrap.find(".ultp-block-items-wrap").html(data);
-						setSession(
-							"ultp_uniqueIds",
-							JSON.stringify(
-								wrap.find(".ultp-current-unique-posts").data("ultp-unique-ids"),
-							),
-						);
-						if ($(window).scrollTop() > wrap.offset().top) {
-							$([document.documentElement, document.body]).animate(
-								{
-									scrollTop: wrap.offset().top - 80,
-								},
-								100,
-							);
-						}
-					},
-					complete: function () {
-						wrap.removeClass("ultp-loading-active");
-						handleDailyMotion();
-					},
-					error: function (xhr) {
-						console.log(
-							"Error occured.please try again" +
-								xhr.statusText +
-								xhr.responseText,
-						);
-						wrap.removeClass("ultp-loading-active");
-					},
-				});
+			if (blockid) {
+				setCurrPage(blockid, pageNum, getCurrPage(blockid));
 			}
+
+			paginationAjaxCall({
+				wrap,
+				pageNum,
+				blockid,
+				ultpNonce,
+				blockName,
+				post_ID,
+				filterType,
+				widgetBlockId,
+				exclude,
+				builder,
+				filterValue,
+				advFilterData,
+				onSuccess(data) {
+					wrap.find(".ultp-block-items-wrap").html(data);
+					postsLoaded(wrap, "replace");
+					if ($(window).scrollTop() > wrap.offset().top) {
+						$([document.documentElement, document.body]).animate(
+							{ scrollTop: wrap.offset().top - 80 },
+							100,
+						);
+					}
+				},
+			});
 		},
 	);
 
@@ -996,13 +1111,6 @@
 				nextArrow: selector.parent().find(".ultp-slick-next").html(),
 			};
 
-			let layTemp =
-				selector.data("layout") == "slide2" ||
-				selector.data("layout") == "slide3" ||
-				selector.data("layout") == "slide5" ||
-				selector.data("layout") == "slide6" ||
-				selector.data("layout") == "slide8";
-
 			if (!selector.data("layout")) {
 				// Slider 1
 				if (selector.data("slidelg") < 2) {
@@ -1026,27 +1134,11 @@
 					];
 				}
 			} else {
-				// Slider 2
-				if (selector.data("fade") && layTemp) {
-					settings.fade = selector.data("fade") ? true : false;
-				} else if (!selector.data("fade") && layTemp) {
-					((settings.slidesToShow = selector.data("slidelg") || 1),
-						(settings.responsive = [
-							{
-								breakpoint: 991,
-								settings: {
-									slidesToShow: selector.data("slidesm") || 1,
-									slidesToScroll: 1,
-								},
-							},
-							{
-								breakpoint: 767,
-								settings: {
-									slidesToShow: selector.data("slidexs") || 1,
-									slidesToScroll: 1,
-								},
-							},
-						]));
+				// Slider 2: the centred carousel. A registered Slider 2 hook may answer with the settings
+				// of another carousel (see slider2Settings()); null keeps this one.
+				const otherSettings = slider2Settings(settings, selector);
+				if (otherSettings) {
+					settings = otherSettings;
 				} else {
 					((settings.slidesToShow = selector.data("slidelg") || 1),
 						(settings.centerMode = true));
@@ -1074,7 +1166,21 @@
 			selector.not(".slick-initialized").slick(settings);
 		});
 	}
-	slideshowDisplay();
+
+	// Slider 2 hook. `window.ultpFrontendApi.slider2Settings( settings, $wrap )` is called for each
+	// Slider 2 before it starts. It returns the slick settings of another carousel (built from
+	// `settings`), or null to keep this carousel. Nothing is set by default.
+	function slider2Settings(settings, selector) {
+		const api = window.ultpFrontendApi;
+		if (!api || typeof api.slider2Settings !== "function") {
+			return null;
+		}
+		return api.slider2Settings(settings, selector) || null;
+	}
+
+	// Started once the page is ready, so scripts loaded after this one (footer scripts) can register
+	// their Slider 2 hook before the sliders start.
+	$(document).ready(slideshowDisplay);
 
 	// *************************************
 	// Accessibility for Loadmore Added
@@ -1091,50 +1197,6 @@
 			this.click();
 		}
 	});
-	// *************************************
-	//  Video Scroll
-	// *************************************
-	let isSticky = true;
-	$(window).on("scroll", function () {
-		let windowHeight = $(this).scrollTop();
-		$(".wp-block-ultimate-post-post-image").each(function () {
-			let contentSelector = $(this).find(
-				".ultp-builder-video video , .ultp-builder-video iframe",
-			);
-			if ($(this).find(".ultp-video-block").hasClass("ultp-sticky-video")) {
-				// block height and position
-				let blockContent = $(this).find(".ultp-image-wrapper");
-				let blockPosition = blockContent.offset();
-				// Video Html height and position
-				let videoContent = contentSelector.height();
-				let videoPosition = contentSelector.offset();
-				// Exclude Adminbar height
-				let windowTotalHeight = windowHeight + ($("#wpadminbar").height() || 0);
-				let totalHeight = videoPosition.top + videoContent;
-				// Scrolling Top to bottom
-				if (windowTotalHeight > videoPosition.top) {
-					if (windowTotalHeight > totalHeight && isSticky) {
-						$(this)
-							.find(".ultp-image-wrapper")
-							.css("height", blockContent.height());
-						$(this).find(".ultp-sticky-video").addClass("ultp-sticky-active");
-					}
-				}
-				// Scrolling bottom to top
-				if (windowTotalHeight < blockContent.height() + blockPosition.top) {
-					$(this).find(".ultp-sticky-video").removeClass("ultp-sticky-active");
-					$(this).find(".ultp-image-wrapper").css("height", "auto");
-				}
-				// Close Button
-				$(".ultp-sticky-close").on("click", function () {
-					$(this).find(".ultp-image-wrapper").css("height", "auto");
-					$(".ultp-sticky-video").removeClass("ultp-sticky-active");
-					isSticky = false;
-				});
-			}
-		});
-	});
-
 	// *************************************
 	// Advanced Filter
 	// *************************************
@@ -1190,7 +1252,8 @@
 				filterData.adv_sort = selected;
 				return;
 			}
-			if (getTax(type) === "custom_tax") {
+			// A choice of any type other than category or tag is sent with the taxonomy its option names (`data-tax`), if any.
+			if (!["category", "post_tag"].includes(getTax(type))) {
 				if (cTax) {
 					selectedFilters.push({
 						value: cTax + "###" + selected,
@@ -1230,7 +1293,8 @@
 				return;
 			}
 
-			if (getTax(type) === "custom_tax") {
+			// A choice of any type other than category or tag is sent with the taxonomy its option names (`data-tax`), if any.
+			if (!["category", "post_tag"].includes(getTax(type))) {
 				if (cTax) {
 					selectedFilters.push({
 						value: cTax + "###" + selected,
@@ -1245,16 +1309,7 @@
 
 		filterData.taxonomy = selectedFilters;
 
-		const searchVal = parent.find(".ultp-filter-search input");
-		if (searchVal.length > 0) {
-			filterData.search = searchVal.val();
-		}
-
-		const ultpUniqueIds = sessionStorage.getItem("ultp_uniqueIds");
-		const ultpCurrentUniquePosts = JSON.stringify(
-			parent.find(".ultp-current-unique-posts").data("current-unique-posts"),
-		);
-
+		// The search term is added by an add-on from the `ultp_ajax_request` event (action `ultp_adv_filter`).
 		let widgetBlockId = "";
 		let widgetBlock = parent.parents(".widget_block:first");
 		if (widgetBlock.length > 0) {
@@ -1265,22 +1320,23 @@
 		$(grids).each(function () {
 			const grid = $(this);
 
-			$.ajax({
+			ultpAjax({
 				url: ultp_data_frontend.ajax,
 				type: "POST",
-				data: {
-					action: "ultp_adv_filter",
+				nonce: ultp_data_frontend.security,
+				data: postsRequestData(
+					{
+						action: "ultp_adv_filter",
 
-					...filterData,
-					builder_id: builder,
-					blockId: blockId,
-					blockName: blockName,
-					postId: postId,
-					ultpUniqueIds: ultpUniqueIds || [],
-					ultpCurrentUniquePosts: ultpCurrentUniquePosts || [],
-					widgetBlockId: widgetBlockId,
-					wpnonce: ultp_data_frontend.security,
-				},
+						...filterData,
+						builder_id: builder,
+						blockId: blockId,
+						blockName: blockName,
+						postId: postId,
+						widgetBlockId: widgetBlockId,
+					},
+					parent,
+				),
 				beforeSend: function () {
 					grid.addClass("ultp-loading-active");
 				},
@@ -1327,7 +1383,12 @@
 							.replaceWith(response?.data?.filteredData?.pagination);
 					}
 
-					// Pagination Block Integration
+					// Lets other scripts react to the block being filtered. Nobody listens by default.
+					$(document).trigger("ultp_block_filtered", [
+						grid,
+						response.data.filteredData,
+					]);
+
 					if (response?.data?.filteredData?.pagination) {
 						pagis?.map((pagiClass) => {
 							let pagi = [];
@@ -1355,18 +1416,13 @@
 				},
 				complete: function () {
 					grid.removeClass("ultp-loading-active");
-					setSession(
-						"ultp_uniqueIds",
-						JSON.stringify(
-							parent.find(".ultp-current-unique-posts").data("ultp-unique-ids"),
-						),
-					);
+					postsLoaded(parent, "replace");
 				},
 				error: function (xhr) {
-					console.log(
-						"Error occured.please try again" +
-							xhr.statusText +
-							xhr.responseText,
+					console.error(
+						"PostX request failed. Please try again.",
+						xhr.statusText,
+						xhr.responseText,
 					);
 					grid.removeClass("ultp-loading-active");
 				},
@@ -1400,8 +1456,8 @@
 			}
 			selectedFilter.remove();
 
-			// Resetting search input
-			that.find(".ultp-filter-search input").val("");
+			// Add-on search boxes empty themselves on this event, before the fetch below.
+			that.trigger("ultp_filter_reset");
 
 			// Resetting filter buttons
 			that.find('.ultp-filter-button[data-is-active="true"]').each(function () {
@@ -1629,30 +1685,11 @@
 			fetchPostsWithFilter();
 		});
 
-		let searchTimeout;
-
-		function performSearch(isDebounce) {
-			clearTimeout(searchTimeout);
-			searchTimeout = isDebounce
-				? setTimeout(fetchPostsWithFilter, 500)
-				: fetchPostsWithFilter();
-		}
-
-		parent
-			.find(".ultp-filter-search input")
-			.off("input")
-			.on("input", function () {
-				performSearch(true);
-			});
-
-		parent.find(".ultp-filter-search input").on("keydown", function (e) {
-			if (e.key === "Enter") {
-				performSearch(false);
-			}
-		});
-
-		parent.find(".ultp-filter-search-icon").on("click", function () {
-			performSearch(false);
+		// An add-on's search box asks for a fetch by triggering `ultp_filter_request` on an element inside
+		// this grid's parent. The add-on debounces its input; this only fetches. The last filter block of
+		// the parent answers, as it did for the search input.
+		parent.off("ultp_filter_request").on("ultp_filter_request", function () {
+			fetchPostsWithFilter();
 		});
 	});
 
@@ -1688,69 +1725,13 @@
 			const iconrev = currentParents.data("iconrev");
 
 			let delay = 0;
-			if (["layout5", "layout6", "layout7"].includes(iconlay)) {
-				delay = iconlay == "layout7" ? 500 : 400;
-				const extraSize =
-					iconlay == "layout7"
-						? $(this).find(".ultp-dl-text").width()
-						: iconsize / 2;
-				if (lightMode) {
-					$(this)
-						.find(".ultp-dl-svg-con")
-						.css({
-							transform: `translateX(calc(${100 * (iconrev ? -1 : 1)}% ${
-								iconrev ? "-" : "+"
-							} ${extraSize}px))`,
-							transition: `transform ${delay / 1000}s ease`,
-						});
-					if (iconlay == "layout6") {
-						$(this)
-							.find(".ultp-dl-text")
-							.css({
-								transform: `translateX(calc(${100 * (iconrev ? 1 : -1)}% ${
-									iconrev ? "+" : "-"
-								} ${extraSize}px))`,
-								transition: `transform ${delay / 1000}s ease`,
-							});
-					} else if (iconlay == "layout7") {
-						$(this)
-							.find(".ultp-dl-text")
-							.css({
-								transform: `translateX(calc(${
-									(iconrev ? 1 : -1) * iconsize
-								}px))`,
-								transition: `transform ${delay / 1000}s ease`,
-							});
-					}
-				} else {
-					$(this)
-						.find(".ultp-dl-svg-con")
-						.css({
-							transform: `translateX(calc(${100 * (iconrev ? 1 : -1)}% ${
-								iconrev ? "+" : "-"
-							} ${extraSize}px))`,
-							transition: `transform ${delay / 1000}s ease`,
-						});
-					if (iconlay == "layout6") {
-						$(this)
-							.find(".ultp-dl-text")
-							.css({
-								transform: `translateX(calc(${100 * (iconrev ? -1 : 1)}% ${
-									iconrev ? "-" : "+"
-								} ${extraSize}px))`,
-								transition: `transform ${delay / 1000}s ease`,
-							});
-					} else if (iconlay == "layout7") {
-						$(this)
-							.find(".ultp-dl-text")
-							.css({
-								transform: `translateX(calc(${
-									(iconrev ? -1 : 1) * iconsize
-								}px))`,
-								transition: `transform ${delay / 1000}s ease`,
-							});
-					}
-				}
+			// A layout that animates the switch (PostX Pro) registers a function that does it and
+			// returns the delay in milliseconds.
+			const animate = window.ultpDarkLightAnimations
+				? window.ultpDarkLightAnimations[iconlay]
+				: null;
+			if (typeof animate === "function") {
+				delay = animate($(this), { lightMode, iconsize, iconrev }) || 0;
 			}
 			setCookie("ultplocalDLMode", lightMode ? "ultpdark" : "ultplight", 60);
 			setTimeout(() => {
@@ -1814,22 +1795,6 @@
 		document.cookie = cookieName + "=" + cookieValue + ";" + expiresAt + ";";
 	}
 
-	/**************    get registered cookie      **************/
-	function getCookie(cookieName) {
-		let c_name = cookieName + "=";
-		let c_array = document.cookie.split(";");
-		for (let i = 0; i < c_array.length; i++) {
-			let item = c_array[i];
-			while (item.charAt(0) == " ") {
-				item = item.substring(1);
-			}
-			if (item.indexOf(c_name) == 0) {
-				return item.substring(c_name.length, item.length);
-			}
-		}
-		return "";
-	}
-
 	/************** handle dark light color swap      **************/
 	function handleDarkLight() {
 		if (
@@ -1885,28 +1850,23 @@
 		}
 	}
 
-	function handleDailyMotion() {
-		$(
-			".ultp-video-modal .ultp-video-modal__content .ultp-video-wrapper > iframe",
-		).each(function () {
-			const that = $(this);
-			const videoSrc = that.attr("src");
-			if (
-				videoSrc &&
-				videoSrc.includes("dailymotion.com/player") &&
-				videoSrc[videoSrc.length - 1] == "&"
-			) {
-				that.attr(
-					"src",
-					videoSrc.slice(0, videoSrc.length - 1) + "?autoplay=0",
-				);
-			}
-		});
-	}
-	if (isFront) {
-		handleDailyMotion();
+	// Posts were added or replaced by an AJAX request. Other scripts listen to fix up the new markup.
+	function contentUpdated() {
+		$(document).trigger("ultp_content_updated");
 	}
 
+	// The data of a request for a block's posts. Other scripts may add fields to `data` from the
+	// `ultp_ajax_request` event; `scope` is the element of the block the request is for.
+	function postsRequestData(data, scope) {
+		$(document).trigger("ultp_ajax_request", [data, scope]);
+		return data;
+	}
+
+	// A request put posts into `scope`. `mode` is "replace" or "append" (posts added after the
+	// ones already shown). Nobody listens by default.
+	function postsLoaded(scope, mode) {
+		$(document).trigger("ultp_posts_loaded", [scope, mode]);
+	}
 	// /*************************************
 	//      Tab Block
 	//   *************************************/
@@ -1939,4 +1899,12 @@
 	// 		)
 	// 		.addClass("pt-active");
 	// }
+
+	// Helpers for add-on front-end scripts. Keep the names and the arguments: other scripts use them.
+	window.ultpFrontendApi = Object.assign(window.ultpFrontendApi || {}, {
+		level: 1,
+		setSession, // Store a value in sessionStorage (skipped when undefined)
+		getUltpNonce, // Get Nonce
+		paginationAjaxCall, // Pagination API Call Function
+	});
 })(jQuery);

@@ -1,5 +1,9 @@
 @import "../../../user-registration/assets/css/variables/variables";
 
+a {
+	cursor: pointer;
+}
+
 .user-registration-page {
 	.swal2-title {
 		color: $gray_base;
@@ -101,5 +105,20 @@ input[type=range]::-webkit-slider-thumb {
 .ur-form-grid {
 	.form-row {
 		margin-bottom: 0;
+	}
+}
+
+// Form with size Extra Large
+.user-registration-modal {
+	&__content.user-registration-modal__content--xl {
+		@media (min-width: 1200px) {
+			width: 1140px;
+		}
+	}
+
+	&__content.user-registration-modal__content--lg {
+		@media (min-width: 992px) {
+			width: 800px;
+		}
 	}
 }

@@ -2,15 +2,15 @@
 
 namespace WP_STATISTICS;
 
+if (!defined('ABSPATH')) exit; // Exit if accessed directly
+
 use Exception;
 use WP_Statistics\Components\Singleton;
 use WP_Statistics\Service\Analytics\VisitorProfile;
 use WP_Statistics\Service\Integrations\IntegrationHelper;
-use WP_Statistics\Traits\ErrorLoggerTrait;
 
 class Hits extends Singleton
 {
-    use ErrorLoggerTrait;
 
     /**
      * Rest-APi Hit Record Params Key
@@ -18,6 +18,16 @@ class Hits extends Singleton
      * @var string
      */
     public static $rest_hits_key = 'wp_statistics_hit';
+
+    /**
+     * Request key that marks a hit as a Tracker Debugger test.
+     *
+     * A test hit goes through the same signature and parameter checks as a
+     * real visit, but it is not recorded.
+     *
+     * @var string
+     */
+    public static $debugger_test_key = 'wp_statistics_debugger_test';
 
     /**
      * Rest-Api Hit Data
@@ -34,7 +44,15 @@ class Hits extends Singleton
     public function __construct()
     {
 
-        // Sanitize Hit Data if Has Rest-Api Process
+        // Sanitize Hit Data if Has Rest-Api Process.
+        //
+        // The client-data filters are installed here, but whether the
+        // client-supplied page identity is actually trusted is decided at record
+        // time inside the filter callbacks (set_current_page / set_page_uri),
+        // where the signature is verified. Deciding it here would be too early:
+        // the constructor runs on plugins_loaded, before a theme/init-registered
+        // wp_statistics_request_signature_enabled filter is in effect, so an
+        // early signature check could wrongly discard a legitimate page.
         if (self::is_rest_hit()) {
 
             // Get Hit Data
@@ -63,12 +81,20 @@ class Hits extends Singleton
      */
     public function set_current_page($current_page)
     {
+        // Only trust client-supplied page identity when the request carries a
+        // valid signature. Verified here, at record time, so a late-registered
+        // wp_statistics_request_signature_enabled filter is honoured and an
+        // unsigned/spoofed request cannot inject a page identity.
+        if (!Helper::verifyHitSignature()) {
+            return $current_page;
+        }
+
         /**
          * Filter to resolve page type and ID from URL for SPA tracking.
          *
          * @param string $pageUri The page URI (decoded)
          */
-        $pageUri  = isset($this->rest_hits->page_uri) ? base64_decode($this->rest_hits->page_uri) : '';
+        $pageUri  = (isset($this->rest_hits->page_uri) && is_string($this->rest_hits->page_uri)) ? sanitize_url(base64_decode($this->rest_hits->page_uri)) : '';
         $resolved = apply_filters('wp_statistics_resolve_page_from_uri', $pageUri);
 
         if (is_array($resolved) && isset($resolved['type']) && $resolved['type'] !== 'unknown') {
@@ -99,7 +125,13 @@ class Hits extends Singleton
      */
     public function set_page_uri($page_uri)
     {
-        return isset($this->rest_hits->page_uri) ? base64_decode($this->rest_hits->page_uri) : $page_uri;
+        // Only trust the client-supplied page URI when the request is signed
+        // (verified at record time, mirroring set_current_page).
+        if (!Helper::verifyHitSignature()) {
+            return $page_uri;
+        }
+
+        return (isset($this->rest_hits->page_uri) && is_string($this->rest_hits->page_uri)) ? sanitize_url(base64_decode($this->rest_hits->page_uri)) : $page_uri;
     }
 
     /**
@@ -117,6 +149,16 @@ class Hits extends Singleton
         }
 
         return $userId;
+    }
+
+    /**
+     * Whether the current hit request is a Tracker Debugger test.
+     *
+     * @return bool
+     */
+    public static function isDebuggerTestHit()
+    {
+        return !empty($_REQUEST[self::$debugger_test_key]); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
     }
 
     /**
@@ -170,8 +212,8 @@ class Hits extends Singleton
          */
         if ($exclusion['exclusion_match'] === true) {
             Exclusion::record($exclusion);
-            self::errorListener();
 
+            // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- internal exception, message is not rendered to HTML
             throw new Exception($exclusion['exclusion_reason'], 200);
         }
 
@@ -198,8 +240,6 @@ class Hits extends Singleton
             Visitor::save_visitors_relationships($pageId, $visitorId);
         }
 
-        self::errorListener();
-
         return $exclusion;
     }
 
@@ -214,7 +254,8 @@ class Hits extends Singleton
             try {
                 self::record();
             } catch (Exception $e) {
-                self::errorListener();
+                // An exclusion ends the hit with an exception, and so can a failed write. The hit is
+                // simply not recorded; WordPress's debug log has any PHP error behind it.
             }
         }
     }
@@ -231,6 +272,12 @@ class Hits extends Singleton
                 return;
             }
 
+            // WordPress 7.2+ redirects a "random post" request right after this hook, and the
+            // destination records the view. With no post to pick it stays a 404, which is recorded.
+            if (function_exists('wp_is_random_content_query') && !is_404() && wp_is_random_content_query($GLOBALS['wp_the_query'])) {
+                return;
+            }
+
             $isConsentGiven     = IntegrationHelper::isConsentGiven();
             $trackAnonymously   = IntegrationHelper::shouldTrackAnonymously();
 
@@ -239,7 +286,8 @@ class Hits extends Singleton
             }
 
         } catch (Exception $e) {
-            self::errorListener();
+            // An exclusion ends the hit with an exception, and so can a failed write. The hit is
+            // simply not recorded; WordPress's debug log has any PHP error behind it.
         }
     }
 }

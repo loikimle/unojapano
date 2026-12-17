@@ -72,10 +72,15 @@ class UR_Form_Field_Profile_Picture extends UR_Form_Field {
 	 * Get registered admin fields
 	 */
 	public function get_registered_admin_fields() {
+		if ( ! extension_loaded( 'gd' ) ) {
+			$ur_gd_extension_class = 'ur-field-requirements-needed';
+		} else {
+			$ur_gd_extension_class = '';
+		}
 
 		return '<li id="' . $this->id . '_list "
 
-				class="ur-registered-item draggable"
+				class="ur-registered-item draggable ' . $ur_gd_extension_class . '"
 
                 data-field-id="' . $this->id . '"><span class="' . $this->registered_fields_config['icon'] . '"></span>' . $this->registered_fields_config['label'] . '</li>';
 	}
@@ -91,19 +96,11 @@ class UR_Form_Field_Profile_Picture extends UR_Form_Field {
 	public function validation( $single_form_field, $form_data, $filter_hook, $form_id ) {
 		$field_name       = isset( $single_form_field->general_setting->field_name ) ? $single_form_field->general_setting->field_name : '';
 		$urcl_hide_fields = isset( $_POST['urcl_hide_fields'] ) ? (array) json_decode( stripslashes( $_POST['urcl_hide_fields'] ), true ) : array();
-		$required             = isset( $single_form_field->general_setting->required ) ? $single_form_field->general_setting->required : 'no';
-		$field_label          = isset( $form_data->label ) ? $form_data->label : '';
-		$value                = ( isset( $form_data->value ) && wp_http_validate_url( $form_data->value ) ) ? $form_data->value : '';
+		$required         = isset( $single_form_field->general_setting->required ) ? $single_form_field->general_setting->required : 'no';
+		$field_label      = isset( $form_data->label ) ? $form_data->label : '';
+		$value            = isset( $form_data->value ) ? $form_data->value : '';
 
-		if ( 'yes' == $required && empty( $value ) && ! in_array( $field_name, $urcl_hide_fields, true ) ) {
-			add_filter(
-				$filter_hook,
-				function ( $msg ) use ( $field_label ) {
-					/* translators: %1$s - Field Label */
-					return sprintf( __( '%1$s is required.', 'user-registration' ), $field_label );
-				}
-			);
-		}
+		// Do some Validation here.
 	}
 }
 

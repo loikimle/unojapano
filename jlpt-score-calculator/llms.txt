@@ -1,0 +1,68 @@
+# JLPT Score Calculator
+
+> Free JLPT score calculator and JLPT score estimator by Uno Japano. Estimate scaled JLPT scores for N1–N5 from raw correct answers.
+
+This page helps learners calculate an unofficial JLPT score estimate, check pass marks, review section scores, and see a reference CEFR level.
+
+## Primary page
+
+- [JLPT Score Calculator](https://unojapano.com/jlpt-score-calculator/): Estimate JLPT score for N1, N2, N3, N4, and N5. Enter correct answers by section, calculate estimated scaled scores, and compare against official pass criteria.
+
+## Key facts
+
+- Tool type: free online JLPT Score Calculator / JLPT score estimator
+- Levels: N1, N2, N3, N4, N5
+- Input: exam session + raw correct answers per section/mondai
+- Output: estimated section scores, total JLPT score, pass/fail, uncertainty, CEFR reference when passed
+- Overall pass marks (total / max 180): N1 100, N2 90, N3 95, N4 90, N5 80 (sectional minimums also required)
+- Disclaimer: unofficial estimate only; official JLPT scoring uses Item Response Theory and may differ; not affiliated with official JLPT organizers
+
+## Level pages: pass marks by level (scaled score, max 180)
+
+- [JLPT N1 Score Calculator](https://unojapano.com/jlpt-score-calculator/n1/): To pass JLPT N1, you need at least 100/180 overall, plus at least 19/60 in Language Knowledge (vocabulary and grammar), 19/60 in Reading, and 19/60 in Listening.
+- [JLPT N2 Score Calculator](https://unojapano.com/jlpt-score-calculator/n2/): To pass JLPT N2, you need at least 90/180 overall, plus at least 19/60 in Language Knowledge (vocabulary and grammar), 19/60 in Reading, and 19/60 in Listening.
+- [JLPT N3 Score Calculator](https://unojapano.com/jlpt-score-calculator/n3/): To pass JLPT N3, you need at least 95/180 overall, plus at least 19/60 in Language Knowledge (vocabulary and grammar), 19/60 in Reading, and 19/60 in Listening.
+- [JLPT N4 Score Calculator](https://unojapano.com/jlpt-score-calculator/n4/): To pass JLPT N4, you need at least 90/180 overall, plus at least 38/120 in Language Knowledge (vocabulary, grammar) and Reading, and 19/60 in Listening.
+- [JLPT N5 Score Calculator](https://unojapano.com/jlpt-score-calculator/n5/): To pass JLPT N5, you need at least 80/180 overall, plus at least 38/120 in Language Knowledge (vocabulary, grammar) and Reading, and 19/60 in Listening.
+
+## How to use
+
+1. Select JLPT level (N1–N5)
+2. Choose the exam session
+3. Enter correct answers for each section/mondai
+4. Calculate to get the JLPT score estimate
+
+## FAQ
+
+### How accurate is this JLPT score calculator?
+
+This tool provides an unofficial estimate based on your raw correct answers and published reference data. Official JLPT scaled scores use Item Response Theory and individual answer patterns, so your actual score may differ.
+
+### What score do I need to pass the JLPT?
+
+You must meet the overall pass mark and every sectional minimum. For N1–N3, Language Knowledge, Reading, and Listening each have separate requirements. For N4–N5, Language Knowledge + Reading and Listening are combined into two sections.
+
+### Can I convert raw scores to my official JLPT score?
+
+No. Official JLPT scoring applies Item Response Theory to each test taker's answer pattern. A simple raw-to-scaled conversion cannot reproduce the exact official score.
+
+### What CEFR level corresponds to my JLPT score?
+
+Published reference ranges indicate an approximate CEFR level from A1 to C1 based on your JLPT level and total score. The estimated CEFR level is shown only when you pass and is provided for reference purposes only.
+
+### How do I calculate my JLPT score for N1–N5?
+
+Select your JLPT level (N1, N2, N3, N4, or N5), choose the exam session, enter correct answers for each section, then calculate. This JLPT score estimator converts raw scores into an estimated scaled JLPT score and shows pass criteria for that level.
+
+## Locale pages
+
+- [en](https://unojapano.com/jlpt-score-calculator/): JLPT Score Calculator (en); level pages: https://unojapano.com/jlpt-score-calculator/n1/, https://unojapano.com/jlpt-score-calculator/n2/, https://unojapano.com/jlpt-score-calculator/n3/, https://unojapano.com/jlpt-score-calculator/n4/, https://unojapano.com/jlpt-score-calculator/n5/
+- [ja](https://unojapano.com/jlpt-score-calculator/ja/): JLPT Score Calculator (ja); level pages: https://unojapano.com/jlpt-score-calculator/ja/n1/, https://unojapano.com/jlpt-score-calculator/ja/n2/, https://unojapano.com/jlpt-score-calculator/ja/n3/, https://unojapano.com/jlpt-score-calculator/ja/n4/, https://unojapano.com/jlpt-score-calculator/ja/n5/
+- [vi](https://unojapano.com/jlpt-score-calculator/vi/): JLPT Score Calculator (vi); level pages: https://unojapano.com/jlpt-score-calculator/vi/n1/, https://unojapano.com/jlpt-score-calculator/vi/n2/, https://unojapano.com/jlpt-score-calculator/vi/n3/, https://unojapano.com/jlpt-score-calculator/vi/n4/, https://unojapano.com/jlpt-score-calculator/vi/n5/
+- [id](https://unojapano.com/jlpt-score-calculator/id/): JLPT Score Calculator (id); level pages: https://unojapano.com/jlpt-score-calculator/id/n1/, https://unojapano.com/jlpt-score-calculator/id/n2/, https://unojapano.com/jlpt-score-calculator/id/n3/, https://unojapano.com/jlpt-score-calculator/id/n4/, https://unojapano.com/jlpt-score-calculator/id/n5/
+- [hi](https://unojapano.com/jlpt-score-calculator/hi/): JLPT Score Calculator (hi); level pages: https://unojapano.com/jlpt-score-calculator/hi/n1/, https://unojapano.com/jlpt-score-calculator/hi/n2/, https://unojapano.com/jlpt-score-calculator/hi/n3/, https://unojapano.com/jlpt-score-calculator/hi/n4/, https://unojapano.com/jlpt-score-calculator/hi/n5/
+- [ko](https://unojapano.com/jlpt-score-calculator/ko/): JLPT Score Calculator (ko); level pages: https://unojapano.com/jlpt-score-calculator/ko/n1/, https://unojapano.com/jlpt-score-calculator/ko/n2/, https://unojapano.com/jlpt-score-calculator/ko/n3/, https://unojapano.com/jlpt-score-calculator/ko/n4/, https://unojapano.com/jlpt-score-calculator/ko/n5/
+- [zh](https://unojapano.com/jlpt-score-calculator/zh/): JLPT Score Calculator (zh); level pages: https://unojapano.com/jlpt-score-calculator/zh/n1/, https://unojapano.com/jlpt-score-calculator/zh/n2/, https://unojapano.com/jlpt-score-calculator/zh/n3/, https://unojapano.com/jlpt-score-calculator/zh/n4/, https://unojapano.com/jlpt-score-calculator/zh/n5/
+- [ru](https://unojapano.com/jlpt-score-calculator/ru/): JLPT Score Calculator (ru); level pages: https://unojapano.com/jlpt-score-calculator/ru/n1/, https://unojapano.com/jlpt-score-calculator/ru/n2/, https://unojapano.com/jlpt-score-calculator/ru/n3/, https://unojapano.com/jlpt-score-calculator/ru/n4/, https://unojapano.com/jlpt-score-calculator/ru/n5/
+
+Last updated: 2026-12-06

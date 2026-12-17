@@ -226,17 +226,44 @@ if ( ! class_exists( 'URCMA_Items' ) ) {
 				);
 			}
 
+			$privacy_tab_enable = get_option( 'user_registration_enable_privacy_tab', 'no' );
+			if ( ur_string_to_bool( $privacy_tab_enable ) && defined( 'UR_PRO_ACTIVE' ) ) {
+				$endpoints['user-privacy'] = array(
+					'slug'    => 'user-privacy',
+					'active'  => true,
+					'label'   => __( 'Privacy', 'user-registration-customize-my-account' ),
+					'icon'    => 'lock',
+					'content' => '',
+				);
+			}
+
 			/**
 			 * Added User Registration Payments support
 			 *
 			 * @since 1.0.1
 			 */
-			if ( class_exists( 'User_Registration_Payments' ) ) {
+			if ( ur_pro_is_paypal_activated() || is_plugin_active( 'user-registration-stripe/user-registration-stripe.php' )  ) {
 				$endpoints['payment'] = array(
 					'slug'    => 'payment',
 					'active'  => true,
 					'label'   => __( 'Payment Details', 'user-registration-customize-my-account' ),
 					'icon'    => 'money',
+					'content' => '',
+				);
+			}
+
+			/**
+			 * Added User Registration Private Notes support
+			 *
+			 * @since 1.0.1
+			 */
+			if ( function_exists( 'user_registration_private_notes' ) ) {
+
+				$endpoints['private-notes'] = array(
+					'slug'    => 'private-notes',
+					'active'  => true,
+					'label'   => __( 'Private Notes', 'user-registration-customize-my-account' ),
+					'icon'    => 'envelope',
 					'content' => '',
 				);
 			}
@@ -258,10 +285,8 @@ if ( ! class_exists( 'URCMA_Items' ) ) {
 						'icon'    => 'trash-o',
 						'content' => '',
 					);
-				} else {
-					if ( isset( $endpoints['delete-account'] ) ) {
+				} elseif ( isset( $endpoints['delete-account'] ) ) {
 						unset( $endpoints['delete-account'] );
-					}
 				}
 			}
 
@@ -349,6 +374,8 @@ if ( ! class_exists( 'URCMA_Items' ) ) {
 					$this->_items[ $id ] = array();
 
 					$options = get_option( 'urcma_endpoint_' . $id, array() );
+
+					$options['slug'] = isset( $options['slug'] ) ? ur_string_translation( 0, 'user_registration_' . $options['slug'] . '_slug', $options['slug'] ) : '';
 
 					empty( $field_option['type'] ) && $field_option['type'] = 'endpoint';
 					$options_default                                        = call_user_func( "urcma_get_default_{$field_option['type']}_options", $id );

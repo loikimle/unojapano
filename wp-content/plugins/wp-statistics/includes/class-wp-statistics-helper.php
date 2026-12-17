@@ -18,10 +18,17 @@ class Helper
     /**
      * Returns an array of site id's
      *
+     * On a single site, get_sites() is not loaded (it lives in ms-site.php),
+     * so the current site is the only one.
+     *
      * @return array
      */
     public static function get_wp_sites_list()
     {
+        if (!is_multisite()) {
+            return array(get_current_blog_id());
+        }
+
         $site_list = array();
         $sites     = get_sites();
         foreach ($sites as $site) {
@@ -632,12 +639,15 @@ class Helper
     /**
      * Remove Query String From Url
      *
-     * @param $url
-     * @return bool|string
+     * @param string $url
+     * @return string The URL without its query string; the URL itself when it has none.
      */
     public static function RemoveQueryStringUrl($url)
     {
-        return substr($url, 0, strrpos($url, "?"));
+        $url = (string) $url;
+        $pos = strpos($url, '?');
+
+        return $pos === false ? $url : substr($url, 0, $pos);
     }
 
     /**
@@ -818,10 +828,15 @@ class Helper
      */
     public static function send_mail($to, $subject, $content, $email_template = true, $args = array())
     {
+        // Alerts pass is_report false: they keep the core layout and skip the report add-ons (custom layout, PDF).
+        $isReport = !isset($args['is_report']) || !empty($args['is_report']);
+
         // Email Template
         if ($email_template) {
             $email_template = WP_STATISTICS_DIR . 'includes/admin/templates/emails/layout.php';
-            $email_template = apply_filters('wp_statistics_email_template_layout', $email_template);
+            if ($isReport) {
+                $email_template = apply_filters('wp_statistics_email_template_layout', $email_template);
+            }
             $email_template = wp_normalize_path($email_template);
         }
 
@@ -838,7 +853,7 @@ class Helper
             } else {
                 $report_date = sprintf(
                 // translators: 1: Report start date - 2: Report end date.
-                    __('%s - %s', 'wp-statistics'),
+                    __('%1$s - %2$s', 'wp-statistics'),
                     esc_html(date_i18n(get_option('date_format', 'j F Y'), strtotime($schedule['start']))),
                     esc_html(date_i18n(get_option('date_format', 'j F Y'), strtotime($schedule['end'])))
                 );
@@ -894,14 +909,24 @@ class Helper
          */
         try {
 
-            WP_Statistics_Mail::init()
-                ->setTo($to)
-                ->setSubject($subject)
-                ->setBody($content)
-                ->setTemplate($email_template, $arg)
-                ->send();
+            $noAttachments = '__return_empty_array';
+            if (!$isReport) {
+                add_filter('wp_statistics_mail_attachments', $noAttachments, PHP_INT_MAX);
+            }
 
-            return true;
+            try {
+                // wp_mail()'s own answer, so callers know when the email was not sent.
+                return (bool)WP_Statistics_Mail::init()
+                    ->setTo($to)
+                    ->setSubject($subject)
+                    ->setBody($content)
+                    ->setTemplate($email_template, $arg)
+                    ->send();
+            } finally {
+                if (!$isReport) {
+                    remove_filter('wp_statistics_mail_attachments', $noAttachments, PHP_INT_MAX);
+                }
+            }
 
         } catch (Exception $e) {
             \WP_Statistics::log($e->getMessage(), 'error');
@@ -1064,7 +1089,7 @@ class Helper
                 break;
             case 'week-ex-today':
                 // Week, excluding today
-                $fromDate = date('Y-m-d', strtotime('-1 week'));
+                $fromDate = gmdate('Y-m-d', strtotime('-1 week'));
                 $toDate   = TimeZone::getTimeAgo(1, 'Y-m-d');
                 $where    = "`$field` BETWEEN '{$fromDate}' AND '{$toDate}'";
                 break;
@@ -1073,7 +1098,7 @@ class Helper
                 $where = $field_sql(-13);
                 break;
             case 'two-weeks-ex-today':
-                $fromDate = date('Y-m-d', strtotime('-2 week'));
+                $fromDate = gmdate('Y-m-d', strtotime('-2 week'));
                 $toDate   = TimeZone::getTimeAgo(1, 'Y-m-d');
                 $where    = "`$field` BETWEEN '{$fromDate}' AND '{$toDate}'";
                 break;
@@ -1100,7 +1125,7 @@ class Helper
                 break;
             case 'month-ex-today':
                 // Month, excluding today
-                $fromDate = date('Y-m-d', strtotime('-30 days'));
+                $fromDate = gmdate('Y-m-d', strtotime('-30 days'));
                 $toDate   = TimeZone::getTimeAgo(1, 'Y-m-d');
                 $where    = "`$field` BETWEEN '{$fromDate}' AND '{$toDate}'";
                 break;
@@ -1129,7 +1154,7 @@ class Helper
                 break;
             case 'year-ex-today':
                 // Year, excluding today
-                $fromDate = date('Y-m-d', strtotime('-1 year'));
+                $fromDate = gmdate('Y-m-d', strtotime('-1 year'));
                 $toDate   = TimeZone::getTimeAgo(1, 'Y-m-d');
                 $where    = "`$field` BETWEEN '{$fromDate}' AND '{$toDate}'";
                 break;
@@ -1461,8 +1486,8 @@ class Helper
 
     public static function getRequestUri()
     {
-        if (self::is_rest_request() and isset($_REQUEST['page_uri'])) {
-            return base64_decode($_REQUEST['page_uri']);
+        if (self::is_rest_request() and isset($_REQUEST['page_uri']) and is_string($_REQUEST['page_uri'])) {
+            return sanitize_url(base64_decode($_REQUEST['page_uri']));
         }
 
         return sanitize_url(wp_unslash($_SERVER['REQUEST_URI']));
@@ -1507,6 +1532,11 @@ class Helper
         }
 
         $memoryLimit = ini_get('memory_limit');
+
+        // -1 (or an empty value) means no limit.
+        if ($memoryLimit === false || $memoryLimit === '' || (int)$memoryLimit <= 0) {
+            return false;
+        }
 
         if (memory_get_peak_usage(true) > self::convertBytes($memoryLimit)) {
             return true;
@@ -1620,14 +1650,18 @@ class Helper
         $interval = $datetime1->diff($datetime2);
 
         if ($interval->y > 0) {
-            return _n('a year', sprintf('%d years', $interval->y), $interval->y, 'wp-statistics');
+            /* translators: %d: number of years. */
+            return sprintf(_n('%d year', '%d years', $interval->y, 'wp-statistics'), $interval->y);
         } elseif ($interval->m > 0) {
-            return _n('a month', sprintf('%d months', $interval->m), $interval->m, 'wp-statistics');
+            /* translators: %d: number of months. */
+            return sprintf(_n('%d month', '%d months', $interval->m, 'wp-statistics'), $interval->m);
         } elseif ($interval->d >= 7) {
             $weeks = floor($interval->d / 7);
-            return _n('a week', sprintf('%d weeks', $weeks), $weeks, 'wp-statistics');
+            /* translators: %d: number of weeks. */
+            return sprintf(_n('%d week', '%d weeks', $weeks, 'wp-statistics'), $weeks);
         } else {
-            return _n('a day', sprintf('%d days', $interval->d), $interval->d, 'wp-statistics');
+            /* translators: %d: number of days. */
+            return sprintf(_n('%d day', '%d days', $interval->d, 'wp-statistics'), $interval->d);
         }
     }
 
@@ -1706,72 +1740,158 @@ class Helper
         return wp_normalize_path($pluginDir . '/' . $pluginName);
     }
 
+    /**
+     * Returns a random tip to display in the weekly report email.
+     *
+     * Only the plain text of each tip is translatable. The surrounding HTML (link,
+     * arrow image, spacing) is built here so translators never see markup.
+     *
+     * @return array{title: string, content: string} Tip title and its HTML content.
+     */
     public static function getReportEmailTip()
     {
         $is_rtl             = is_rtl();
         $text_align         = $is_rtl ? 'right' : 'left';
         $text_align_reverse = $is_rtl ? 'left' : 'right';
-        $tips               = [
+        $arrow_url          = esc_url(WP_STATISTICS_URL . '/assets/images/mail/arrow-blue-' . $text_align_reverse . '.png');
+
+        // Builds the tip body: escaped text, then an optional "read more" link block.
+        $build = static function ($text, $path = '', $label = '', $lead = '') use ($arrow_url, $text_align) {
+            if ($path === '') {
+                return esc_html($text);
+            }
+
+            $link = '<a href="' . esc_url('https://wp-statistics.com/' . $path) . '" style="color:#5100FD;font-size:14px;line-height:16.41px;font-weight:500;border-bottom: 1px solid #5100FD;text-decoration: none">'
+                . esc_html($label)
+                . ' <img src="' . $arrow_url . '" width="6.67" height="10.91" style="margin-' . $text_align . ':6px" alt=""></a>';
+
+            // The lead is a full sentence with a %s placeholder for the link, so translations can reorder it.
+            // str_replace instead of sprintf: a translation with a stray % or a missing %s must not break the email.
+            if ($lead !== '' && strpos($lead, '%s') !== false) {
+                $lead = str_replace('%s', $link, esc_html($lead));
+            } else {
+                $lead = $link;
+            }
+
+            return esc_html($text) . ' <div style="margin-top: 16px">' . $lead . '</div>';
+        };
+
+        $tips = [
             [
                 'title'   => __('Optimize Your Content Strategy', 'wp-statistics'),
-                'content' => sprintf(
-                    __('For maximum accuracy, enable the cache compatibility mode on your website and check your filtering settings. By following these steps, traffic data becomes more accurate. <div style="margin-top: 16px">For more details, read <a href="%1$s" style="color:#5100FD;font-size:14px;line-height:16.41px;font-weight:500;border-bottom: 1px solid #5100FD;text-decoration: none" target="_blank">%2$s <img width="6.67" height="10.91" style="margin-' . $text_align . ':6px" src="%3$s" alt=""></a></div>', 'wp-statistics'),
-                    'https://wp-statistics.com/resources/enhancing-data-accuracy/?utm_source=wp-statistics&utm_medium=email&utm_campaign=tips',
-                    'Enhancing Data Accuracy',
-                    esc_url(WP_STATISTICS_URL . '/assets/images/mail/arrow-blue-' . $text_align_reverse . '.png')
+                'content' => $build(
+                    __('For maximum accuracy, enable the cache compatibility mode on your website and check your filtering settings. By following these steps, traffic data becomes more accurate.', 'wp-statistics'),
+                    'resources/enhancing-data-accuracy/?utm_source=wp-statistics&utm_medium=email&utm_campaign=tips',
+                    __('Enhancing Data Accuracy', 'wp-statistics'),
+                    /* translators: %s: link to the resource, for example "Enhancing Data Accuracy". */
+                    __('For more details, read %s', 'wp-statistics')
                 ),
             ],
             [
                 'title'   => __('Optimize Your Data Accuracy', 'wp-statistics'),
-                'content' => __(sprintf('For maximum accuracy, enable the cache compatibility mode on your website and check your filtering settings. By following these steps, traffic data becomes more accurate. <div style="margin-top: 16px">For more details, read  <a href="https://wp-statistics.com/resources/enhancing-data-accuracy/?utm_source=wp-statistics&utm_medium=email&utm_campaign=tips" style="color:#5100FD;font-size:14px;line-height:16.41px;font-weight:500;border-bottom: 1px solid #5100FD;text-decoration: none" > %1$s. <img src="' . esc_url(WP_STATISTICS_URL . '/assets/images/mail/arrow-blue-' . $text_align_reverse . '.png') . '" width="6.67" height="10.91" style="margin-' . $text_align . ':6px" alt="Read more"></a></div>', 'Enhancing Data Accuracy '), 'wp-statistics'),
+                'content' => $build(
+                    __('For maximum accuracy, enable the cache compatibility mode on your website and check your filtering settings. By following these steps, traffic data becomes more accurate.', 'wp-statistics'),
+                    'resources/enhancing-data-accuracy/?utm_source=wp-statistics&utm_medium=email&utm_campaign=tips',
+                    __('Enhancing Data Accuracy', 'wp-statistics'),
+                    /* translators: %s: link to the resource, for example "Enhancing Data Accuracy". */
+                    __('For more details, read %s', 'wp-statistics')
+                ),
             ],
             [
                 'title'   => __('Keep the plugin up-to-date', 'wp-statistics'),
-                'content' => __('Ensure that your WP Statistics plugin is up-to-date in order to get the latest features and security improvements.', 'wp-statistics'),
+                'content' => $build(__('Ensure that your WP Statistics plugin is up-to-date in order to get the latest features and security improvements.', 'wp-statistics')),
             ],
             [
                 'title'   => __('Maintain Privacy Compliance', 'wp-statistics'),
-                'content' => __(sprintf('To ensure that your website complies with the latest privacy standards, use the Privacy Audit feature in WP Statistics. It provides actionable recommendations for improving your privacy compliance by assessing your WP Statistics\' current settings.<div style="margin-top: 16px"> For more information, refer to our <a href="https://wp-statistics.com/resources/privacy-audit/?utm_source=wp-statistics&utm_medium=email&utm_campaign=privacy" style="color:#5100FD;font-size:14px;line-height:16.41px;font-weight:500;border-bottom: 1px solid #5100FD;text-decoration: none">Privacy Audit Guide <img src="' . esc_url(WP_STATISTICS_URL . '/assets/images/mail/arrow-blue-' . $text_align_reverse . '.png') . '" width="6.67" height="10.91" style="margin-' . $text_align . ':6px" alt="Read more"></a></div>'), 'wp-statistics'),
+                'content' => $build(
+                    __('To ensure that your website complies with the latest privacy standards, use the Privacy Audit feature in WP Statistics. It provides actionable recommendations for improving your privacy compliance by assessing your WP Statistics\' current settings.', 'wp-statistics'),
+                    'resources/privacy-audit/?utm_source=wp-statistics&utm_medium=email&utm_campaign=privacy',
+                    __('Privacy Audit Guide', 'wp-statistics'),
+                    /* translators: %s: link to the resource, for example "Privacy Audit Guide". */
+                    __('For more information, refer to our %s', 'wp-statistics')
+                ),
             ],
             [
                 'title'   => __('WordPress Export and Erasure', 'wp-statistics'),
-                'content' => __(sprintf('If you record PII data with WP Statistics, use WordPress data export and erasure features to manage this information. This ensures compliance with privacy regulations like GDPR.<div style="margin-top: 16px"> For more details, see our <a href="https://wp-statistics.com/resources/compliant-with-wordpress-data-export-and-erasure/?utm_source=wp-statistics&utm_medium=email&utm_campaign=tips" style="color:#5100FD;font-size:14px;line-height:16.41px;font-weight:500;border-bottom: 1px solid #5100FD;text-decoration: none">Data Export and Erasure Guide <img src="' . esc_url(WP_STATISTICS_URL . '/assets/images/mail/arrow-blue-' . $text_align_reverse . '.png') . '" width="6.67" height="10.91" style="margin-' . $text_align . ':6px" alt="Read more"></a></div>'), 'wp-statistics'),
+                'content' => $build(
+                    __('If you record PII data with WP Statistics, use WordPress data export and erasure features to manage this information. This ensures compliance with privacy regulations like GDPR.', 'wp-statistics'),
+                    'resources/compliant-with-wordpress-data-export-and-erasure/?utm_source=wp-statistics&utm_medium=email&utm_campaign=tips',
+                    __('Data Export and Erasure Guide', 'wp-statistics'),
+                    /* translators: %s: link to the resource, for example "Data Export and Erasure Guide". */
+                    __('For more details, see our %s', 'wp-statistics')
+                ),
             ],
             [
                 'title'   => __('Track Links and Downloads', 'wp-statistics'),
-                'content' => __(sprintf('Track how users interact with your site\'s links and downloads using the Link and Download Tracker feature. You can use this information to improve content engagement and understand user behavior. <div style="margin-top: 16px"><a href="https://wp-statistics.com/add-ons/wp-statistics-data-plus/?utm_source=wp-statistics&utm_medium=email&utm_campaign=dp" style="color:#5100FD;font-size:14px;line-height:16.41px;font-weight:500;border-bottom: 1px solid #5100FD;text-decoration: none">Read more <img src="' . esc_url(WP_STATISTICS_URL . '/assets/images/mail/arrow-blue-' . $text_align_reverse . '.png') . '" width="6.67" height="10.91" style=" margin-' . $text_align . ':6px" alt="Read more"></a></div>'), 'wp-statistics'),
+                'content' => $build(
+                    __('Track how users interact with your site\'s links and downloads using the Link and Download Tracker feature. You can use this information to improve content engagement and understand user behavior.', 'wp-statistics'),
+                    'add-ons/wp-statistics-data-plus/?utm_source=wp-statistics&utm_medium=email&utm_campaign=dp',
+                    __('Read more', 'wp-statistics')
+                ),
             ],
             [
                 'title'   => __('Advanced Filtering', 'wp-statistics'),
-                'content' => __(sprintf('Analyze specific query parameters, including UTM tags, for each piece of content. Tracking marketing campaigns and engagement allows you to refine your strategies and maximize their impact. <div style="margin-top: 16px"><a href="https://wp-statistics.com/add-ons/wp-statistics-data-plus/?utm_source=wp-statistics&utm_medium=email&utm_campaign=dp" style="color:#5100FD;font-size:14px;line-height:16.41px;font-weight:500;border-bottom: 1px solid #5100FD;text-decoration: none">Read more <img src="' . esc_url(WP_STATISTICS_URL . '/assets/images/mail/arrow-blue-' . $text_align_reverse . '.png') . '" width="6.67" height="10.91" style="margin-' . $text_align . ':6px" alt="Read more"></a></div>'), 'wp-statistics'),
+                'content' => $build(
+                    __('Analyze specific query parameters, including UTM tags, for each piece of content. Tracking marketing campaigns and engagement allows you to refine your strategies and maximize their impact.', 'wp-statistics'),
+                    'add-ons/wp-statistics-data-plus/?utm_source=wp-statistics&utm_medium=email&utm_campaign=dp',
+                    __('Read more', 'wp-statistics')
+                ),
             ],
             [
                 'title'   => __('Weekly Performance Overview', 'wp-statistics'),
-                'content' => __(sprintf('On the Overview page, the Weekly Performance Overview widget provides a quick snapshot of your main metrics. You can analyze traffic changes, identify trends, and make data-driven decisions to improve your site\'s performance with this feature. <div style="margin-top: 16px"><a href="https://wp-statistics.com/add-ons/wp-statistics-data-plus/?utm_source=wp-statistics&utm_medium=email&utm_campaign=dp" style="color:#5100FD;font-size:14px;line-height:16.41px;font-weight:500;border-bottom: 1px solid #5100FD;text-decoration: none">Read more <img src="' . esc_url(WP_STATISTICS_URL . '/assets/images/mail/arrow-blue-' . $text_align_reverse . '.png') . '" width="6.67" height="10.91" style="margin-' . $text_align . ':6px" alt="Read more"></a></div>'), 'wp-statistics'),
+                'content' => $build(
+                    __('On the Overview page, the Weekly Performance Overview widget provides a quick snapshot of your main metrics. You can analyze traffic changes, identify trends, and make data-driven decisions to improve your site\'s performance with this feature.', 'wp-statistics'),
+                    'add-ons/wp-statistics-data-plus/?utm_source=wp-statistics&utm_medium=email&utm_campaign=dp',
+                    __('Read more', 'wp-statistics')
+                ),
             ],
             [
                 'title'   => __('Traffic by Hour Widget', 'wp-statistics'),
-                'content' => __(sprintf('On the Overview page, the Traffic by Hour widget displays visitor patterns by hour. Ensure maximum engagement and efficiency by optimizing server resources and scheduling content releases for peak visitor times. <div style="margin-top: 16px"><a href="https://wp-statistics.com/add-ons/wp-statistics-data-plus/?utm_source=wp-statistics&utm_medium=email&utm_campaign=dp" style="color:#5100FD;font-size:14px;line-height:16.41px;font-weight:500;border-bottom: 1px solid #5100FD;text-decoration: none">Read more <img src="' . esc_url(WP_STATISTICS_URL . '/assets/images/mail/arrow-blue-' . $text_align_reverse . '.png') . '" width="6.67" height="10.91" style="margin-' . $text_align . ':6px" alt="Read more"></a></div>'), 'wp-statistics'),
+                'content' => $build(
+                    __('On the Overview page, the Traffic by Hour widget displays visitor patterns by hour. Ensure maximum engagement and efficiency by optimizing server resources and scheduling content releases for peak visitor times.', 'wp-statistics'),
+                    'add-ons/wp-statistics-data-plus/?utm_source=wp-statistics&utm_medium=email&utm_campaign=dp',
+                    __('Read more', 'wp-statistics')
+                ),
             ],
             [
                 'title'   => __('Content-Specific Analytics', 'wp-statistics'),
-                'content' => __(sprintf('Analyze each piece of content in detail, including views, visitor locations, and online visitors. Based on user data, these insights can help you optimize content. <div style="margin-top: 16px"><a href="https://wp-statistics.com/add-ons/wp-statistics-data-plus/?utm_source=wp-statistics&utm_medium=email&utm_campaign=dp" style="color:#5100FD;font-size:14px;line-height:16.41px;font-weight:500;border-bottom: 1px solid #5100FD;text-decoration: none">Read more <img src="' . esc_url(WP_STATISTICS_URL . '/assets/images/mail/arrow-blue-' . $text_align_reverse . '.png') . '" width="6.67" height="10.91" style="margin-' . $text_align . ':6px" alt="Read more"></a></div>'), 'wp-statistics'),
+                'content' => $build(
+                    __('Analyze each piece of content in detail, including views, visitor locations, and online visitors. Based on user data, these insights can help you optimize content.', 'wp-statistics'),
+                    'add-ons/wp-statistics-data-plus/?utm_source=wp-statistics&utm_medium=email&utm_campaign=dp',
+                    __('Read more', 'wp-statistics')
+                ),
             ],
             [
                 'title'   => __('Custom Post Type Tracking', 'wp-statistics'),
-                'content' => __(sprintf('Track all custom post types as well as posts and pages. This ensures complete analytics across all content types on your site. <div style="margin-top: 16px"><a href="https://wp-statistics.com/add-ons/wp-statistics-data-plus/?utm_source=wp-statistics&utm_medium=email&utm_campaign=dp" style="color:#5100FD;font-size:14px;line-height:16.41px;font-weight:500;border-bottom: 1px solid #5100FD;text-decoration: none">Read more <img src="' . esc_url(WP_STATISTICS_URL . '/assets/images/mail/arrow-blue-' . $text_align_reverse . '.png') . '" width="6.67" height="10.91" style="margin-' . $text_align . ':6px" alt="Read more"></a></div>'), 'wp-statistics'),
+                'content' => $build(
+                    __('Track all custom post types as well as posts and pages. This ensures complete analytics across all content types on your site.', 'wp-statistics'),
+                    'add-ons/wp-statistics-data-plus/?utm_source=wp-statistics&utm_medium=email&utm_campaign=dp',
+                    __('Read more', 'wp-statistics')
+                ),
             ],
             [
                 'title'   => __('Custom Taxonomy Analytics', 'wp-statistics'),
-                'content' => __(sprintf('Track custom taxonomies along with default taxonomies like Categories and Tags to gain deeper insights into all taxonomies used on your site. <div style="margin-top: 16px"><a href="https://wp-statistics.com/add-ons/wp-statistics-data-plus/?utm_source=wp-statistics&utm_medium=email&utm_campaign=dp" style="color:#5100FD;font-size:14px;line-height:16.41px;font-weight:500;border-bottom: 1px solid #5100FD;text-decoration: none">Read more <img src="' . esc_url(WP_STATISTICS_URL . '/assets/images/mail/arrow-blue-' . $text_align_reverse . '.png') . '" width="6.67" height="10.91" style="margin-' . $text_align . ':6px" alt="Read more"></a></div>'), 'wp-statistics'),
+                'content' => $build(
+                    __('Track custom taxonomies along with default taxonomies like Categories and Tags to gain deeper insights into all taxonomies used on your site.', 'wp-statistics'),
+                    'add-ons/wp-statistics-data-plus/?utm_source=wp-statistics&utm_medium=email&utm_campaign=dp',
+                    __('Read more', 'wp-statistics')
+                ),
             ],
             [
                 'title'   => __('Real-Time Stats', 'wp-statistics'),
-                'content' => __(sprintf('Monitor your website\'s traffic and activity in real time. Your WordPress statistics are displayed instantly, so you don\'t need to refresh your page every time someone visits your blog. Watch your website\'s performance live. <div style="margin-top: 16px"><a href="https://wp-statistics.com/add-ons/wp-statistics-realtime-stats/?utm_source=wp-statistics&utm_medium=email&utm_campaign=realtime" style="color:#5100FD;font-size:14px;line-height:16.41px;font-weight:500;border-bottom: 1px solid #5100FD;text-decoration: none">Read more <img src="' . esc_url(WP_STATISTICS_URL . '/assets/images/mail/arrow-blue-' . $text_align_reverse . '.png') . '" width="6.67" height="10.91" style="margin-' . $text_align . ':6px" alt="Read more"></a></div>'), 'wp-statistics'),
+                'content' => $build(
+                    __('Monitor your website\'s traffic and activity in real time. Your WordPress statistics are displayed instantly, so you don\'t need to refresh your page every time someone visits your blog. Watch your website\'s performance live.', 'wp-statistics'),
+                    'add-ons/wp-statistics-realtime-stats/?utm_source=wp-statistics&utm_medium=email&utm_campaign=realtime',
+                    __('Read more', 'wp-statistics')
+                ),
             ],
             [
                 'title'   => __('Mini Chart', 'wp-statistics'),
-                'content' => __(sprintf('Track your content\'s performance with mini charts. Quick access to traffic data is provided by an admin bar. The chart type and color can be customized according to your preferences. Analyze your content\'s performance and make informed decisions to enhance its success. <div style="margin-top: 16px"><a href="https://wp-statistics.com/add-ons/wp-statistics-mini-chart/?utm_source=wp-statistics&utm_medium=email&utm_campaign=mini-chart" style="color:#5100FD;font-size:14px;line-height:16.41px;font-weight:500;border-bottom: 1px solid #5100FD;text-decoration: none">Read more <img src="' . esc_url(WP_STATISTICS_URL . '/assets/images/mail/arrow-blue-' . $text_align_reverse . '.png') . '" width="6.67" height="10.91" style="margin-' . $text_align . ':6px" alt=""></a></div>'), 'wp-statistics'),
+                'content' => $build(
+                    __('Track your content\'s performance with mini charts. Quick access to traffic data is provided by an admin bar. The chart type and color can be customized according to your preferences. Analyze your content\'s performance and make informed decisions to enhance its success.', 'wp-statistics'),
+                    'add-ons/wp-statistics-mini-chart/?utm_source=wp-statistics&utm_medium=email&utm_campaign=mini-chart',
+                    __('Read more', 'wp-statistics')
+                ),
             ],
         ];
 
@@ -1918,6 +2038,32 @@ class Helper
     }
 
     /**
+     * Verifies the hit request signature against the request data that is
+     * actually recorded.
+     *
+     * The signed payload is read from the same source ($_REQUEST) that the
+     * recording path uses, so the values that are authenticated are always the
+     * values that get stored. Reading the signed fields from a different source
+     * (for example WP_REST_Request::get_param(), which prefers a JSON body over
+     * the query string) would let a request be authenticated with one identity
+     * while a different identity is recorded.
+     *
+     * @return bool True when signatures are disabled or the signature is valid.
+     */
+    public static function verifyHitSignature()
+    {
+        if (!self::isRequestSignatureEnabled()) {
+            return true;
+        }
+
+        $signature  = (isset($_REQUEST['signature']) && is_string($_REQUEST['signature'])) ? wp_unslash($_REQUEST['signature']) : '';
+        $sourceType = (isset($_REQUEST['source_type']) && is_string($_REQUEST['source_type'])) ? wp_unslash($_REQUEST['source_type']) : '';
+        $sourceId   = isset($_REQUEST['source_id']) ? (int) $_REQUEST['source_id'] : 0;
+
+        return Signature::check([$sourceType, $sourceId], $signature);
+    }
+
+    /**
      * Generates a URL with the specified column as the `order_by` parameter and the current order as the `order` parameter.
      * @param string $orderBy The column name to sort by
      * @return string The generated URL.
@@ -2008,7 +2154,7 @@ class Helper
      */
     public static function validateHitRequest()
     {
-        $isValid = Request::validate([
+        $rules = [
             'page_uri'     => [
                 'required'        => true,
                 'nullable'        => true,
@@ -2034,7 +2180,18 @@ class Helper
                 'type'     => 'url',
                 'encoding' => 'base64'
             ],
-        ]);
+        ];
+
+        // Check each parameter on its own so the error can name the one that failed.
+        $invalidParam = null;
+        foreach ($rules as $param => $rule) {
+            if (!Request::validate([$param => $rule])) {
+                $invalidParam = $param;
+                break;
+            }
+        }
+
+        $isValid = $invalidParam === null;
 
         if (!$isValid) {
             /**
@@ -2045,7 +2202,8 @@ class Helper
              */
             do_action('wp_statistics_invalid_hit_request', $isValid, IP::getIP());
 
-            throw new ErrorException(esc_html__('Invalid hit/online request.', 'wp-statistics'));
+            /* translators: %s: Name of the request parameter that failed validation. */
+            throw new ErrorException(sprintf(esc_html__('Invalid hit/online request (%s).', 'wp-statistics'), esc_html($invalidParam)));
         }
 
         return true;
@@ -2054,7 +2212,7 @@ class Helper
     public static function checkUrlForParams($url, $params)
     {
         // Parse the URL and extract the query string
-        $queryString = parse_url($url, PHP_URL_QUERY);
+        $queryString = wp_parse_url($url, PHP_URL_QUERY);
 
         // If there's no query string, return false
         if (!$queryString) {
@@ -2256,13 +2414,26 @@ class Helper
         return $array;
     }
 
-    public static function getNoDataMessage($date = '')
+    /**
+     * Message for an empty card or table.
+     *
+     * "Data coming soon!" is only shown when the whole range starts today or later (nothing could
+     * have been recorded yet). A range that merely ends today ("Last 30 days") had its chance, so it
+     * gets "No data found for this date range.".
+     *
+     * @param string $date End date of the range (Y-m-d). Defaults to the active range.
+     * @param string $from Start date of the range (Y-m-d). Defaults to the active range when $date is empty.
+     * @return string
+     */
+    public static function getNoDataMessage($date = '', $from = '')
     {
         if (empty($date)) {
-            $date = DateRange::get()['to'];
+            $range = DateRange::get();
+            $date  = $range['to'] ?? '';
+            $from  = empty($from) ? ($range['from'] ?? '') : $from;
         }
 
-        $isFutureDate = DateTime::isTodayOrFutureDate($date);
+        $isFutureDate = DateTime::isTodayOrFutureDate(!empty($from) ? $from : $date);
 
         $message = esc_html__('No data found for this date range.', 'wp-statistics');
 
@@ -2271,6 +2442,32 @@ class Helper
         }
 
         return $message;
+    }
+
+    /**
+     * Short label for a date range, e.g. "Oct 23 - Nov 21, 2026" or "Nov 21, 2026".
+     *
+     * @param string $from Y-m-d
+     * @param string $to   Y-m-d
+     * @return string Empty string when the dates are not valid.
+     */
+    public static function formatDateRangeLabel($from, $to)
+    {
+        if (!DateTime::isValidDate($from) || !DateTime::isValidDate($to)) {
+            return '';
+        }
+
+        if ($from === $to) {
+            return date_i18n('M j, Y', strtotime($to));
+        }
+
+        $sameYear = substr($from, 0, 4) === substr($to, 0, 4);
+
+        return sprintf(
+            '%s - %s',
+            date_i18n($sameYear ? 'M j' : 'M j, Y', strtotime($from)),
+            date_i18n('M j, Y', strtotime($to))
+        );
     }
 
     /**
@@ -2325,5 +2522,36 @@ class Helper
         }
 
         return $array;
+    }
+
+    /**
+     * Flattens a value that will be rendered inside an HTML attribute which a
+     * client-side library may later re-parse (for example tooltip titles).
+     *
+     * Escaping functions such as esc_attr() do not double encode, so an entity
+     * sequence like "&lt;img onerror=...&gt;" survives the attribute untouched
+     * and becomes a live element again once the browser decodes the attribute
+     * value. Decoding first, then stripping tags, removes that possibility.
+     *
+     * @param string|null $value
+     * @return string
+     */
+    public static function plainText($value)
+    {
+        $value = (string)$value;
+
+        // Decode until the value stops changing, so multi-encoded entities
+        // cannot survive. The counter is only a runaway guard.
+        for ($i = 0; $i < 20; $i++) {
+            $decoded = html_entity_decode($value, ENT_QUOTES, 'UTF-8');
+
+            if ($decoded === $value) {
+                break;
+            }
+
+            $value = $decoded;
+        }
+
+        return wp_strip_all_tags($value);
     }
 }

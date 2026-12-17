@@ -9,6 +9,7 @@ use WC_Order;
 use Automattic\WooCommerce\Gateways\PayPal\Constants as PayPalConstants;
 use Automattic\WooCommerce\Gateways\PayPal\AddressRequirements as PayPalAddressRequirements;
 use Automattic\WooCommerce\Gateways\PayPal\Helper as PayPalHelper;
+use Automattic\WooCommerce\Enums\OrderItemType;
 use Automattic\WooCommerce\Enums\OrderStatus;
 use Automattic\Jetpack\Connection\Client as Jetpack_Connection_Client;
 
@@ -224,6 +225,11 @@ class Request {
 			return;
 		}
 
+		if ( 'yes' === $order->get_meta( PayPalConstants::PAYPAL_ORDER_META_ADDRESS_REVIEW, true ) ) {
+			\WC_Gateway_Paypal::log( 'PayPal delivery address needs review. Cannot ' . $action . ' payment. Order ID: ' . $order->get_id() );
+			return;
+		}
+
 		$paypal_debug_id = null;
 		$paypal_order_id = $order->get_meta( PayPalConstants::PAYPAL_ORDER_META_ORDER_ID );
 		if ( ! $paypal_order_id ) {
@@ -351,6 +357,13 @@ class Request {
 		// Skip if the payment is voided.
 		if ( PayPalConstants::VOIDED === $paypal_status ) {
 			\WC_Gateway_Paypal::log( 'PayPal payment voided. Skipping capture. Order ID: ' . $order->get_id() );
+			return;
+		}
+
+		// Skip if the delivery address needs review. Merchants move these orders by hand, so leave a note.
+		if ( 'yes' === $order->get_meta( PayPalConstants::PAYPAL_ORDER_META_ADDRESS_REVIEW, true ) ) {
+			\WC_Gateway_Paypal::log( 'PayPal delivery address needs review. Skipping capture. Order ID: ' . $order->get_id() );
+			$order->add_order_note( __( 'PayPal payment was not captured because the delivery address needs review. Verify the payment in PayPal before fulfilling this order.', 'woocommerce' ) );
 			return;
 		}
 
@@ -753,6 +766,10 @@ class Request {
 				'callback_events' => array( 'SHIPPING_ADDRESS', 'SHIPPING_OPTIONS' ),
 				'callback_url'    => $this->normalize_url_for_paypal( $callback_url ),
 			);
+		} else {
+			// Revoke any callback credential from a previous payment attempt.
+			$order->update_meta_data( PayPalConstants::PAYPAL_ORDER_META_SHIPPING_CALLBACK_TOKEN, '' );
+			$order->save_meta_data();
 		}
 
 		// If the request is from PayPal JS SDK (Buttons), we need a cancel URL that is compatible with App Switch.
@@ -788,6 +805,19 @@ class Request {
 			// Throw an exception to prevent the request from being sent.
 			throw new Exception( 'Shipping address is required for PayPal create-order request. Order ID: ' . esc_html( (string) $order->get_id() ) );
 		}
+
+		$order->update_meta_data(
+			PayPalConstants::PAYPAL_ORDER_META_ADDRESS_CONTEXT,
+			array(
+				'address_source'      => 'shipping',
+				'shipping_preference' => $shipping_preference,
+				'shipping_address'    => $order->get_address( 'shipping' ),
+				'expected_address'    => $shipping['address'] ?? array(),
+			)
+		);
+		$order->delete_meta_data( PayPalConstants::PAYPAL_ORDER_META_ADDRESSES_UPDATED );
+		$order->delete_meta_data( PayPalConstants::PAYPAL_ORDER_META_ADDRESS_REVIEW );
+		$order->delete_meta_data( PayPalConstants::PAYPAL_ORDER_META_CAPTURE_AWAITING_ADDRESS );
 
 		return $params;
 	}
@@ -870,7 +900,7 @@ class Request {
 	private function get_paypal_order_items( WC_Order $order ): array {
 		$items = array();
 
-		foreach ( $order->get_items( array( 'line_item', 'fee' ) ) as $item ) {
+		foreach ( $order->get_items( array( OrderItemType::LINE_ITEM, OrderItemType::FEE ) ) as $item ) {
 			$item_amount = $this->get_paypal_order_item_amount( $order, $item );
 			if ( $item_amount < 0 ) {
 				// PayPal does not accept negative item amounts in the items breakdown, so we return an empty list.
@@ -905,7 +935,7 @@ class Request {
 	 */
 	private function get_paypal_order_items_subtotal( WC_Order $order ): float {
 		$total = 0;
-		foreach ( $order->get_items( array( 'line_item', 'fee' ) ) as $item ) {
+		foreach ( $order->get_items( array( OrderItemType::LINE_ITEM, OrderItemType::FEE ) ) as $item ) {
 			$total += wc_add_number_precision( $this->get_paypal_order_item_amount( $order, $item ) * $item->get_quantity(), false );
 		}
 
@@ -920,7 +950,7 @@ class Request {
 	 * @return float
 	 */
 	private function get_paypal_order_item_amount( WC_Order $order, \WC_Order_Item $item ): float {
-		if ( 'fee' === $item->get_type() && $item instanceof \WC_Order_Item_Fee ) {
+		if ( OrderItemType::FEE === $item->get_type() && $item instanceof \WC_Order_Item_Fee ) {
 			return (float) $item->get_amount();
 		}
 		return (float) $order->get_item_subtotal( $item, $include_tax = false, $rounding_enabled = false );
@@ -967,7 +997,7 @@ class Request {
 			return null;
 		}
 
-		$address_type = 'yes' === $this->gateway->get_option( 'send_shipping' ) ? 'shipping' : 'billing';
+		$address_type = 'shipping';
 
 		$full_name      = trim( $order->{"get_formatted_{$address_type}_full_name"}() );
 		$address_line_1 = trim( $order->{"get_{$address_type}_address_1"}() );

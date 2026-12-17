@@ -113,6 +113,18 @@ class HMWP_Classes_Action extends HMWP_Classes_FrontController {
 				),
 			),
 			array(
+				"name"    => "HMWP_Controllers_Ghostdoctor",
+				"actions" => array(
+					"action" => array(
+						"hmwp_ghostdoctor_diagnose",
+						"hmwp_ghostdoctor_repair",
+						"hmwp_ghostdoctor_keep",
+						"hmwp_ghostdoctor_undo",
+						"hmwp_ai_explain"
+					)
+				),
+			),
+			array(
 				"name"    => "HMWP_Controllers_SecurityCheck",
 				"actions" => array(
 					"action" => array(
@@ -137,7 +149,8 @@ class HMWP_Classes_Action extends HMWP_Classes_FrontController {
 						"hmwp_brutesettings",
 						"hmwp_google_enterprise",
 						"hmwp_deleteip",
-						"hmwp_deleteallips"
+						"hmwp_deleteallips",
+						"hmwp_recaptcha_check"
 					)
 				),
 			),

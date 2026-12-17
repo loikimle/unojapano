@@ -2,7 +2,10 @@
 
 namespace WP_Statistics\Service\Admin\FilterHandler;
 
+if (!defined('ABSPATH')) exit; // Exit if accessed directly
+
 use WP_STATISTICS\Country;
+use WP_Statistics\Service\Admin\LicenseManagement\LicenseHelper;
 use WP_STATISTICS\DB;
 use WP_STATISTICS\Helper;
 use WP_Statistics\Models\ViewsModel;
@@ -235,25 +238,23 @@ class FilterManager
 
         // Base query
         $query = "SELECT visitors.user_id, users.user_login, users.user_email
-                  FROM `" . DB::table('visitor') . "` AS visitors
-                  JOIN `" . $wpdb->users . "` AS users
+                  FROM %i AS visitors
+                  JOIN %i AS users
                   ON visitors.user_id = users.ID
                   WHERE visitors.user_id > 0";
+        $params = [DB::table('visitor'), $wpdb->users];
 
         // If search term is provided, filter by email or username
         if (!empty($search)) {
             $search = '%' . $wpdb->esc_like($search) . '%';
-            $query .= " AND (users.user_login LIKE %s OR users.user_email LIKE %s)";
+            $query    .= " AND (users.user_login LIKE %s OR users.user_email LIKE %s)";
+            $params[] = $search;
+            $params[] = $search;
         }
 
         $query .= " GROUP BY visitors.user_id ORDER BY visitors.user_id DESC;";
 
-        // Prepare and execute the query
-        if (!empty($search)) {
-            $query = $wpdb->prepare($query, $search, $search);
-        }
-
-        $results = $wpdb->get_results($query, ARRAY_A);
+        $results = $wpdb->get_results($wpdb->prepare($query, $params), ARRAY_A); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- $query is built from fixed strings above
 
         foreach ($results as $user) {
             $option = [
@@ -371,17 +372,24 @@ class FilterManager
         $currentPage = admin_url("admin.php{$page}");
 
         $queryKey  = 'pt';
-        $baseUrl   = htmlspecialchars_decode(esc_url(remove_query_arg(['pt', 'pid'], $currentPage)));
+        $baseUrl   = esc_url_raw(remove_query_arg(['pt', 'pid'], $currentPage));
         $postTypes = Helper::get_list_post_type();
 
         $args = [];
 
         foreach ($postTypes as $postType) {
+            $isPremium = Helper::isCustomPostType($postType) && !Helper::isAddOnActive('data-plus');
+
+            // White label: a Premium post type is an upsell (it opens the Premium popup), so it is left out.
+            if ($isPremium && LicenseHelper::areAddonPromptsHidden()) {
+                continue;
+            }
+
             $args[] = [
                 'slug' => esc_html($postType),
                 'name' => esc_html(Helper::getPostTypeName($postType)),
-                'url' => add_query_arg([$queryKey => $postType], $baseUrl),
-                'premium' => Helper::isCustomPostType($postType) && !Helper::isAddOnActive('data-plus')
+                'url' => esc_url_raw(add_query_arg([$queryKey => $postType], $baseUrl)),
+                'premium' => $isPremium
             ];
         }
 
@@ -403,7 +411,7 @@ class FilterManager
         $currentPage = admin_url("admin.php{$page}");
 
         $queryKey = 'author_id';
-        $baseUrl  = htmlspecialchars_decode(esc_url(remove_query_arg([$queryKey, 'pid'], $currentPage)));
+        $baseUrl  = esc_url_raw(remove_query_arg([$queryKey, 'pid'], $currentPage));
         $authors  = get_users(['has_published_posts' => true]);
 
         $args = [];
@@ -412,7 +420,7 @@ class FilterManager
             $args[] = [
                 'slug' => esc_attr($author->ID),
                 'name' => esc_html($author->display_name),
-                'url' => add_query_arg([$queryKey => $author->ID], $baseUrl),
+                'url' => esc_url_raw(add_query_arg([$queryKey => $author->ID], $baseUrl)),
             ];
         }
 
@@ -434,7 +442,7 @@ class FilterManager
 
         $queryKey   = 'tx';
         $taxonomies = Helper::get_list_taxonomy(true);
-        $baseUrl    = htmlspecialchars_decode(esc_url(remove_query_arg([$queryKey, 'pid'], $currentPage)));
+        $baseUrl    = esc_url_raw(remove_query_arg([$queryKey, 'pid'], $currentPage));
 
         $args = [];
 
@@ -442,7 +450,7 @@ class FilterManager
             $args[] = [
                 'slug' => esc_attr($key),
                 'name' => esc_html(ucwords($name)),
-                'url' => add_query_arg([$queryKey => $key], $baseUrl),
+                'url' => esc_url_raw(add_query_arg([$queryKey => $key], $baseUrl)),
             ];
         }
 
@@ -463,13 +471,13 @@ class FilterManager
         $currentPage = admin_url("admin.php{$page}");
 
         $channels = Helper::filterArrayByKeys(SourceChannels::getList(), ['search', 'paid_search']);
-        $baseUrl  = htmlspecialchars_decode(esc_url(remove_query_arg(['source_channel', 'pid'], $currentPage)));
+        $baseUrl  = esc_url_raw(remove_query_arg(['source_channel', 'pid'], $currentPage));
 
         foreach ($channels as $key => $channel) {
             $args[] = [
                 'slug' => esc_attr($key),
                 'name' => esc_html($channel),
-                'url' => add_query_arg(['source_channel' => $key], $baseUrl),
+                'url' => esc_url_raw(add_query_arg(['source_channel' => $key], $baseUrl)),
             ];
         }
 
@@ -490,13 +498,13 @@ class FilterManager
         $currentPage = admin_url("admin.php{$page}");
 
         $channels = Helper::filterArrayByKeys(SourceChannels::getList(), ['social', 'paid_social']);
-        $baseUrl  = htmlspecialchars_decode(esc_url(remove_query_arg(['source_channel', 'pid'], $currentPage)));
+        $baseUrl  = esc_url_raw(remove_query_arg(['source_channel', 'pid'], $currentPage));
 
         foreach ($channels as $key => $channel) {
             $args[] = [
                 'slug' => esc_attr($key),
                 'name' => esc_html($channel),
-                'url' => add_query_arg(['source_channel' => $key], $baseUrl),
+                'url' => esc_url_raw(add_query_arg(['source_channel' => $key], $baseUrl)),
             ];
         }
 
@@ -519,13 +527,13 @@ class FilterManager
         $channels = SourceChannels::getList();
         unset($channels['direct']);
 
-        $baseUrl = htmlspecialchars_decode(esc_url(remove_query_arg(['source_channel', 'pid'], $currentPage)));
+        $baseUrl = esc_url_raw(remove_query_arg(['source_channel', 'pid'], $currentPage));
 
         foreach ($channels as $key => $channel) {
             $args[] = [
                 'slug' => esc_attr($key),
                 'name' => esc_html($channel),
-                'url' => add_query_arg(['source_channel' => $key], $baseUrl),
+                'url' => esc_url_raw(add_query_arg(['source_channel' => $key], $baseUrl)),
             ];
         }
 
@@ -547,7 +555,7 @@ class FilterManager
 
         $queryKey = 'role';
         $roles    = wp_roles()->role_names;
-        $baseUrl  = htmlspecialchars_decode(esc_url(remove_query_arg([$queryKey],$currentPage)));
+        $baseUrl  = esc_url_raw(remove_query_arg([$queryKey],$currentPage));
 
         $args = [];
 
@@ -555,7 +563,7 @@ class FilterManager
             $args[] = [
                 'slug' => esc_attr($key),
                 'name' => esc_html($role),
-                'url' => add_query_arg([$queryKey => $key], $baseUrl),
+                'url' => esc_url_raw(add_query_arg([$queryKey => $key], $baseUrl)),
             ];
         }
 
@@ -576,7 +584,7 @@ class FilterManager
         $currentPage = admin_url("admin.php{$page}");
 
         $queryKey = 'qp';
-        $baseUrl  = htmlspecialchars_decode(esc_url(remove_query_arg([$queryKey], $currentPage)));
+        $baseUrl  = esc_url_raw(remove_query_arg([$queryKey], $currentPage));
         $postId   = Request::get('post_id', '', 'number');
 
         $viewsModel = new ViewsModel();
@@ -586,12 +594,18 @@ class FilterManager
         $args = [];
 
         foreach ($parameters as $key => $parameter) {
-            $title = preg_replace('/^.*' . preg_quote($pageSlug, '/') . '/', '', $parameter->uri);
+            // Show only the query string when the path is the page's own path, otherwise the full URI
+            $uriParts = explode('?', $parameter->uri, 2);
+            $title    = $parameter->uri;
+
+            if (isset($uriParts[1]) && trim($uriParts[0], '/') === trim($pageSlug, '/')) {
+                $title = '?' . $uriParts[1];
+            }
 
             $args[] = [
                 'slug' => esc_attr($parameter->page_id),
                 'name' => !empty($title) ? esc_html($title) : esc_html($parameter->uri),
-                'url' => add_query_arg([$queryKey => $parameter->page_id], $baseUrl)
+                'url' => esc_url_raw(add_query_arg([$queryKey => $parameter->page_id], $baseUrl))
             ];
         }
 
@@ -622,7 +636,7 @@ class FilterManager
         $currentPage = admin_url("admin.php{$queryString}");
 
         $queryKey = 'pid';
-        $baseUrl  = htmlspecialchars_decode(esc_url(remove_query_arg([$queryKey], $currentPage)));
+        $baseUrl  = esc_url_raw(remove_query_arg([$queryKey], $currentPage));
 
         $query = new \WP_Query([
             'post_status'    => 'publish',
@@ -640,7 +654,7 @@ class FilterManager
                 $query->the_post();
 
                 $option = [
-                    'id'   => add_query_arg(['pid' => get_the_ID()], $baseUrl),
+                    'id'   => esc_url_raw(add_query_arg(['pid' => get_the_ID()], $baseUrl)),
                     'text' => get_the_title()
                 ];
 

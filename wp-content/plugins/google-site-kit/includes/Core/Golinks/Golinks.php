@@ -80,7 +80,7 @@ class Golinks {
 		$key = sanitize_key( $key );
 
 		if ( isset( $this->handlers[ $key ] ) ) {
-			throw new InvalidArgumentException( sprintf( 'A handler is already registered for golink key "%s".', $key ) );
+			throw new InvalidArgumentException( sprintf( 'A handler is already registered for golink key "%s".', esc_html( $key ) ) );
 		}
 
 		$this->handlers[ $key ] = $handler;
@@ -112,7 +112,7 @@ class Golinks {
 	 * @since 1.174.0
 	 */
 	public function handle_go() {
-		$key = sanitize_key( (string) $this->context->input()->filter( INPUT_GET, 'to', FILTER_DEFAULT ) );
+		$key = sanitize_key( (string) $this->context->input()->filter( INPUT_GET, 'to', FILTER_DEFAULT ) ); // @phpstan-ignore siteKit.nonceVerification (Golinks are external links, which cannot carry a nonce.)
 
 		if ( empty( $this->handlers[ $key ] ) ) {
 			$this->handle_destination_error( $this->get_invalid_golink_error() );

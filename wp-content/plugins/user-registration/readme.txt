@@ -1,529 +1,311 @@
-=== User Registration - Custom Registration Form, Login Form And User Profile For WordPress ===
+=== User Registration & Membership - Custom Registration Form, Login Form, Paid Membership, User Profile, Payment, Content Restriction & more ===
 Contributors: WPEverest
-Tags: user registration, registration, user profile, registration form, login form,
-Requires at least: 4.0
-Requires PHP: 5.3
-Tested up to: 6.0
-Stable tag: 2.2.0
+Tags: registration form, login form, membership, content restriction, user profile
+Requires at least: 5.5
+Requires PHP: 7.4
+Tested up to: 7.2
+Stable tag: 5.3.5
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
-The best Drag and drop user registration form and login form builder with a user profile page, email notification, user roles assignment, and more.
+Drag-and-drop registration form and login form with user profiles. Add free or paid memberships, payments and content restriction when you need them.
 
 == Description ==
 
-**User Registration - The Best Registration Plugin for WordPress**
+== Just need better user registration and login? ==
+Drag-and-drop registration forms, a ready-made login form, user profiles and My Account pages, email verification, admin approval, and spam protection (reCAPTCHA, hCaptcha, Cloudflare Turnstile, Akismet, honeypot), all free.
 
-Are you a beginner with absolutely zero coding skills? No problem! User Registration’s drag and drop form builder lets you create custom registration forms of any kind for your WordPress site. Go for simple forms or create complex multi-step forms. It’s all up to you.
+== Running a membership site? ==
+Add free or paid membership plans to the same form, take payments with Stripe, PayPal and bank transfer, and restrict pages, posts or the whole site by plan. Recurring subscriptions, trials and pro-rated upgrades come with Pro.
 
-Moreover, this free, lightweight, and 100% responsive plugin comes with a beautifully designed login form ready for you to use. It automatically creates a user profile account for WordPress users as well.
+[👉 Get Started Today](https://wpuserregistration.com/?utm_source=wporg&utm_medium=readme&utm_campaign=urm-free) | [👉 Try Our Demo](https://app.instawp.io/launch?s=urm-pro-snapshot&d=v2)
 
-The best thing is that there are unlimited customization options for each field and form. To add more extendibility to this, you get premium addons to include extra functionalities in your registration forms. So, you’ve got yourself a fantastic WordPress user registration and login plugin.
+== Registration & Login Forms ==
 
-[youtube https://www.youtube.com/watch?v=zNhNvj8jPhM]
+https://youtu.be/jbiBJdowxG0
 
-[All features](https://wpeverest.com/wordpress-plugins/user-registration/?utm_source=wporg&utm_medium=link&utm_campaign=ur-upgrade-to-pro) | [Demo](http://demo.wpeverest.com/user-registration/) | [Documentation](http://docs.wpeverest.com/docs/user-registration/)
+* __Registration Form Builder__: Build custom WordPress user registration forms. Drag fields onto the canvas, arrange them visually, and configure settings in a few clicks.
+* __Login Form__: Start with a ready-made login form and customize it: form style, login method, CAPTCHA, and login/logout redirects.
+* __Pre-built Form Templates__: Start from professionally designed registration form templates and adjust fields and styling to fit your site.
+* __Live Form Preview__: Check registration and login forms in real time before you publish.
+* __Ajax Form Submission__: Users get instant confirmation or error messages without the page reloading.
+* __User Role Assignment__: Assign WordPress user roles (Administrator, Editor, Author, Contributor, Subscriber) during registration.
+* __Flexible Approval__: Choose auto-approval, email verification or manual admin approval for new registrations.
+* __Spam Protection__: Google reCAPTCHA (v2, v3), hCaptcha, Cloudflare Turnstile, Akismet and honeypot.
 
-[Try User Registration Premium ](https://wpeverest.com/wordpress-plugins/user-registration/?utm_source=wporg&utm_medium=link&utm_campaign=ur-upgrade-to-pro)
+== Free & Paid Memberships ==
 
-### Key Features of User Registration
-* **Easy Drag and Drop Builder:** Simply drag and drop the form fields into a blank slate and create a registration form in no time. No code, no fuss.
+https://youtu.be/czohMTVfLrw
 
-* **Custom Form Fields Apart from Default User Fields:** User Registration removes the limitations posed by the default WordPress fields while registering users. Use custom form fields like Country, Privacy Policy, and Profile Picture to design any kind of form you need.
+* __Membership Plans and Groups__: Create free or paid membership tiers with different access levels, and group related plans for tidy front-end listing.
+* __Memberships on Your Registration Form__: Let users pick a plan right on the registration form.
+* __Membership Upgrade Path__: Define upgrade paths between tiers so members can move up without losing access.
+* __Masteriyo Course Integration__: Sell courses through memberships with the Masteriyo LMS integration.
+* __Membership Analytics__: See total registrations, approved users and pending requests on one dashboard.
 
-* **Email Notifications for Users:** Send customized email notifications to your users as soon as they complete the registration process. Additionally, you can send notifications regarding payments and changes made to profile details as well.
+== User Profile & My Account ==
 
-* **Beautiful User Profile Account Page:** User Registration automatically creates a WordPress user profile account for all your registered users. Even better is the fact that you’re still in complete control of the customization of this page.
+* __Pre-installed Pages__: Registration, Login, My Account, Lost Password, Reset Password, Pricing and Thank You pages, ready to use or customize.
+* __My Account__: Members can edit their profile, change their password, and see their subscriptions and payments.
+* __Blocks & Shortcodes__: 9 blocks plus shortcodes for registration, login, My Account and profile editing.
 
-* **In-built Login Form:** No need to make a separate login form for users as you get an in-built login form with User Registration. Just redirect your users to this page from the registration page.
+== Content Restriction ==
 
-* **Strong Spam Protection with Google reCaptcha and Honeypot:** Block spam attacks like fake user registration and spam submissions with our Google reCaptcha and honeypot feature. Just enable the features for selected forms from the plugin settings.
+* __Restrict Anything__: Restrict the whole site, individual pages and posts, or blocks within a page.
+* __Flexible Rules__: Build access rules from membership plans, user roles, and logged-in or logged-out status.
 
-* **Assign User Roles and Capabilities:** Assign default WordPress user roles like Editor, Author, Subscriber, and more while creating registration forms. This lets you control who has access to which sections of your website and what actions they can perform.
+== Payments & Subscriptions ==
 
-* **[Premium] [Multi-Step Form:](https://wpeverest.com/wordpress-plugins/user-registration/multi-part/?utm_source=wporg&utm_medium=link&utm_campaign=ur-upgrade-to-pro)** Long and detailed forms can look dull and crammed. That’s why we’ve created multi-step forms that let you break long forms into multiple sections for a cleaner and engaging presentation.
+* __Payment Gateways (free)__: PayPal, Stripe and bank transfer.
+* __Payment Options__: One-time, fixed-term and lifetime memberships in the free version. Recurring subscriptions are in Pro.
+* __Payment History__: Track every transaction with status, date and gateway, visible to admins and members.
 
-* **[Premium] Collect Payments via Credit Cards and PayPal:** User Registration works flawlessly with both [PayPal](https://wpeverest.com/wordpress-plugins/user-registration/payments/?utm_source=wporg&utm_medium=link&utm_campaign=ur-upgrade-to-pro) and [Credit Cards(Stripe)](https://wpeverest.com/wordpress-plugins/user-registration/stripe/?utm_source=wporg&utm_medium=link&utm_campaign=ur-upgrade-to-pro). So, you’ll have no problem collecting payments from users during registration using these payment gateways.
+= Let Claude, ChatGPT or Cursor manage your members and registration forms (MCP) =
 
-* **[Premium] [Create Easy Content Restriction Rules:](https://wpeverest.com/wordpress-plugins/user-registration/content-restriction/?utm_source=wporg&utm_medium=link&utm_campaign=ur-upgrade-to-pro)** Enable content restriction to posts, pages, and categories with the premium Content Restriction addon. You can also create advanced custom content access rules based on roles, capabilities, user state, and more.
+Connect an AI assistant to User Registration & Membership and run your site by chatting. Ask it to build a registration form, add a field, review this week's new members, check a membership plan or read your form analytics, and it does the work for you.
 
-* **[Premium] [Register Users Using Social Profile Account:](https://wpeverest.com/wordpress-plugins/user-registration/social-connect/?utm_source=wporg&utm_medium=link&utm_campaign=ur-upgrade-to-pro)** Now, your users can directly register and log in using their existing social accounts on Facebook, Twitter, LinkedIn, and Google. The data from the social account used in registration is then imported to the corresponding user profile.
+User Registration & Membership registers its form, member and membership actions as WordPress abilities, so any MCP-compatible assistant can use them, including Claude, ChatGPT and Cursor. Connect in a click with [Easy MCP AI](https://easymcpai.com/) or the official MCP Adapter.
 
-* **[Premium] [WooCommerce Integration:](https://wpeverest.com/wordpress-plugins/user-registration/woocommerce/?utm_source=wporg&utm_medium=link&utm_campaign=ur-upgrade-to-pro)** Integrate WooCommerce with our plugin and add WooCommerce Shipping/Billing Address fields to your user registration forms.
+== User Registration & Membership Pro Features ==
 
-* **[Premium] [Collect Geolocation Data for Users:](https://wpeverest.com/wordpress-plugins/user-registration/geolocation/?utm_source=wporg&utm_medium=link&utm_campaign=ur-upgrade-to-pro)** This premium addon enables you to collect and save the geolocation data of users who register on your website. And it’s pretty easy when you have fields like Country, City, and Postcode.
+__Members & User Management__
 
-* **[Premium] [LearnDash Integration:](https://wpeverest.com/wordpress-plugins/user-registration/learndash/?utm_source=wporg&utm_medium=link&utm_campaign=ur-upgrade-to-pro)** Integrating LearnDash with User Registration allows you to add a LearnDash course field in your registration form. This automatically enrolls the users into their specified LearnDash course.
+* Member Directory with search filters
+* Role-based redirection after login
+* Profile completeness indicator
+* Social Connect (Facebook, Google, X (Twitter), LinkedIn login)
+* Profile Connect (sync with other plugins)
+* Block simultaneous logins
+* Multiple memberships per user
+* Team memberships
 
-* **[Premium] [Set Fields Visibility:](https://wpeverest.com/wordpress-plugins/user-registration/field-visibility/?utm_source=wporg&utm_medium=link&utm_campaign=ur-upgrade-to-pro)** Hide specific user registration fields in the published forms and user profile page. You can decide whether the field is visible in the registration form or profile details, or both.
+__Advanced Content Restriction__
 
-* **[Premium] [Import Users:](https://wpeverest.com/wordpress-plugins/user-registration/import-users/?utm_source=wporg&utm_medium=link&utm_campaign=ur-upgrade-to-pro)** User Registration plugin lets you import users to any registration form on your WordPress website. Just upload the CSV file with user information and map it with the registration form of your choice.
+* Content drip for membership content
+* URL-based restriction
+* File download protection
+* Conditional rules with AND, OR and NOT logic
 
-* **[Premium] [Connect Registration Forms with 1000+ Services via Zapier:](https://wpeverest.com/wordpress-plugins/user-registration/zapier/?utm_source=wporg&utm_medium=link&utm_campaign=ur-upgrade-to-pro)** Zapier passes information to all the applications your registration forms are connected with. This helps you save time by automating tasks like collecting form responses, sending texts and reminders.
+__Registration Form Fields & Functionality__
 
-* **[Premium] Integrations with Email Marketing Services:** Promote your business with the correct email marketing tools like [MailChimp](https://wpeverest.com/wordpress-plugins/user-registration/mailchimp/?utm_source=wporg&utm_medium=link&utm_campaign=ur-upgrade-to-pro) and [MailerLite](https://wpeverest.com/wordpress-plugins/user-registration/mailerlite/?utm_source=wporg&utm_medium=link&utm_campaign=ur-upgrade-to-pro). Integrating them with User Registration adds all your registered users to subscriber lists directly.
+* 60+ form fields
+* Conditional logic (show or hide fields based on user input)
+* Multi-step forms with progress indicators
+* Conversational forms (chat-like layout)
+* Field visibility control
+* Form restriction by custom rules
+* Popup forms
+* Calculations
+* Signature field
+* Invite codes
+* Repeater fields
+* Save and continue (save partial progress)
 
-* **[Premium] [Drag and Drop Multi File Upload:](https://wpeverest.com/wordpress-plugins/user-registration/file-upload/?utm_source=wporg&utm_medium=link&utm_campaign=ur-upgrade-to-pro)** The multiple file upload feature is perfect for when you need to collect more than one document or image file. You only have to set the maximum file upload limit from the field options.
+__Subscriptions & Payments__
 
-* **[Premium] [Smart Conditional Logic:](https://wpeverest.com/wordpress-plugins/user-registration/conditional-logic/?utm_source=wporg&utm_medium=link&utm_campaign=ur-upgrade-to-pro)** Now, you can personalize registration forms for users and make them more interactive with conditional logic. Show different users specific fields based on their previous input.
+* Recurring subscriptions
+* Trial periods
+* Pro-rated membership upgrades
+* Authorize.net and Mollie
+* Coupons and discount codes
+* Tax and EU VAT
+* Sell in local currency
+* Invoice generation
 
+__Security__
 
-### User Registration Has Every Form Field You’ll Ever Need:
+* SMS verification via Twilio
+* Two-factor authentication (2FA)
+* Passwordless login
+* Auto-generated passwords
+* Custom CAPTCHA field (math or Q&A)
+* Whitelisted domains
 
-**Form Fields in Free Plugin**
-* First Name
-* Last Name
-* Email
-* Confirm Email
-* Password
-* Confirm Password
-* User Name
-* Nickname
-* Website
-* Display Name
-* User Bio
-* Input Field
-* Password Field
-* Secondary Email
-* Select
-* Country
-* Textarea
-* Number
-* Date
-* Checkbox
-* Privacy Policy
-* Radio
+__Design & Customization__
 
-**Advanced Form Field Options in Pro**
-* Section Title
-* HTML
-* Time Picker
-* Phone
-* WYSIWYG
-* Select2
-* Multi Select
-* Profile Picture
-* Single Item
-* Stripe Gateway
+* Email customizer and email templates
+* Customize My Account page
+* Style Customizer (visual form designer)
+* Advanced styling options for forms
 
-### What sets User Registration apart?
-Here’s a brief look at the features that make User Registration one of the best WordPress plugins for user registration and login.
+__Analytics__
 
-* **[Premium] User Registration Data in Graphs and Charts:** Receive accurate stats on every user registration form through graphs and charts. You can view the total, approved, denied, and pending registrations your website receives in a day, week, month, or a specific period.
+* Advanced analytics dashboard with views, submissions and conversions
+* User journey tracking
 
-* **[Premium] [Live Form Designer Tool:](https://wpeverest.com/wordpress-plugins/user-registration/style-customizer/?utm_source=wporg&utm_medium=link&utm_campaign=ur-upgrade-to-pro)** You might find the default form template a bit boring. So, User Registration offers a live form designer for you to customize form elements like Field Styles, Form Wrapper, and Button Styles without writing any code.
+__Advanced Features__
 
-* **[Premium] [Invite Codes for Registration:](https://wpeverest.com/wordpress-plugins/user-registration/invite-codes/?utm_source=wporg&utm_medium=link&utm_campaign=ur-upgrade-to-pro)** User Registration allows access to the registration page to only users with an invitation code. You can either create a code on your own or generate random codes
+* PDF form submissions
+* Frontend post submission
+* Bulk user import (CSV)
+* Geolocation data
+* Private admin notes
+* Form access by user role
+* Cloud storage (Google Drive, Dropbox)
 
-* **Easily Import Export Forms:** If you own multiple websites, you don’t have to create registration forms from scratch every single time. You can save time by exporting and importing forms as JSON files which include form settings as well.
+__Marketing & CRM Integrations__
 
-* **[Premium] [Front-end Listing:](https://wpeverest.com/wordpress-plugins/user-registration/frontend-listing/?utm_source=wporg&utm_medium=link&utm_campaign=ur-upgrade-to-pro)** If you want to display all your registered users on your website, the Front-end Listing addon is your answer. Users and guests alike can view individual profiles of your users from this front-end list.
+* Custom email notifications
+* Mailchimp, MailerLite, MailPoet, ActiveCampaign, Klaviyo
+* Brevo (formerly Sendinblue), Kit (formerly ConvertKit)
+* Salesforce, Google Sheets
+* Zapier (5,000+ apps)
+* Webhooks
 
-* **[Premium] [Customize My Account:](https://wpeverest.com/wordpress-plugins/user-registration/customize-my-account/?utm_source=wporg&utm_medium=link&utm_campaign=ur-upgrade-to-pro)** Manage the in-built My Account page by adding custom tabs as well as editing and deleting default tabs. User Registration also allows you to edit design elements of the page such as Color, Buttons, Navigation, and more.
+[👉 Get User Registration & Membership Pro](https://wpuserregistration.com/pricing/?utm_source=wporg&utm_medium=readme&utm_campaign=pro_features&utm_content=get_pro)
 
-### Who is User Registration for?
-* Schools and Universities
-* Ecommerce websites
-* Business agencies
-* Online magazines
-* Non-profit organizations
-* Online certification programs
-* Conference and seminar organizers
-* Workshops
-* Restaurants
-* Sports event organizers
-* Government offices
-* Job board websites
-* Forums
-* Medical institutions
-* Bloggers
-* Gym and yoga studios
+== Tutorials ==
 
-### Create Different Registration Form Types without Any Coding Skills
-* Employee Registration
-* Event Registration
-* JobSeeker Registration
-* Appointment Form
-* Document Application Form
-* Social Registration
-* Student Registration
-* WooCommerce Registration
-* Multi-Step Registration
-* Course Registration
+* [How to Create User Registration Form in WordPress Easily?](https://wpuserregistration.com/blog/create-user-registration-form-in-wordpress/?utm_source=wporg&utm_medium=readme&utm_campaign=tutorials)
+* [How to Change Default WordPress Login URL to Custom URL?](https://wpuserregistration.com/blog/default-wordpress-login-page-url-change/?utm_source=wporg&utm_medium=readme&utm_campaign=tutorials)
+* [How to Create a Custom User Profile Page in WordPress?](https://wpuserregistration.com/blog/create-user-profile-page-in-wordpress/?utm_source=wporg&utm_medium=readme&utm_campaign=tutorials)
+* [How to Create a Membership Website in WordPress for Free (with Content Restriction)](https://wpuserregistration.com/blog/how-to-create-a-membership-website-in-wordpress/?utm_source=wporg&utm_medium=readme&utm_campaign=tutorials)
+* [How to Register Users with an Invitation Code in WordPress?](https://wpuserregistration.com/blog/register-users-with-invitation-code/?utm_source=wporg&utm_medium=readme&utm_campaign=tutorials)
 
-### All features of WordPress User Registration Plugin
-* Form fields to help you create any kind of registration form.
-    * Custom form fields along with default WordPress fields
-    * Multi-columns layout available
-    * Easily customizable with form options
-* Drag and drop form builder
-    * 4 pre-designed form templates besides default
-    * User-friendly interface
-    * Easy to understand form settings
-* Create custom email templates
-* Customizable email notifications:
-    * waiting Admin Approval
-    * Email Confirmation
-    * Registration Approved Email
-    * Registration Denied Email
-    * Reset Password Email, and more
-* Assign user roles on registration
-* acilitates WordPress user management
-* Prevent dashboard access to specific user roles
-* Enable strong passwords
-* In-built login form
-* Login options after registration:
-    * Manual Login after Registration
-    * Email Confirmation to Login
-    * Auto Login after Registration
-    * Admin Approval after Registration
-* Redirect to any page or URL after registration form submission
-* Hide/show password feature on entering password
-* Captcha for spam protection
-    * reCaptcha v2
-	* reCaptcha v2 Invisible
-    * reCaptcha v3
-	* hCaptcha
-* Honeypot spam protection
-* Allow only whitelisted email domains to register
-* Check user registration statistics in the plugin dashboard
-* Prevent core login
-* Translation ready
-* Register users through invite codes
-    * Import/export invite codes across multiple sites
-    * Set User Limit, Expiration Date, and User Role
-* Editable front-end messages
-* GDPR compliant forms
-* Auto-generate password
-* Allow users to delete their account
-* Live form designing with Style Customizer addon
-* My Account page
-    * Front-end user profile pages for every logged-in user
-    * Customizable account tabs
-* Import/export forms and users
-* Social registration and login
-* Break lengthy forms into multi-part forms
-* Set custom content restriction rules
-* Upload file field for documents, images, and more
-    * Single or multiple file upload option
-    * Delete or replace file uploads
-    * Set valid file types
-    * Set maximum file size
-* Email marketing with MailChimp and MailerLite
-* Export form data as a PDF
-* Collect geolocation information of users
-* Accept payments with Stripe and PayPal
-* Connect users from other forms to user registration forms
-* List all users in the front-end
-* Conditional logic for interactive forms
-* LearnDash integration
-* WooCommerce integration
-
-
-### Know your way around User Registration with our tutorials
-* [How to Create a WordPress User Registration Form?](https://wpeverest.com/blog/wordpress-user-registration-form/)
-* [How to Create a Custom User Profile Page in WordPress?](https://wpeverest.com/blog/create-user-profile-page-in-wordpress/)
-* [How to Create a Multi-step Registration Form in WordPress?](https://wpeverest.com/blog/multi-step-registration-form/)
-* [How to Allow User Registration with Invitation Code?](https://wpeverest.com/blog/user-registration-invitation-code/)
-* [How to Create a Custom Registration Form for LearnDash?](https://wpeverest.com/blog/learndash-custom-registration-form/)
-
-
-== Installation ==
-
-1. Install the plugin either via the WordPress.org plugin directory, or by uploading the files to your server (in the /wp-content/plugins/ directory).
-2. Activate the User Registration plugin through the 'Plugins' menu in WordPress.
-3. Go to User Registration->Add New and start creating a registration form.
+Get in touch: [Official Community](https://www.facebook.com/groups/userregistration) | [X (Twitter)](https://x.com/user_register)
 
 == Frequently Asked Questions ==
 
-= Do I need to have coding skills to use the User Registration Plugin? =
+= Is User Registration & Membership only for registration forms? =
+It's a full registration and login form builder at its core. When you're ready, the same forms can sell membership plans, take payments and restrict content, with no extra plugin needed.
 
-No, you don't need any coding skills. One can simply drag and drop fields, arrange them and use built-in shortcodes to display the form.
+= How do I create a custom registration form in WordPress? =
+Go to User Registration & Membership > Add New, pick a template or start blank, drag in the fields you need, and publish. Add the form to any page with the Registration block or the `[user_registration_form id="…"]` shortcode.
 
-= Does the plugin work with any WordPress themes?
+= How do I create a custom login form in WordPress? =
+URM creates a login page during setup. Customize it in the Login Form builder (style, login method, CAPTCHA and redirects), or place it anywhere with the Login block or the `[user_registration_login]` shortcode.
 
-Yes, the plugin is designed to work with any themes that have been coded following WordPress guidelines.
+= Can I sell paid memberships from my registration form? =
+Yes. Create a membership plan, add the Membership field to your registration form, and connect Stripe, PayPal or bank transfer. One-time and fixed-term payments are free; recurring subscriptions are in Pro.
 
-= How can admin access registered users data?
+= Can I create memberships with the free version? =
+Yes. The free version lets you create free and paid membership plans with payments and content restriction. Pro adds recurring subscriptions, trials, extra gateways and more.
 
-All the users registered via the registration forms and their data can be accessed from the Users menu in the WordPress Dashboard.
+= How do I restrict content to logged-in users or members? =
+Use Content Rules to restrict the whole site, specific pages and posts, or blocks within a page by membership plan, user role, or logged-in status.
 
-= Can a user edit their profile informaton after registration?
+= How do I let users edit their profile from the front end? =
+The My Account page lets users edit their profile and password. Add it with the My Account block or the `[user_registration_my_account]` shortcode.
 
-Yes, a registered user can access their profile details via the account page. One can create an [account profile page](https://docs.wpeverest.com/docs/user-registration/registration-form-and-login-form/how-to-show-account-profile/) for their user using the shortcode available.
+= How do I stop spam registrations? =
+Turn on reCAPTCHA, hCaptcha or Cloudflare Turnstile, and use email verification or admin approval for new users. Akismet and a honeypot field are also included.
 
-= Does the plugin come with a login form as well?
+= How long does it take to set up? =
+A registration and login form takes a few minutes. A working membership site, including a plan, a registration form and restricted content, usually takes under 30 minutes.
 
-Yes, the plugin has a shortcode for the login form.
+= Who is User Registration & Membership built for? =
+Anyone who needs custom registration and login forms, plus sites running paid memberships, gated content, online communities, client portals and course sites.
+
+= Can I connect memberships with marketing tools? =
+Yes. Pro integrates with Mailchimp, MailerLite, ActiveCampaign, Klaviyo and more, and with thousands of other services through Zapier.
+
+= What should I do if something isn't working? =
+Ask in the WordPress.org support forum or visit our [help page](https://wpuserregistration.com/support/).
+
+= How can I report security bugs? =
+Report them through the Patchstack Vulnerability Disclosure Program, which validates, triages and handles security reports. [Report a security vulnerability.](https://patchstack.com/database/vdp/user-registration)
 
 == Screenshots ==
 
-1. Form Fields
-2. Form Fields - Fullscreen Mode
-3. Field Options
-4. Form Settings
-5. General Options
-6. Login Options
-7. Frontend Messages
-8. Google reCaptcha
-9. General Email Settings
-10. Export Users
-11. Import/Export Forms
-12. Gutenberg Block
-13. Registration Form
-14. Login Form
-15. User Account Page -  Horizontal Layout
-16. User Account Page -  Vertical Layout
+1. Membership Creation
+2. Payment Setup
+3. Content Restriction Rules
+4. Restricted View
+5. Form Builder
+6. Registration Form
+7. Login Form
+8. My Account Page
+9. Subscription Management
 
 == Changelog ==
 
-= 2.2.0    - 14/07/2022
-* Feature  - Approve User via Email Token Link​
-* Refactor - Settings title, options and tooltips typos change. ​
-* Refactor - Added new Misc settings tab for all advanced global settings.
-* Tweak    - Added missing translations.​
-* Tweak    - Make translatable Registration URL on Login form.​
-* Dev      - Hook after user meta update.​
-* Dev      - Validate unique field compatibility​
-* Dev      - Date format filter for registered log in users table.​
-* Fix      - Plugin path with invalid slashes.​
-* Fix      - Profile Picture removed when profile updated.​
-* Fix      - Email templates content overrider texts not saving.​
-* Fix      - Undefined Std::class $plugin in add new plugin page.
-* Fix      - Undefined Std::class $version in view details action.
-* Fix      - View details link in plugins row action broken for addons.​
+= 5.3.5    - 14/12/2026 =
+* Fix      - Improved security of the date picker.
+* Fix      - Improved security of checkbox fields.
+* Fix      - PayPal payments return to the site correctly on WordPress.com.
+* Fix      - Setup wizard usage data includes the registration type and onboarding answers.
+* Fix      - Deactivation feedback popup layout.
+* Fix      - Deactivation popup close button not working on RTL admin screens.
+* Fix      - Other reason in the deactivation popup can no longer be submitted empty.
+* Tweak    - Tested up to WordPress 7.2.
+* Tweak    - Updated plugin name, description, tags and FAQ in the readme.
+* Tweak    - Updated ThemeGrill SDK to 1.0.7.
 
-= 2.1.8    - 08/06/2022
-* Feature  - Native date Field.
-* Enhance  - Profile Picture and File Upload to different folder.
-* Dev      - Social connect with login option.
-* Dev      - Proper escaping on left out htmls.
-* Dev      - Hook for notice in registration form.
-* Dev      - Hook for customize edit profile fields.
-* Dev      - Filter hook for admin action redirect in users section.
-* Tweak    - URL to pricing page from extensions menu.
-* Tweak    - Filter to change lost password page button text.
-* Tweak    - Remove Add User Registration Form button from wp-editor in URCMA settings.
-* Fix      - Popup issue with wpcover block.
-* Fix      - Learndash login conflict with prevent core login feature.
-* Fix      - Country field value issue in edit profile when placeholder is set.
+= 5.3.4    - 08/12/2026 =
+* Feature  - AI assistants can read and change forms, members, memberships, content rules, modules and settings, with two settings to control it, previews for risky actions, an activity log and a Connect MCP tab to set up Claude, Codex or Cursor.
+* Add      - Email Health Checkup with SmartSMTP integration.
+* Add      - Opt-in login rate limiting for the plugin's login forms.
+* Add      - Opt-in rate limit per IP address for registration form submissions.
+* Enhance  - AI assistants can list, create, generate, update, delete and import invite codes, the same actions as the Invite Codes screen.
+* Enhance  - Add to Cursor button and a text file download for the prompt on the Connect MCP tab.
+* Fix      - AI assistants can use plan groups of one plan at a time on every plan, like the Membership Groups screen. Multiple and upgrade groups still need Pro with a Plus plan.
+* Fix      - A Stripe plan change now waits until the payment succeeds.
+* Fix      - A paid upgrade cancels the old Stripe subscription, and old charges are refunded only when safe.
+* Fix      - Stripe subscription orders waiting on 3D Secure are completed by the invoice webhook, and old ones are caught up.
+* Fix      - The hourly Stripe sync no longer saves an empty membership status.
+* Fix      - Auto login after payment keeps working when the plan changes.
+* Fix      - A canceled subscription now reactivates only when the payment gateway confirms it. Old PayPal Standard subscriptions without REST credentials can no longer be reactivated.
+* Fix      - PayPal cancel notices are accepted only from this site's merchant account and subscription.
+* Fix      - The registration price is worked out on the server and can no longer be changed from the browser.
+* Fix      - A membership upgrade can no longer skip the upgrade path with a forged membership ID.
+* Fix      - Coupon use is counted on membership upgrade checkout.
+* Fix      - Blank field slots no longer break the upgrade checkout.
+* Fix      - Saving the profile page no longer changes the password without the current password.
+* Fix      - Passwords with quotes or backslashes can log in after registration.
+* Fix      - Hidden conditional fields are worked out on the server, so required fields and saved data can no longer be skipped from the browser.
+* Fix      - Signed links and tokens are checked before use, and profile pictures are only moved from the temporary upload folder.
+* Fix      - The visitor IP address is read from forwarded headers only behind a trusted proxy.
+* Fix      - Login error messages in the address bar only read login errors.
+* Fix      - Shortcodes no longer run from the lost password message or builder widget output.
+* Fix      - Tooltips, form previews, error and settings notices, restricted Elementor sections in REST, feeds and saved content, restricted posts in search and feed totals, colour input masks and upgrade pricing are hardened against injected markup and tampered input.
+* Fix      - Input masks apply only to the plugin's own fields.
+* Fix      - Excerpts of restricted posts are hidden, and an empty profile no longer counts as complete.
+* Fix      - Form and email previews no longer show titles to subscribers.
+* Fix      - Page access rules apply when the page is set as the Posts page.
+* Fix      - The Membership Pricing Page selector is hidden when there are no memberships.
+* Fix      - Deleting a user who did not register through a form no longer shows a PHP notice.
+* Fix      - Deactivation feedback labels only change on this plugin's popup.
+* Fix      - AI assistants install an addon using the product name the update server knows.
+* Fix      - One refused AI request is written once to the AI activity log.
+* Fix      - Each module slug is listed once in the modules list.
+* Fix      - AI assistants can list and read registration form payments again.
+* Fix      - An AI call made with an administrator password is flagged, with a suggestion to use the AI user.
+* Fix      - Membership Groups shows as a free module again in the modules list.
+* Fix      - A legacy PayPal upgrade moves the member to the new plan after payment.
+* Fix      - A PayPal upgrade completes even when the buyer does not return to the site.
+* Fix      - Legacy PayPal live mode reads the saved merchant email.
+* Fix      - Upgrade and renewal no longer log warnings for a blank field slot.
+* Fix      - Role-based login and logout redirect pages are saved again.
+* Fix      - The AI Integration page no longer logs MCP Adapter notices on every load.
+* Tweak    - Payments, coupons and other module features follow the Modules and addons switch, instead of each adding its own.
+* Tweak    - The Connect MCP tab hides Save Changes and explains the connection in plain words. Removing a required form field is refused in the preview.
+* Tweak    - Site checks open on the AI settings page when a check fails, and can be closed.
+* Tweak    - Watch the tutorial opens the intro video, on the AI Integration card and on Connect MCP.
+* Tweak    - The Watch the tutorial link no longer shows a button shadow.
+* Tweak    - Removed the ThemeGrill Agency Plan from upgrade notices.
+* Tweak    - Removed the unused old deactivation popup and a wrong email note.
 
-= 2.1.7    - 29/04/2022
-* Tweak    - Country full name in smart tags.
-* Fix 	   - Lost password when no account page.
-* Fix 	   - Multiple form invisible recaptcha issue.
-* Fix 	   - Lost password functionality in multisite.
-* Fix      - Wrong label of save changes button in settings.
-* Fix      - Bypass prevent core reset password on multisite.
-* Fix 	   - Wrong sanitization for valid extensions in profile pic.
+= 5.3.3    - 27/11/2026 =
+* Fix      - Images in admin notices now show correctly.
 
-= 2.1.6    - 20/04/2022
-* Enhance  - Active status on emails settings.
-* Enhance  - Keyboard shortcut in form builder.
-* Dev      - Geolocation auto complete address and map compatibility.
-* Dev      - PDF toggle, image upload, image choice and radio choice settings compatibility.
-* Dev      - Incorrect password error message handled and filter added when ajax login enabled.
-* Tweak    - Ring Loader css added.
-* Tweak    - Elementor widget icon added.
-* Tweak    - Licences tab removed from settings tab of free version.
-* Fix 	   - Permission callback error in restapi.
-* Fix	   - Translation issue with user registration.
-* Fix 	   - Profile Pic upload issue from edit profile.
-* Fix 	   - ReCaptcha conflict with all in one seo plugin.
-* Fix 	   - Undefined index title in payment settings tab.
-* Fix 	   - Invalid argument supplied in admin settings file.
-* Fix 	   - Default reset password and myaccount design issue.
-* Fix 	   - Invalid email error message handled when ajax enabled.
-* Fix 	   - User status keep switching to pending only after admin approval from admin user list.
-
-= 2.1.5.1  - 14/03/2022
-* Fix 	   - Deploy script.
-
-= 2.1.5    - 14/03/2022
-* Feature  - Getting started page.
-* Fix      - My Account translation issue.
-* Fix      - Profile picture not being uploaded.
-* Fix      - No file uploaded error in edit profile.
-* Fix      - Twenty Twenty Two theme form preview issue.
-* Fix      - Select value not shown when placeholder is set in edit profile.
-* Fix      - Empty email field after profile updates when field visibility set to readonly.
-
-= 2.1.4.2  - 04/03/2022
-* Fix      - Conditional assign role not working.
-* Fix      - Inline email content on save.
-* Fix      - Conditional logic not working.
-* Fix      - Multi select2 value not being saved in edit profile.
-* Fix      - Multiple profile updated email to admin.
-
-= 2.1.4.1  - 02/03/2022
-* Fix      - ReCaptcha backward compatibility issue.
-
-= 2.1.4    - 01/03/2022
-* Feature  - hCaptcha integration.
-* Feature  - ReCaptcha v2 invisible integration.
-* Enhance  - Threshold score handled in v3.
-* Dev 	   - PHPCS configuration for sanitization and escaping improvement.
-* Dev 	   - Compatibility with frontend listing.
-* Tweak    - Never show again and May be later button in notices.
-* Fix      - PHP 8.0 compatibility.
-* Fix      - Recaptcha script localization.
-* Fix      - Prevent dashboard access not working for all user roles.
-* Fix      - Margin issue on login form.
-* Fix      - Default value not set in multiple choice options in metaboxes.
-* Fix      - Input field size limit in edit profile.
-* Fix      - While sending test email sender option saved value is not showing instead wordpress core address.
-
-= 2.1.3    - 26/01/2022
-* Dev      - Combine two login option compatibility.
-* Dev      - Introduce hooks for save button in myaccount.
-* Fix      - Security and escaping issues.
-* Fix      - Cannot unhide labels.
-* Fix      - Profile picture remove, update and save on the edit profile page.
-* Fix      - File upload data not updated in profile details changed email.
-
-= 2.1.2    - 07/01/2022
-* Dev      - Hooks for custom advance setting.
-* Enhance  - Extension page design and addons installation.
-* Enhance  - Size limit on profile picture field in edit profile page.
-* Fix      - Escaping issue in deactivation notice.
-* Fix      - Resend verification not working when ajax login is enabled.
-
-= 2.1.1    - 31/12/2021
-* Fix 	   - Sanitization and escaping issues.
-* Tweak    - Images/JSON files locally added.
-
-= 2.1.0.1  - 16/12/2021
-* Dev 	   - Added filter hook for success message after email confirmation.
-* Tweak    - Upgrade to pro notice.
-
-= 2.1.0    - 13/12/2021
-* Dev      - User Regsitration Pro addon compatibility.
-* Dev 	   - Mailchimp Compatibility.
-* Fix 	   - Hook for myaccount enqueue script.
-* Fix 	   - User registration widgets in gutenberg.
-* Fix 	   - Logout url not working in gutenberg login page.
-
-= 2.0.5    - 15/11/2021
-* Enhance - Allowed more HTML tags in description of field.
-* Enhance - Login title missing in the Login form.
-* Fix - Form settings preview not showing after editing form name.
-* Fix - Prevent core login redirect to login page with different slug.
-* Fix - Required and Hide Label issue in Safari Browser.
-* Fix - Empty Form when html field used.
-
-= 2.0.4    - 19/10/2021
-* Enhance  - File and user status in export user csv.
-* Enhance  - Form builder validation.
-* Tweak    - Handle parse_block() before wp5.0.
-* Fix	   - Number field step issue.
-* Fix 	   - Prevent core login not working with classic editor.
-
-= 2.0.3    - 22/09/2021
-* Enhance  - User creation capability check while registering users
-* Dev 	   - Multiple choice field compatibility.
-* Dev	   - Time Picker field compatibility.
-* Fix	   - Gutenberg block css issue
-* Fix 	   - wp editor script enqueued incorrectly in widgets.
-
-= 2.0.2    - 01/09/2021
-* Fix 	   - Missing sanitization on profile picture url
-* Fix 	   - Choice field issue in edit profile.
-* Fix 	   - Prevent core login in gutenberg login form.
-* Fix 	   - Profile picture field issue in gutenberg my account.
-
-= 2.0.1    - 10/08/2021
-* Enhance  - Notice display method to display review and survey notice.
-* Dev      - Redirect URL string WPML compatibility.
-* Tweak    - Metabox and form icon design changes.
-* Fix      - Undefined index polylang language.
-
-= 2.0.0    - 02/08/2021
-* Feature  - Form field icons in user registration.
-* Feature  - Login with username, email or both option.
-* Enhance  - Select all option in multiple choice field.
-* Refactor - User Registration List table parsing.
-* Refactor - Settings page design and parsing.
-* Refactor - Metabox parsing from core.
-* Refactor - JS libraries.
-* Refactor - JS Codes.
-* Dev      - Introduce new filter hooks for profile update message.
-* Dev      - Introduce a new action to add extra validation to edit profile fields.
-* Fix      - Email updation issue in edit profile.
-* Fix      - Invite code visible in edit profile.
-* Fix      - String translation in edit profile.
-* Fix      - Class translation issue.
-* Fix      - Date field required validation.
-
-= 1.9.9   - 30/06/2021
-* Feature - Gutenberg block for login.
-* Feature - Send test email.
-* Tweak   - Add smart tag filter and content mapping.
-* Tweak   - Add filter for login redirect when core login is disabled.
-* Fix 	  - Auto login conflicts with payment.
-* Fix 	  - Hide label in edit profile for section title field.
-* Fix	  - Unexpected end of file in edit profile.
-
-= 1.9.8 - 31/05/2021
-* Feature - Edit profile form shortcode.
-* Enhance - Valid file type in my account profile picture.
-* Enhance - Reset Button in UR Form.
-* Enhance - Payment slider in range field.
-* Tweak - Email exists check in edit profile.
-* Tweak - Redirection filter in ajax login.
-* Fix - My Account slug not translate via polylang plugin.
-* Fix - UR not working if dashboard language changed.
-* Fix - Recaptcha issue on login and registration shortcode page.
-
-= 1.9.7 - 28/04/2021
-* Feature - Login Form Using Ajax.
-* Feature - Disable profile picture in my account.
-* Enhance - Pending users approval banner.
-* Tweak   - Not allow old password in reset password.
-* Tweak	  - Global function for smart tag name_value parser.
-* Tweak   - Removed ReCaptcha secret key from localization.
-* Fix     - Disable login confirmation for socially connected users.
-* Fix 	  - Wpnonce in URL.
-
-= 1.9.6 - 06/04/2021
-* Enhance 	- Password strength meter in reset password page.
-* Enhance 	- Disallow special characters in username field.
-* Enhance 	- Review notice UI and contents.
-* Dev	  	- Frontend listing addon compatibility.
-* Dev	  	- iDEAL payment gateway compatibility.
-* Fix 		- Localization of password strength js params.
-* Fix 		- Disable logout confirmation issue with logout endpoint menu.
-* Fix 		- Reset password button not working.
-* Fix 		- Hide label in edit profile.
-
-= 1.9.5 - 15/03/2021
-* Enhance 	- Setting page header UI.
-* Dev	  	- MailerLite add-on compatibility.
-* Tweak 	- WordPress 5.7 compatibility.
-* Fix 		- WYSIWYG field value save and sanitization in edit-profile.
-* Fix 		- Email overrider undefined index issue.
-* Fix 		- Form Duplication issue with anchor tag.
-* Fix 		- Token mismatch issue.
-
-= 1.9.4.1 - 12/02/2021
-* Fix - Login button not working on pages with both registration and login forms.
-
-= 1.9.4 - 12/02/2021
-* Enhance - Limit username length.
-* Enhance - Limit Choice in checkbox field.
-* Enhance - Resend Verification Email to User from Admin.
-* Add - Filter to add new smart tags.
-* Dev - Learndash Compatibility.
-* Dev - Range field Compatibility.
-* Tweak - Woocommerce myaccount compatibility with prevent core login.
-* Fix - All In One SEO conflict with my account.
-
-= 1.9.3 - 12/01/2021
-* Feature 	- Success Message display position option.
-* Dev 		- Customizer compatibility in Customize My Account addon.
-* Dev 		- Add animation file.
-* Dev		- Add user-registration div in login form preview.
-* Fix 		- Radio, Select, and Checkbox option label and array index conflict.
-* Fix 		- Prevent core login option and save option conflict.
-* Fix 		- Email Header issue.
+= 5.3.2    - 05/11/2026 =
+* Feature  - AI assistants can read membership plans, subscriptions and payments.
+* Enhance  - AI assistants can filter members by approval status and email verification.
+* Add      - Enable AI Abilities setting under Advanced > Others.
+* Fix      - Membership tax is now worked out on the server at checkout.
+* Fix      - Failed renewals no longer move the billing date forward.
+* Fix      - Comments on restricted content are hidden from the REST API.
+* Fix      - Auto login no longer signs in members waiting for approval. Thanks fccsec.dev.
+* Fix      - 100% off coupons must be active, in date and set for the plan. Thanks Maciek Komorowski.
+* Fix      - PayPal payments complete only the order they were started for. Thanks fccsec.dev.
+* Fix      - Checkbox values saved from the profile page are shown safely in admin. Thanks Maciej Komorowski.
+* Fix      - Payment before login now applies to every sign up from that form. Thanks Filip Kecman.
+* Fix      - Shortcodes no longer run from login error notices or the login preview.
+* Fix      - Custom column values in the Users and Members lists are shown safely.
+* Fix      - User Bio is now cleaned on save to block stored script injection. Thanks crow.
+* Fix      - Renewing a membership now needs a verified payment. Thanks Wai Linn Oo.
+* Fix      - Legacy PayPal activates memberships only for completed payments in the right currency.
+* Tweak    - Removed unused registration nonce code. Thanks Harry Nguyen.
 
 [See changelog for all versions](https://raw.githubusercontent.com/wpeverest/user-registration/master/CHANGELOG.txt).
+ 

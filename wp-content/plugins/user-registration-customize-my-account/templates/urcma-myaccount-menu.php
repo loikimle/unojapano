@@ -19,6 +19,9 @@ $logout_url = ( function_exists( 'ur_logout_url' ) ) ? ur_logout_url() : ur_get_
 	<ul>
 		<?php
 		foreach ( $endpoints as $endpoint => $options ) {
+			if ( 'user-logout' === $endpoint ) {
+				$options['logout_url'] = $logout_url;
+			}
 			do_action( 'urcma_print_single_endpoint', $endpoint, $options );
 		}
 		?>

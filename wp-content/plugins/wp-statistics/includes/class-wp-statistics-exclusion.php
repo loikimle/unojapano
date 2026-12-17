@@ -47,6 +47,33 @@ class Exclusion
     }
 
     /**
+     * Translated label of a stored exclusion reason ("robot" -> "Robot", "ip match" -> "IP Match").
+     *
+     * Reasons are stored as the keys of exclusion_list(); other reasons (added with the
+     * wp_statistics_exclusion_list filter) fall back to the key in title case.
+     *
+     * @param string $reason
+     * @return string
+     */
+    public static function get_reason_label($reason)
+    {
+        $reason = (string)$reason;
+        $labels = self::exclusion_list();
+
+        if (isset($labels[$reason])) {
+            return $labels[$reason];
+        }
+
+        foreach ($labels as $key => $label) {
+            if (strcasecmp($key, $reason) === 0) {
+                return $label;
+            }
+        }
+
+        return ucwords(str_replace(['_', '-'], ' ', $reason));
+    }
+
+    /**
      * Check to see if the user wants us to record why we're excluding hits.
      *
      * @return mixed
@@ -533,10 +560,23 @@ class Exclusion
 
     /**
      * Detect if Cross Site
+     *
+     * A page load from a link on another site (search results, social apps,
+     * ads) is a cross-site navigation. That is a real visit, so only
+     * cross-site background requests (fetch, XHR, beacon) and pages framed
+     * by another site (iframe, embed) are excluded.
      */
     public static function exclusion_cross_site()
     {
-        return isset($_SERVER['HTTP_SEC_FETCH_SITE']) && 'cross-site' === $_SERVER['HTTP_SEC_FETCH_SITE'];
+        if (!isset($_SERVER['HTTP_SEC_FETCH_SITE']) || 'cross-site' !== $_SERVER['HTTP_SEC_FETCH_SITE']) {
+            return false;
+        }
+
+        if (!isset($_SERVER['HTTP_SEC_FETCH_MODE']) || 'navigate' !== $_SERVER['HTTP_SEC_FETCH_MODE']) {
+            return true;
+        }
+
+        return isset($_SERVER['HTTP_SEC_FETCH_DEST']) && 'document' !== $_SERVER['HTTP_SEC_FETCH_DEST'];
     }
 
     /**

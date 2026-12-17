@@ -12,6 +12,97 @@ defined( 'ABSPATH' ) || die( 'Cheating uh?' );
 
 class HMWP_Controllers_Templogin extends HMWP_Classes_FrontController {
 
+	public function __construct() {
+		parent::__construct();
+
+		// Temporary accounts sign in only with their login link, and expire on every kind of request (REST, AJAX, XML-RPC)
+		add_filter( 'wp_authenticate_user', array( $this, 'blockPasswordLogin' ), 99 );
+		add_filter( 'allow_password_reset', array( $this, 'allowPasswordReset' ), 99, 2 );
+		add_filter( 'wp_is_application_passwords_available_for_user', array( $this, 'allowAppPasswords' ), 99, 2 );
+		add_filter( 'determine_current_user', array( $this, 'checkCurrentUser' ), 99 );
+		// No user changes from a temporary account on any route (REST, AJAX, screens)
+		add_filter( 'map_meta_cap', array( $this, 'blockUserChanges' ), 99, 3 );
+	}
+
+	/**
+	 * Refuse adding, editing, promoting and deleting users for a temporary account
+	 *
+	 * @param string[] $caps    The capabilities WordPress asks for.
+	 * @param string   $cap     The capability being checked.
+	 * @param int      $user_id The user ID.
+	 *
+	 * @return string[]
+	 */
+	public function blockUserChanges( $caps, $cap, $user_id ) {
+		$blocked = array( 'create_users', 'add_users', 'edit_users', 'edit_user', 'promote_users', 'promote_user', 'delete_users', 'delete_user', 'remove_users', 'remove_user' );
+
+		if ( in_array( $cap, $blocked, true ) && $this->model->isValidTempLogin( $user_id ) ) {
+			return array( 'do_not_allow' );
+		}
+
+		return $caps;
+	}
+
+	/**
+	 * Refuse a password login for a temporary account
+	 *
+	 * @param WP_User|WP_Error $user The user.
+	 *
+	 * @return WP_User|WP_Error
+	 */
+	public function blockPasswordLogin( $user ) {
+		if ( $user instanceof WP_User && $this->model->isValidTempLogin( $user->ID ) ) {
+			return new WP_Error( 'hmwp_temp_login', esc_html__( 'Temporary accounts sign in with their login link.', 'hide-my-wp' ) );
+		}
+
+		return $user;
+	}
+
+	/**
+	 * No password reset for temporary accounts
+	 *
+	 * @param bool $allow   Whether the reset is allowed.
+	 * @param int  $user_id The user ID.
+	 *
+	 * @return bool
+	 */
+	public function allowPasswordReset( $allow, $user_id ) {
+		return $this->model->isValidTempLogin( $user_id ) ? false : $allow;
+	}
+
+	/**
+	 * No application passwords for temporary accounts
+	 *
+	 * @param bool    $available Whether they are available.
+	 * @param WP_User $user      The user.
+	 *
+	 * @return bool
+	 */
+	public function allowAppPasswords( $available, $user ) {
+		return ( $user instanceof WP_User && $this->model->isValidTempLogin( $user->ID ) ) ? false : $available;
+	}
+
+	/**
+	 * Sign out an expired temporary account wherever its session or token is used
+	 *
+	 * @param int|false $user_id The user WordPress found for this request.
+	 *
+	 * @return int|false
+	 */
+	public function checkCurrentUser( $user_id ) {
+		if ( $user_id && $this->model->isValidTempLogin( $user_id ) ) {
+			$this->model->startCountdown( $user_id );
+
+			if ( $this->model->isExpired( $user_id ) ) {
+				WP_Session_Tokens::get_instance( $user_id )->destroy_all();
+
+				return 0;
+			}
+		}
+
+		return $user_id;
+	}
+
 	/**
 	 * Fires on the WP init hook (admin-side).
 	 *
@@ -78,8 +169,6 @@ class HMWP_Controllers_Templogin extends HMWP_Classes_FrontController {
 
 			// Initialize the redirect
 			$redirect_to = add_query_arg( 'hmwp_login', 'success', admin_url() );
-			add_filter( 'hmwp_option_hmwp_hide_wplogin', '__return_false' );
-			add_filter( 'hmwp_option_hmwp_hide_login', '__return_false' );
 
 			// Check if token is set
 			$token = sanitize_key( HMWP_Classes_Tools::getValue( 'hmwp_token' ) );
@@ -89,6 +178,10 @@ class HMWP_Controllers_Templogin extends HMWP_Classes_FrontController {
 				$redirect_to = home_url(); //redirect to home page
 
 			} else {
+
+				// The token is real, so the login page has to be reachable
+				add_filter( 'hmwp_option_hmwp_hide_wplogin', '__return_false' );
+				add_filter( 'hmwp_option_hmwp_hide_login', '__return_false' );
 
 				$do_login = true;
 				if ( HMWP_Classes_Tools::isLoggedInUser() ) {
@@ -107,6 +200,7 @@ class HMWP_Controllers_Templogin extends HMWP_Classes_FrontController {
 
 					// Disable brute force reCaptcha on temporary login
 					add_filter( 'hmwp_option_brute_use_math', '__return_false' );
+					add_filter( 'hmwp_option_brute_use_turnstile', '__return_false' );
 					add_filter( 'hmwp_option_brute_use_captcha', '__return_false' );
 					add_filter( 'hmwp_option_brute_use_captcha_v3', '__return_false' );
 
@@ -255,11 +349,14 @@ class HMWP_Controllers_Templogin extends HMWP_Classes_FrontController {
 
 			case 'hmwp_templogin_update':
 				$data            = HMWP_Classes_Tools::getValue( 'hmwp_details', array() );
-				$data['user_id'] = HMWP_Classes_Tools::getValue( 'user_id', 0 );
+				$data['user_id'] = absint( HMWP_Classes_Tools::getValue( 'user_id', 0 ) );
 				HMWP_Classes_Error::clearErrors();
 
 				if ( $data['user_id'] == 0 ) {
 					HMWP_Classes_Error::setNotification( esc_html__( 'Could not detect the user', 'hide-my-wp' ), 'danger', false );
+				} elseif ( ! $this->model->isValidTempLogin( $data['user_id'] ) ) {
+					// This screen only manages temporary logins
+					HMWP_Classes_Error::setNotification( esc_html__( 'This user is not a temporary login.', 'hide-my-wp' ), 'danger', false );
 				}
 
 				if ( ! HMWP_Classes_Error::isError() ) {
@@ -297,7 +394,13 @@ class HMWP_Controllers_Templogin extends HMWP_Classes_FrontController {
 				break;
 
 			case 'hmwp_templogin_delete':
-				$user_id = HMWP_Classes_Tools::getValue( 'user_id', 0 );
+				$user_id = absint( HMWP_Classes_Tools::getValue( 'user_id', 0 ) );
+
+				// Only temporary logins may be deleted from this screen.
+				if ( ! $user_id || ! $this->model->isValidTempLogin( $user_id ) ) {
+					HMWP_Classes_Error::setNotification( esc_html__( 'User could not be deleted.', 'hide-my-wp' ), 'danger', false );
+					break;
+				}
 
 				//remove actions on remove_user_from_blog to avoid errors on other plugins
 				remove_all_actions( 'remove_user_from_blog' );

@@ -15,6 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	</div>
 
 	<div class="ur-field" data-field-key="html">
+		<div class="description"><?php esc_html_e( 'Contents of this field are not displayed in the admin area.', 'user-registration-advanced-fields' ); ?></div>
 	</div>
 	<?php
 

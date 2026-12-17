@@ -92,6 +92,12 @@ class THWCFD {
 
 	private function define_admin_hooks() {
 		$plugin_admin = new THWCFD_Admin( $this->get_plugin_name(), $this->get_version() );
+		$checkout_form_revamp = new THWCFD_Admin_Checkout_Form_Revamp();
+		add_action( 'admin_post_thwcfd_switch_to_legacy', array( $checkout_form_revamp, 'switch_to_legacy' ) );
+		add_action('admin_enqueue_scripts', array($checkout_form_revamp, 'handle_admin_enqueue_scripts'));
+		add_action( 'in_admin_header', array( $checkout_form_revamp, 'filter_plugin_notices' ), PHP_INT_MAX );
+		$admin_rest_controller = new THWCFD_Admin_REST_Controller();
+		add_action('rest_api_init', array($admin_rest_controller, 'register_routes'));
 
 		add_action('admin_enqueue_scripts', array($plugin_admin, 'enqueue_styles_and_scripts'));
 		add_action('admin_menu', array($plugin_admin, 'admin_menu'));
@@ -101,6 +107,8 @@ class THWCFD {
 		add_filter('woocommerce_screen_ids', array($plugin_admin, 'add_screen_id'));
 		add_filter('plugin_action_links_'.THWCFD_BASE_NAME, array($plugin_admin, 'plugin_action_links'));
 		add_action( 'admin_init', array( $plugin_admin, 'wcfd_notice_actions' ), 20 );
+		add_action( 'admin_init', array( $plugin_admin, 'ui_revamp_announcement_popup_actions' ), 20 );
+		add_action( 'admin_footer', array( $plugin_admin, 'ui_revamp_announcement_popup' ), 10 );
 		add_action( 'admin_notices', array($plugin_admin, 'output_review_request_link'));
 		add_action('admin_footer-plugins.php', array($this, 'thwcfd_deactivation_form'));
         add_action('wp_ajax_thwcfd_deactivation_reason', array($this, 'thwcfd_deactivation_reason'));

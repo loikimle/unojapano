@@ -3,6 +3,7 @@
 namespace WP_Statistics\Service\Admin\AuthorAnalytics;
 
 use WP_Statistics\Abstracts\MultiViewPage;
+use WP_Statistics\Service\Admin\LicenseManagement\LicenseHelper;
 use WP_Statistics\Service\Admin\AuthorAnalytics\Views\AuthorsView;
 use WP_Statistics\Service\Admin\AuthorAnalytics\Views\PerformanceView;
 use WP_Statistics\Service\Admin\AuthorAnalytics\Views\SingleAuthorView;
@@ -59,14 +60,21 @@ class AuthorAnalyticsPage extends MultiViewPage
         $postTypes = Helper::get_list_post_type();
 
         $queryKey   = 'pt';
-        $baseUrl    = htmlspecialchars_decode(esc_url(remove_query_arg([$queryKey])));
+        $baseUrl    = esc_url_raw(remove_query_arg([$queryKey]));
 
         foreach ($postTypes as $postType) {
+            $isPremium = Helper::isCustomPostType($postType) && !Helper::isAddOnActive('data-plus');
+
+            // White label: a Premium post type is an upsell (it opens the Premium popup), so it is left out.
+            if ($isPremium && LicenseHelper::areAddonPromptsHidden()) {
+                continue;
+            }
+
             $args[] = [
                 'slug'    => esc_html($postType),
                 'name'    => esc_html(Helper::getPostTypeName($postType)),
-                'url'     => add_query_arg([$queryKey => $postType], $baseUrl),
-                'premium' => Helper::isCustomPostType($postType) && !Helper::isAddOnActive('data-plus')
+                'url'     => esc_url_raw(add_query_arg([$queryKey => $postType], $baseUrl)),
+                'premium' => $isPremium
             ];
         }
 
@@ -92,6 +100,7 @@ class AuthorAnalyticsPage extends MultiViewPage
 
         if (!post_type_supports($postType, 'author')) {
             $message = sprintf(
+                /* translators: %s: string value */
                 __('This post type doesn’t support authors, affecting the accuracy of author performance data. To fix this, please enable author support for this post type. <a href="%s" target="_blank">Learn more</a>.', 'wp-statistics'),
                 'https://wp-statistics.com/resources/enabling-author-support-for-your-post-types/?utm_source=wp-statistics&utm_medium=link&utm_campaign=doc'
             );

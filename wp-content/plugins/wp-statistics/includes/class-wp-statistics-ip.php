@@ -76,10 +76,22 @@ class IP
 
         // Check IP detection method
         if ($ip_method === 'sequential') {
-            foreach (self::$ip_methods_server as $method) {
-                if (isset($_SERVER[$method])) {
-                    $ip = $_SERVER[$method];
-                    break;
+            // Default behaviour: honour the first available forwarding header.
+            // This preserves correct visitor IPs for sites behind a proxy/CDN
+            // that do not restore the client address into REMOTE_ADDR.
+            //
+            // Security-conscious sites can opt in to strict resolution, which
+            // ignores forwarding headers unless the connecting peer is a trusted
+            // proxy, by returning true from wp_statistics_use_trusted_proxy_resolution
+            // (and extending the trusted list via wp_statistics_trusted_proxies).
+            if (apply_filters('wp_statistics_use_trusted_proxy_resolution', false)) {
+                $ip = self::resolveSequentialIp();
+            } else {
+                foreach (self::$ip_methods_server as $method) {
+                    if (isset($_SERVER[$method])) {
+                        $ip = $_SERVER[$method];
+                        break;
+                    }
                 }
             }
         } else {
@@ -114,6 +126,75 @@ class IP
         return apply_filters('wp_statistics_user_ip', sanitize_text_field($ip));
     }
 
+    /**
+     * Resolves the client IP in the default "sequential" mode.
+     *
+     * Client-supplied forwarding headers (X-Forwarded-For, etc.) are only
+     * honoured when the request reaches the site through a trusted proxy;
+     * otherwise any visitor could set those headers to spoof their address,
+     * defeating IP-based exclusions and the per-IP robot threshold. When the
+     * connecting peer is not a trusted proxy the connecting address
+     * (REMOTE_ADDR) is used instead.
+     *
+     * @return string|false
+     */
+    private static function resolveSequentialIp()
+    {
+        $remoteAddr = isset($_SERVER['REMOTE_ADDR']) ? sanitize_text_field(wp_unslash($_SERVER['REMOTE_ADDR'])) : false;
+
+        // Only consult forwarding headers behind a trusted proxy.
+        if (self::isTrustedProxy($remoteAddr)) {
+            foreach (self::$ip_methods_server as $method) {
+                if ($method === 'REMOTE_ADDR') {
+                    continue;
+                }
+
+                if (!empty($_SERVER[$method])) {
+                    return $_SERVER[$method];
+                }
+            }
+        }
+
+        return $remoteAddr;
+    }
+
+    /**
+     * Determines whether the connecting address is a trusted proxy allowed to
+     * set client-IP forwarding headers.
+     *
+     * Defaults to the local/private ranges, which covers the common reverse
+     * proxy running on the same host or network. Sites behind a CDN or load
+     * balancer with a public address can extend the list via the
+     * `wp_statistics_trusted_proxies` filter.
+     *
+     * @param string|false $ip The connecting (REMOTE_ADDR) address.
+     * @return bool
+     */
+    private static function isTrustedProxy($ip)
+    {
+        if (empty($ip)) {
+            return false;
+        }
+
+        /**
+         * Filters the list of trusted proxy IPs / CIDR ranges whose forwarding
+         * headers are honoured when resolving the visitor IP.
+         *
+         * @param array $trustedProxies Array of IP addresses or CIDR ranges.
+         */
+        $trustedProxies = apply_filters('wp_statistics_trusted_proxies', self::$private_SubNets);
+
+        if (empty($trustedProxies) || !is_array($trustedProxies)) {
+            return false;
+        }
+
+        try {
+            return self::checkIPRange($trustedProxies, $ip);
+        } catch (Exception $e) {
+            return false;
+        }
+    }
+
     public static function getIpVersion()
     {
         $ip = self::getIP();
@@ -128,6 +209,99 @@ class IP
     }
 
     /**
+     * Option holding today's random salt for hashed IPs: ['date' => 'Y-m-d', 'salt' => '...'].
+     */
+    const DAILY_SALT_OPTION = 'wp_statistics_daily_salt';
+
+    /**
+     * Today's salt, kept for the rest of the request.
+     *
+     * @var array|null ['date' => ..., 'salt' => ...]
+     */
+    private static $dailySalt = null;
+
+    /**
+     * Today's random salt for hashed IPs. It rotates with the site's day (the same day the visitor
+     * row is counted on, `last_counter`), and only one request may create it: when several first
+     * hits of a day arrive at once (one device, several tabs), they all end up with the same salt,
+     * so the same device keeps one hash and one visitor row.
+     *
+     * @return string
+     */
+    public static function getDailySalt()
+    {
+        global $wpdb;
+
+        $date = TimeZone::getCurrentDate('Y-m-d');
+
+        if (is_array(self::$dailySalt) && self::$dailySalt['date'] === $date) {
+            return self::$dailySalt['salt'];
+        }
+
+        $stored = get_option(self::DAILY_SALT_OPTION);
+
+        if (!self::isSaltFor($stored, $date)) {
+            $fresh = [
+                'date' => $date,
+                'salt' => hash('sha256', wp_generate_password(64, true, true)),
+            ];
+
+            // Write only if nobody else did since we read it: insert when missing, else swap the old value.
+            $row = $wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name = %s LIMIT 1", self::DAILY_SALT_OPTION));
+
+            if ($row === null) {
+                $wpdb->query($wpdb->prepare(
+                    "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'yes')",
+                    self::DAILY_SALT_OPTION,
+                    maybe_serialize($fresh)
+                ));
+            } elseif (!self::isSaltFor(maybe_unserialize($row), $date)) {
+                $wpdb->query($wpdb->prepare(
+                    "UPDATE {$wpdb->options} SET option_value = %s WHERE option_name = %s AND option_value = %s",
+                    maybe_serialize($fresh),
+                    self::DAILY_SALT_OPTION,
+                    $row
+                ));
+            }
+
+            // Whoever won, use what is stored now.
+            wp_cache_delete(self::DAILY_SALT_OPTION, 'options');
+            wp_cache_delete('alloptions', 'options');
+            wp_cache_delete('notoptions', 'options');
+
+            $stored = maybe_unserialize($wpdb->get_var($wpdb->prepare("SELECT option_value FROM {$wpdb->options} WHERE option_name = %s LIMIT 1", self::DAILY_SALT_OPTION)));
+
+            // The direct write failed (no table access, read-only replica, ...): fall back to the options API.
+            if (!self::isSaltFor($stored, $date)) {
+                update_option(self::DAILY_SALT_OPTION, $fresh);
+                $stored = $fresh;
+            }
+        }
+
+        self::$dailySalt = $stored;
+
+        return $stored['salt'];
+    }
+
+    /**
+     * Forget the salt kept for this request (tests, long-running processes).
+     */
+    public static function resetDailySaltCache()
+    {
+        self::$dailySalt = null;
+    }
+
+    /**
+     * @param mixed  $salt
+     * @param string $date
+     * @return bool
+     */
+    private static function isSaltFor($salt, $date)
+    {
+        return is_array($salt) && isset($salt['date'], $salt['salt']) && $salt['date'] === $date && $salt['salt'] !== '';
+    }
+
+    /**
      * Generates a hashed version of an IP address using a daily salt, provided the hashing option is enabled.
      *
      * @example 192.168.1.1 -> #hash#e7b398f96b14993b571215e36b41850c65f39b1a
@@ -136,33 +310,7 @@ class IP
      */
     public static function hashUserIp($ip = false)
     {
-        $date           = date('Y-m-d'); // Capture the current date to use in salt generation.
-        $saltOptionName = 'wp_statistics_daily_salt'; // Define the option name for storing the daily salt.
-
-        // Retrieve the currently stored daily salt from the WordPress options.
-        $dailySalt = get_option($saltOptionName);
-
-        // If today's date is different from the stored salt's date, generate and save a new daily salt.
-        if (isset($dailySalt['date']) && $dailySalt['date'] != $date) {
-            $dailySalt = [
-                'date' => $date, // Update the salt's date to today.
-                'salt' =>  hash('sha256', wp_generate_password()) // Generate a new salt based on a new password and today's date.
-            ];
-
-            // Save the new daily salt in the WordPress options for future use.
-            update_option($saltOptionName, $dailySalt);
-        }
-
-        // If there is no existing daily salt, generate and save it.
-        if (!$dailySalt || !is_array($dailySalt)) {
-            $dailySalt = [
-                'date' => $date, // Set the salt's date to today.
-                'salt' =>  hash('sha256', wp_generate_password()) // Generate a new salt.
-            ];
-
-            // Save the new daily salt in the WordPress options.
-            update_option($saltOptionName, $dailySalt);
-        }
+        $salt = self::getDailySalt();
 
         // Determine the IP address to hash; use the provided IP or the current user's IP if none is provided.
         if (!$ip) {
@@ -172,7 +320,7 @@ class IP
         // Retrieve the current user agent, defaulting to '' if unavailable or empty.
         $userAgent = UserAgent::getHttpUserAgent();
 
-        $hash          = hash('sha256', $dailySalt['salt'] . $ip . $userAgent);
+        $hash          = hash('sha256', $salt . $ip . $userAgent);
         $truncatedHash = substr( self::$hash_ip_prefix . $hash, 0, 46);
 
         // Hash the combination of daily salt, IP, and user agent to create a unique identifier.
@@ -272,7 +420,7 @@ class IP
                 $binRange   = inet_pton($range);
 
                 if ($binIp == false || $binRange == false) {
-                    throw new ErrorException(esc_html__('Invalid IP address or Range.'));
+                    throw new ErrorException(esc_html__('Invalid IP address or Range.', 'wp-statistics'));
                 }
 
                 // Calculate the number of bytes in the IP address

@@ -22,7 +22,6 @@ final class DCController {
 	 * @since v.4.1.1
 	 */
 	public function __construct() {
-		require_once ULTP_PATH . '/addons/dynamic_content/includes/DCService.php';
 
 		add_action( 'rest_api_init', array( $this, 'register_routes' ) );
 	}
@@ -35,55 +34,22 @@ final class DCController {
 				array(
 					'methods'             => 'POST',
 					'callback'            => array( $this, 'handle_dynamic_data' ),
-					// 'permission_callback' => function () {
-					// 	return is_user_logged_in() && current_user_can( 'edit_posts' );
-					// },
+					// there is an unauthenticated route for fetching user data against post, that can be used to fetch user sensitive data like user email, user password reset token hast ( user_activation_key ) , private or draft post title e.t.c as unauthenticated user.
 					'permission_callback' => function ( $request ) {
-						// there is an unauthenticated route for fetching user data against post, that can be used to fetch user sensitive data like user email, user password reset token hast ( user_activation_key ) , private or draft post title e.t.c as unauthenticated user.
-						$post_id = method_exists( $request, 'get_param' )
-						? intval( $request->get_param('post_id') )
-						: ( isset( $request['post_id'] ) ? intval( $request['post_id'] ) : 0 );
+						$post_id = $this->get_request_post_id( $request );
+
+						if ( ! $this->user_can_access_post( $post_id ) ) {
+							return false;
+						}
 
 						$data_type = method_exists( $request, 'get_param' )
 							? $request->get_param('data_type')
 							: ( isset( $request['data_type'] ) ? $request['data_type'] : '' );
 
-						// User must be logged in
-						if ( ! is_user_logged_in() ) {
-							return false;
-						}
-
-						// If no post_id, require edit_posts capability
-						if ( $post_id <= 0 ) {
-							return current_user_can( 'edit_posts' );
-						}
-
-						// Get the post
-						$post = get_post( $post_id );
-						if ( ! $post ) {
-							return false;
-						}
-
-						// Check if post is password protected
-						if ( post_password_required( $post ) ) {
-							return false;
-						}
-
-						// User must be able to edit this specific post
-						if ( ! current_user_can( 'edit_post', $post_id ) ) {
-							return false;
-						}
-
-						// For non-published posts, user must be author OR have edit_posts capability
-						if ( $post->post_status !== 'publish' ) {
-							if ( (int) $post->post_author !== get_current_user_id() && ! current_user_can( 'edit_posts' ) ) {
-								return false;
-							}
-						}
-
 						// Restrict author_info to users who can edit the author OR admins
 						if ( $data_type === 'author_info' ) {
-							$author_id = (int) $post->post_author;
+							$post      = get_post( $post_id );
+							$author_id = $post ? (int) $post->post_author : 0;
 							if ( ! current_user_can( 'edit_user', $author_id ) && ! current_user_can( 'manage_options' ) ) {
 								return false;
 							}
@@ -91,7 +57,7 @@ final class DCController {
 
 						return true;
 					},
-					'args'                => array(),
+					'args'                => Request_Validation::args( 'handle_dynamic_data' ),
 				),
 			)
 		);
@@ -103,11 +69,91 @@ final class DCController {
 				array(
 					'methods'             => 'POST',
 					'callback'            => array( $this, 'handle_custom_fields' ),
-					'permission_callback' => '__return_true',
-					'args'                => array(),
+					// custom field keys can reveal the meta-field schema of posts the caller shouldn't be able to see (private/draft/pending/scheduled/password-protected), so require the same access check as get_dynamic_content.
+					'permission_callback' => function ( $request ) {
+						return $this->user_can_access_custom_fields( $this->get_request_post_id( $request ), $request->get_param( 'post_type' ) ?? '' );
+					},
+					'args'                => Request_Validation::args( 'handle_custom_fields' ),
 				),
 			)
 		);
+	}
+
+	/**
+	 * Reads the `post_id` request param, compatible with both WP_REST_Request and plain array access.
+	 *
+	 * @param WP_REST_Request|array $request Request object or params array.
+	 * @return int
+	 */
+	private function get_request_post_id( $request ) {
+		return method_exists( $request, 'get_param' )
+			? intval( $request->get_param( 'post_id' ) )
+			: ( isset( $request['post_id'] ) ? intval( $request['post_id'] ) : 0 );
+	}
+
+	/**
+	 * Authorize an explicit post or an editorial post type before listing field sources.
+	 *
+	 * @param int    $post_id   Target post ID, or zero for a post-type picker.
+	 * @param string $post_type Requested post type, optional for an explicit post.
+	 * @return bool
+	 */
+	private function user_can_access_custom_fields( $post_id, $post_type ) {
+		if ( ! is_user_logged_in() || $post_id < 0 || ! is_string( $post_type ) ) {
+			return false;
+		}
+
+		$post_type = sanitize_key( $post_type );
+		if ( $post_id > 0 ) {
+			$post = get_post( $post_id );
+			return $post && ( '' === $post_type || $post->post_type === $post_type ) && $this->user_can_access_post( $post_id );
+		}
+
+		$type = get_post_type_object( $post_type );
+		return $type && ( $type->show_ui || is_post_type_viewable( $type ) ) && current_user_can( $type->cap->edit_posts );
+	}
+
+	/**
+	 * Whether the current user may access dynamic data/custom fields for the given post.
+	 *
+	 * @param int $post_id
+	 * @return bool
+	 */
+	private function user_can_access_post( $post_id ) {
+		// User must be logged in
+		if ( ! is_user_logged_in() ) {
+			return false;
+		}
+
+		// If no post_id, require edit_posts capability
+		if ( $post_id <= 0 ) {
+			return current_user_can( 'edit_posts' );
+		}
+
+		// Get the post
+		$post = get_post( $post_id );
+		if ( ! $post ) {
+			return false;
+		}
+
+		// Check if post is password protected
+		if ( post_password_required( $post ) ) {
+			return false;
+		}
+
+		// User must be able to edit this specific post
+		if ( ! current_user_can( 'edit_post', $post_id ) ) {
+			return false;
+		}
+
+		// For non-published posts, user must be author OR have edit_posts capability
+		if ( $post->post_status !== 'publish' ) {
+			if ( (int) $post->post_author !== get_current_user_id() && ! current_user_can( 'edit_posts' ) ) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	/**
@@ -118,10 +164,16 @@ final class DCController {
 	 * @return WP_REST_Response
 	 */
 	public function handle_dynamic_data( $server ) {
-		$args      = $server->get_params();
-		$post_id   = isset( $args['post_id'] ) ? intval( $args['post_id'] ) : '';
-		$data_type = isset( $args['data_type'] ) ? $args['data_type'] : '';
-		$key       = isset( $args['key'] ) ? $args['key'] : '';
+		$valid = Request_Validation::validate( $server->get_params(), 'handle_dynamic_data' );
+		if ( is_wp_error( $valid ) ) {
+			return $valid;
+		}
+		$args    = $server->get_params();
+		$post_id = isset( $args['post_id'] ) ? intval( $args['post_id'] ) : '';
+		// Only the types DCService::get_dynamic_data() handles; anything else gets no data, as before.
+		$data_type = isset( $args['data_type'] ) && in_array( $args['data_type'], array( 'link', 'post_types', 'post_info', 'author_info', 'site_info', 'cf', 'comment_count' ), true ) ? $args['data_type'] : '';
+		// Not sanitize_key(): custom field keys (ACF, Meta Box, Pods) can be mixed case.
+		$key = isset( $args['key'] ) && is_string( $args['key'] ) ? sanitize_text_field( $args['key'] ) : '';
 
 		return rest_ensure_response(
 			array(
@@ -144,40 +196,40 @@ final class DCController {
 	 * @return WP_REST_Response
 	 */
 	public function handle_custom_fields( $server ) {
+		$valid = Request_Validation::validate( $server->get_params(), 'handle_custom_fields' );
+		if ( is_wp_error( $valid ) ) {
+			return $valid;
+		}
 		$args = $server->get_params();
 
-		$post_id    = isset( $args['post_id'] ) ? intval( $args['post_id'] ) : 0;
-		$post_type  = isset( $args['post_type'] ) ? $args['post_type'] : '';
-		$field_type = isset( $args['acf_field_type'] ) ? $args['acf_field_type'] : '';
+		$post_id = isset( $args['post_id'] ) ? intval( $args['post_id'] ) : 0;
+		// register_post_type() runs names through sanitize_key(), so a real post type is unchanged.
+		$post_type  = isset( $args['post_type'] ) && is_string( $args['post_type'] ) ? sanitize_key( $args['post_type'] ) : '';
+		$field_type = isset( $args['acf_field_type'] ) && is_string( $args['acf_field_type'] ) ? sanitize_text_field( $args['acf_field_type'] ) : '';
+
+		if ( ! $this->user_can_access_custom_fields( $post_id, $post_type ) ) {
+			return new \WP_Error( 'rest_forbidden', __( 'You are not allowed to access these custom fields.', 'ultimate-post' ), array( 'status' => rest_authorization_required_code() ) );
+		}
+		if ( $post_id > 0 ) {
+			$post_type = get_post_type( $post_id );
+		}
 
 		$res = array();
 
 		// All metas
 		$all_custom_metas = $this->get_custom_metas( $post_id, $post_type );
 
-		// ACF
-		$acf_field_keys = $this->get_acf_fields( $post_id, $field_type, $post_type );
-
-		// Meta Box
-		$mb_field_keys = $this->get_mb_fields( $post_id, $field_type, $post_type );
-
-		// Pods
-		$pods_field_keys = $this->get_pods_fields( $post_id, $field_type, $post_type );
-
-		$filtered_custom_metas = array_values( array_diff( $all_custom_metas, $acf_field_keys['_fields'] ) );
-		$filtered_custom_metas = array_filter(
-			$filtered_custom_metas,
-			function ( $item ) use ( $acf_field_keys ) {
-				foreach ( $acf_field_keys['prefixes'] as $prefix ) {
-					if ( str_starts_with( $item, $prefix ) ) {
-						return false;
-					}
-				}
-				return true;
-			}
+		$context = array(
+			'post_id'    => $post_id,
+			'post_type'  => $post_type,
+			'field_type' => $field_type,
 		);
-		$filtered_custom_metas = array_values( array_diff( $filtered_custom_metas, $mb_field_keys['_fields'] ) );
-		$filtered_custom_metas = array_values( array_diff( $filtered_custom_metas, $pods_field_keys['_fields'] ) );
+
+		// Field sources other than plain custom metas. Each one returns the `fields` list the editor shows.
+		$sources = apply_filters( 'ultp_dc_custom_field_sources', array(), $context );
+
+		// Plain custom meta keys offered to the editor. A filter may remove keys that a source above lists.
+		$filtered_custom_metas = array_values( apply_filters( 'ultp_dc_custom_metas', $all_custom_metas, $context, $sources ) );
 
 		// Return value
 		$res['custom_metas'] = array(
@@ -192,346 +244,19 @@ final class DCController {
 			),
 		);
 
-		$res['acf'] = array(
-			'fields' => $acf_field_keys['fields'],
-		);
-
-		$res['mb'] = array(
-			'fields' => $mb_field_keys['fields'],
-		);
-
-		$res['pods'] = array(
-			'fields' => $pods_field_keys['fields'],
-		);
+		foreach ( $sources as $key => $source ) {
+			if ( 'custom_metas' === $key || ! is_array( $source ) ) {
+				continue;
+			}
+			$res[ $key ] = array(
+				'fields' => isset( $source['fields'] ) && is_array( $source['fields'] ) ? $source['fields'] : array(),
+			);
+		}
 
 		return rest_ensure_response(
 			array(
 				'data' => $res,
 			)
-		);
-	}
-
-	/**
-	 * Get ACF fields
-	 *
-	 * @param int    $post_id
-	 * @param string $field_type
-	 * @param string $post_type
-	 *
-	 * @return array
-	 * @since 4.1.1
-	 */
-	public function get_acf_fields( $post_id, $field_type, $post_type ) {
-		$res = array(
-			'fields'   => array(),
-			'_fields'  => array(),
-			'prefixes' => array(),
-		);
-
-		if ( ! class_exists( 'ACF' ) ) {
-			return $res;
-		}
-
-		if ( empty( $post_id ) && empty( $post_type ) ) {
-			global $post;
-			$post_id = isset( $post->ID ) ? $post->ID : '';
-		}
-
-		$allowed_types = $this->get_allowed_acf_field_types( $field_type );
-
-		// If post_id set set, return ACF fields for that post
-		if ( ! empty( $post_id ) ) {
-			$fields = get_field_objects( $post_id );
-			if ( is_array( $fields ) ) {
-				foreach ( $fields as $field ) {
-					if ( in_array( $field['type'], $allowed_types, true ) ) {
-						$res['fields'][] = array(
-							'value' => $field['name'],
-							'label' => $field['label'],
-						);
-					}
-
-					$res['_fields'][] = $field['name'];
-
-					// For filtering out pesky repeater field's sub fields
-					if ( $field['type'] === 'repeater' ) {
-						$res['prefixes'][] = $field['name'];
-					}
-				}
-			}
-		} elseif ( ! empty( $post_type ) ) {
-			$groups = acf_get_field_groups( array( 'post_type' => $post_type ) );
-			foreach ( $groups as $group ) {
-				$fields = acf_get_fields( $group['ID'] );
-				if ( is_array( $fields ) ) {
-					foreach ( $fields as $field ) {
-						if ( in_array( $field['type'], $allowed_types, true ) ) {
-							$res['fields'][] = array(
-								'value' => $field['name'],
-								'label' => $field['label'] . ' [' . $group['title'] . ']',
-							);
-						}
-						$res['_fields'][] = $field['name'];
-
-						if ( $field['type'] === 'repeater' ) {
-							$res['prefixes'][] = $field['name'];
-						}
-					}
-				}
-			}
-		}
-
-		return $res;
-	}
-
-	/**
-	 * Get Meta Box fields
-	 *
-	 * @param int    $post_id
-	 * @param string $field_type
-	 * @param string $post_type
-	 *
-	 * @return array
-	 * @since 4.1.1
-	 */
-	public function get_mb_fields( $post_id, $field_type, $post_type ) {
-		$res = array(
-			'fields'   => array(),
-			'_fields'  => array(),
-			'prefixes' => array(),
-		);
-
-		if ( ! function_exists( 'rwmb_get_field_settings' ) ) {
-			return $res;
-		}
-
-		$value = null;
-
-		if ( empty( $post_id ) && empty( $post_type ) ) {
-			global $post;
-			$value = isset( $post->ID ) ? $post->ID : '';
-		} elseif ( ! empty( $post_id ) ) {
-			$value = $post_id;
-		} elseif ( ! empty( $post_type ) ) {
-			$value = $post_type;
-		}
-
-		if ( empty( $value ) ) {
-			return $res;
-		}
-
-		$allowed_types = self::get_allowed_mb_field_type( $field_type );
-
-		$fields = rwmb_get_object_fields( $value );
-
-		if ( is_array( $fields ) ) {
-			foreach ( $fields as $field ) {
-				if ( in_array( $field['type'], $allowed_types, true ) ) {
-					$res['fields'][] = array(
-						'value' => $field['id'],
-						'label' => $field['name'],
-					);
-				}
-
-				$res['_fields'][] = $field['id'];
-			}
-		}
-
-		return $res;
-	}
-
-	/**
-	 * Get Pods fields
-	 *
-	 * @param int    $post_id
-	 * @param string $field_type
-	 * @param string $post_type
-	 *
-	 * @return array
-	 * @since 4.1.1
-	 */
-	public function get_pods_fields( $post_id, $field_type, $post_type ) {
-		$res = array(
-			'fields'   => array(),
-			'_fields'  => array(),
-			'prefixes' => array(),
-		);
-
-		if ( ! function_exists( 'pods' ) ) {
-			return $res;
-		}
-
-		if ( empty( $post_id ) ) {
-			global $post;
-			$post_id = isset( $post->ID ) ? $post->ID : '';
-		}
-
-		if ( empty( $post_type ) ) {
-			$post_type = get_post_type( $post_id );
-		}
-
-		if ( empty( $post_type ) ) {
-			return $res;
-		}
-
-		$allowed_types = self::get_allowed_pods_field_types( $field_type );
-
-		$pods = pods( $post_type, $post_id );
-		if ( is_object( $pods ) && method_exists( $pods, 'exists' ) && $pods->exists() && method_exists( $pods, 'fields' ) ) {
-			$fields = $pods->fields();
-			if ( is_array( $fields ) ) {
-				foreach ( $fields as $field ) {
-					if ( in_array( $field['type'], $allowed_types, true ) &&
-						'field' === $field['object_type'] &&
-						'post_type' === $field['object_storage_type']
-					) {
-						$res['fields'][] = array(
-							'value' => $field['name'],
-							'label' => $field['label'],
-						);
-					}
-
-					$res['_fields'][] = $field['name'];
-				}
-			}
-		}
-
-		return $res;
-	}
-
-	/**
-	 * Get ACF allowed field types
-	 *
-	 * @param string $type optional, possible values 'text'|'image'|'url'.
-	 *
-	 * @return array
-	 * @since 4.1.1
-	 */
-	public static function get_allowed_acf_field_types( $type = 'text' ) {
-
-		if ( 'image' === $type ) {
-			return array(
-				'image',
-			);
-		} elseif ( 'url' === $type ) {
-			return array(
-				'text',
-				'email',
-				'image',
-				'file',
-				'page_link',
-				'url',
-				'link',
-			);
-		}
-
-		return array(
-			'text',
-			'textarea',
-			'number',
-			'range',
-			'email',
-			'url',
-			'password',
-			'wysiwyg',
-			'select',
-			'checkbox',
-			'radio',
-			'true_false',
-			'date_picker',
-			'time_picker',
-			'date_time_picker',
-			'color_picker',
-		);
-	}
-
-	/**
-	 * Get Meta Box allowed field types
-	 *
-	 * @param string $type optional, possible values 'text'|'image'|'url'.
-	 *
-	 * @return array
-	 * @since 4.1.1
-	 */
-	public static function get_allowed_mb_field_type( $type ) {
-
-		if ( $type === 'image' ) {
-			return array(
-				'image',
-				'image_advanced',
-				'image_upload',
-				'single_image',
-				'url',
-				'file',
-				'file_advanced',
-				'file_input',
-				'file_upload',
-			);
-		} elseif ( $type === 'url' ) {
-			return array(
-				'url',
-				'file',
-				'file_advanced',
-				'file_input',
-				'file_upload',
-			);
-		}
-
-		return array(
-			'text',
-			'email',
-			'number',
-			'textaraa',
-			'select',
-			'radio',
-			'checkbox',
-			'checkbox_list',
-		);
-	}
-
-	/**
-	 * Get Pods allowed field types
-	 *
-	 * @param string $type optional, possible values 'text'|'image'|'url'.
-	 *
-	 * @return array
-	 * @since 4.1.1
-	 */
-	public static function get_allowed_pods_field_types( $type = 'text' ) {
-
-		if ( 'image' === $type ) {
-			return array(
-				'images',
-				'file',
-			);
-		} elseif ( 'url' === $type ) {
-			return array(
-				'text',
-				'email',
-				'images',
-				'file',
-				'link',
-				'website',
-			);
-		}
-
-		return array(
-			'text',
-			'paragraph',
-			'password',
-			'phone',
-			'time',
-			'website',
-			'number',
-			'wysiwyg',
-			'email',
-			'link',
-			'boolean',
-			'code',
-			'number',
-			'currency',
-			'date',
-			'datetime',
 		);
 	}
 
@@ -547,29 +272,38 @@ final class DCController {
 		$meta_keys = array();
 		$all_keys  = array();
 
+		if ( ! $this->user_can_access_custom_fields( $post_id, $post_type ) ) {
+			return $meta_keys;
+		}
+		$post_type = sanitize_key( $post_type );
+
 		if ( $post_id !== 0 ) {
 			$all_keys = get_post_custom_keys( $post_id );
 
 		} else {
-			if ( ! isset( $post_type ) ) {
-				return $meta_keys;
+			$type  = get_post_type_object( $post_type );
+			$query = array(
+				'post_type'      => $post_type,
+				'post_status'    => 'attachment' === $post_type ? 'inherit' : 'publish',
+				'posts_per_page' => 100,
+				'fields'         => 'ids',
+			);
+			if ( ! current_user_can( $type->cap->edit_others_posts ) ) {
+				$query['author'] = get_current_user_id();
 			}
 
-			$posts = get_posts(
-				array(
-					'post_type'      => $post_type,
-					'posts_per_page' => -1,
-					'fields'         => 'id',
-				)
-			);
+			$posts = get_posts( $query );
 
 			if ( empty( $posts ) ) {
 				return $meta_keys;
 			}
 
-			foreach ( $posts as $post ) {
-				$post_id = isset( $post->ID ) ? $post->ID : 0;
-				$keys    = get_post_custom_keys( $post_id );
+			foreach ( $posts as $post_id ) {
+				$post_id = (int) $post_id;
+				if ( ! $this->user_can_access_post( $post_id ) ) {
+					continue;
+				}
+				$keys = get_post_custom_keys( $post_id );
 				if ( is_array( $keys ) ) {
 					foreach ( $keys as $key ) {
 						$all_keys[] = $key;

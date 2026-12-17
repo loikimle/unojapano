@@ -1,9 +1,9 @@
 === Cloudflare ===
 Contributors: cloudflare, barrykooij, defries
 Tags: cloudflare, seo, ssl, ddos, speed, security, cdn, performance, free
-Requires at least: 5.0
-Tested up to: 6.9.0
-Stable tag: 4.14.2
+Requires at least: 6.7
+Tested up to: 7.1.2
+Stable tag: 4.14.6
 Requires PHP: 7.4
 License: BSD-3-Clause
 
@@ -98,6 +98,68 @@ Yes, Cloudflare works with, and helps speed up your site even more, if you have 
 == Screenshots ==
 
 == Changelog ==
+
+= 4.14.6 - 2026-12-14 =
+
+*Security*
+
+* The plugin settings endpoint now only saves the plugin's own settings. Before, an administrator could use it to write other options of the site, which on a multisite network let a site administrator change options and load installed plugins without the permission to do so.
+
+= 4.14.5 - 2026-10-05 =
+
+*Fixed*
+
+* Trashing a published post now purges the post's public URL from the Cloudflare cache, also when a trashed post with the same slug already exists.
+* Failed connections to the Cloudflare API now show the reason instead of a generic "Request error", without PHP warnings.
+* PHP 8.1+ deprecation notices when a request has empty or missing input.
+* Activating the plugin on an unsupported WordPress version now deactivates it again with a notice.
+
+*Changed*
+
+* Requires WordPress 6.7 or newer, as the plugin now supports the five latest major WordPress versions.
+* Tested up to WordPress 7.1.2.
+* Improved the automated tests and CI, including tests on the five latest WordPress versions and compatibility tests with popular plugins.
+
+*Security*
+
+* Compare CSRF tokens in constant time.
+* Escape output on the settings page and sanitize input to the settings page proxy.
+* Only use the CF-Connecting-IP header as the visitor IP address when it holds a valid IP address.
+
+= 4.14.4 - 2026-07-13 =
+
+*Fixed*
+
+* Guard against non-string parse_url result in pathIsNotForFeeds.
+
+*Added*
+
+* Unit tests for Hooks.php covering private helpers, purgeCacheByRelevantURLs, isEnabled methods, getPostRelatedLinks, and cache purge event handlers.
+* Extract WP core class stubs into a shared test fixture and bootstrap.
+
+*Changed*
+
+* Bumped symfony/yaml from 5.4.45 to 5.4.52.
+* Bumped symfony/polyfill-intl-idn from 1.37.0 to 1.38.1.
+
+*Security*
+
+* Declare least-privilege permissions on php-build, php, and stale CI workflows.
+
+= 4.14.3 - 2026-05-12 =
+
+*Fixed*
+* FQCN references are now correctly rewritten by update-namespaces.php during build.
+* Fixed double pipes typo after ttf in htaccess.
+* Recognize new cfk_/cfut_/cfat_ credential formats
+* Apply settings fail-fast when using Account Owned Tokens
+* Partial-failure test silently overwriting message regex assertion
+* PHP 8.4 deprecation by marking $previous parameter explicitly nullable
+* Now trimming apiKey and email to prevent whitespace issues on authentication.
+
+*Changed*
+
+* Replace FQCN type hints with imported aliases for LoggerInterface.
 
 = 4.14.2 - 2025-12-22 =
 

@@ -40,7 +40,7 @@ class UR_Setting_Range extends UR_Field_Settings {
 				'required'    => false,
 				'default'     => '',
 				'placeholder' => esc_html__( 'Custom Class', 'user-registration-advanced-fields-advanced-fields' ),
-				'tip'         => __( 'Custom css class to embed in this field.', 'user-registration-advanced-fields-advanced-fields' ),
+				'tip'         => __( 'Custom CSS class to embed in this field.', 'user-registration-advanced-fields-advanced-fields' ),
 			),
 			'range_min'                  => array(
 				'label'       => __( 'Minimum Value', 'user-registration-advanced-fields' ),
@@ -76,31 +76,23 @@ class UR_Setting_Range extends UR_Field_Settings {
 				'tip'         => __( 'Allows users to enter specific legal number intervals.', 'user-registration-advanced-fields' ),
 			),
 			'enable_prefix_postfix'      => array(
-				'type'     => 'select',
+				'type'     => 'toggle',
 				'data-id'  => $this->field_id . '_enable_prefix_postfix',
 				'label'    => __( 'Display Slider Prefix/Postfix', 'user-registration-advanced-fields' ),
 				'name'     => $this->field_id . '[enable_prefix_postfix]',
 				'class'    => $this->default_class . ' ur-settings-enable-prefix-postfix',
 				'default'  => 'false',
 				'required' => false,
-				'options'  => array(
-					'true'  => 'Yes',
-					'false' => 'No',
-				),
 				'tip'      => __( 'Enable this if you want to show Prefix/Postfix of this Range Slider field.', 'user-registration-advanced-fields' ),
 			),
 			'enable_text_prefix_postfix' => array(
-				'type'     => 'select',
+				'type'     => 'toggle',
 				'data-id'  => $this->field_id . '_enable_text_prefix_postfix',
 				'label'    => __( 'Use Text Prefix/Postfix', 'user-registration-advanced-fields' ),
 				'name'     => $this->field_id . '[enable_text_prefix_postfix]',
 				'class'    => $this->default_class . ' ur-settings-enable-text-prefix-postfix',
 				'default'  => 'false',
 				'required' => false,
-				'options'  => array(
-					'true'  => 'Yes',
-					'false' => 'No',
-				),
 				'tip'      => __( 'Enable this if you want use text Prefix/Postfix of this Range Slider field.', 'user-registration-advanced-fields' ),
 			),
 			'range_prefix'               => array(
@@ -124,7 +116,7 @@ class UR_Setting_Range extends UR_Field_Settings {
 				'tip'      => __( 'Enter texts to show in postfix.', 'user-registration-advanced-fields' ),
 			),
 		);
-		$fields = apply_filters( 'user_registration_range_field_advance_settings',  $fields  );
+		$fields = apply_filters( 'user_registration_range_field_advance_settings', $fields );
 		$this->render_html( $fields );
 	}
 }

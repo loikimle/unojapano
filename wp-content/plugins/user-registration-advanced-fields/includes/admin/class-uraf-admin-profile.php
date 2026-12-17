@@ -30,12 +30,14 @@ if ( ! class_exists( 'URAF_Admin_Profile', false ) ) :
 			add_filter( 'user_registration_profile_field_filter_select2', array( $this, 'profile_fields_data' ), 10, 1 );
 			add_filter( 'user_registration_profile_field_filter_multi_select2', array( $this, 'profile_fields_data' ), 10, 1 );
 			add_filter( 'user_registration_profile_field_filter_range', array( $this, 'profile_fields_data' ), 10, 1 );
+			add_filter( 'user_registration_profile_field_filter_custom_url', array( $this, 'profile_fields_data' ), 10, 1 );
 
 			add_action( 'user_registration_profile_field_html', array( $this, 'render_advanced_fields' ), 10, 1 );
 			add_action( 'user_registration_profile_field_wysiwyg', array( $this, 'render_advanced_fields' ), 10, 1 );
 			add_action( 'user_registration_profile_field_select2', array( $this, 'render_advanced_fields' ), 10, 1 );
 			add_action( 'user_registration_profile_field_multi_select2', array( $this, 'render_advanced_fields' ), 10, 1 );
 			add_action( 'user_registration_profile_field_range', array( $this, 'render_advanced_fields' ), 10, 1 );
+			add_action( 'user_registration_profile_field_custom_url', array( $this, 'render_advanced_fields' ), 10, 1 );
 
 			add_action( 'admin_enqueue_scripts', array( $this, 'load_scripts' ) );
 		}
@@ -96,21 +98,28 @@ if ( ! class_exists( 'URAF_Admin_Profile', false ) ) :
 					$field_index                                   = 'user_registration_' . $field_name;
 					$field_key                                     = isset( $field->field_key ) ? $field->field_key : '';
 					$filter_data['fields'][ $field_index ]['type'] = 'range';
-					$filter_data['fields'][ $field_index ]['range_min']  = ( isset( $field->advance_setting->range_min ) && "" !== $field->advance_setting->range_min ) ? $field->advance_setting->range_min : "0";
-					$filter_data['fields'][ $field_index ]['range_max']  = ( isset( $field->advance_setting->range_max ) && "" !== $field->advance_setting->range_max ) ? $field->advance_setting->range_max : "10";
-					$filter_data['fields'][ $field_index ]['range_step'] = isset( $field->advance_setting->range_step ) ? $field->advance_setting->range_step : "1";
+					$filter_data['fields'][ $field_index ]['range_min']  = ( isset( $field->advance_setting->range_min ) && '' !== $field->advance_setting->range_min ) ? $field->advance_setting->range_min : '0';
+					$filter_data['fields'][ $field_index ]['range_max']  = ( isset( $field->advance_setting->range_max ) && '' !== $field->advance_setting->range_max ) ? $field->advance_setting->range_max : '10';
+					$filter_data['fields'][ $field_index ]['range_step'] = isset( $field->advance_setting->range_step ) ? $field->advance_setting->range_step : '1';
 
-					if ( "true" === $field->advance_setting->enable_prefix_postfix ) {
+					if ( ur_string_to_bool( $field->advance_setting->enable_prefix_postfix ) ) {
 
-						if ( "true" === $field->advance_setting->enable_text_prefix_postfix ) {
-							$filter_data['fields'][ $field_index ]['range_prefix']  = isset( $field->advance_setting->range_prefix ) ? $field->advance_setting->range_prefix : "";
-							$filter_data['fields'][ $field_index ]['range_postfix'] = isset( $field->advance_setting->range_postfix ) ? $field->advance_setting->range_postfix : "";
+						if ( ur_string_to_bool( $field->advance_setting->enable_text_prefix_postfix ) ) {
+							$filter_data['fields'][ $field_index ]['range_prefix']  = isset( $field->advance_setting->range_prefix ) ? $field->advance_setting->range_prefix : '';
+							$filter_data['fields'][ $field_index ]['range_postfix'] = isset( $field->advance_setting->range_postfix ) ? $field->advance_setting->range_postfix : '';
 						} else {
 
 							$filter_data['fields'][ $field_index ]['range_prefix']  = $filter_data['fields'][ $field_index ]['range_min'];
 							$filter_data['fields'][ $field_index ]['range_postfix'] = $filter_data['fields'][ $field_index ]['range_max'];
 						}
 					}
+					break;
+
+				case 'custom_url':
+					$field_index = 'user_registration_' . $field_name;
+					$field_key   = isset( $field->field_key ) ? $field->field_key : '';
+
+					$filter_data['fields'][ $field_index ]['type'] = 'custom_url';
 					break;
 			}
 			return $filter_data;
@@ -160,7 +169,15 @@ if ( ! class_exists( 'URAF_Admin_Profile', false ) ) :
 					break;
 				case 'range':
 					echo ' <input type="number" class="ur-range-input" min="' . esc_attr( $field['range_min'] ) . '" max="' . esc_attr( $field['range_max'] ) . '" step="' . esc_attr( $field['range_step'] ) . '"  value="' . esc_attr( $value ) . '" name="' . esc_attr( $key ) . '" id="' . esc_attr( $key ) . '"/>';
-				    break;
+					break;
+				case 'custom_url':
+					echo ' <input type="url"' .
+							' class="ur-url-input"' .
+							'" id="' . esc_attr( $key ) .
+							'" value="' . esc_attr( $value ) .
+							'" name="' . esc_attr( $key ) .
+							'"/>';
+					break;
 			}
 		}
 	}

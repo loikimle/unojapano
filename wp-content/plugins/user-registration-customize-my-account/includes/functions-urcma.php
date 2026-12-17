@@ -19,7 +19,6 @@ if ( ! function_exists( 'urcma_build_label' ) ) {
 	 * @return string
 	 */
 	function urcma_build_label( $name ) {
-
 		$label = preg_replace( '/[^a-z]/', ' ', $name );
 		$label = trim( $label );
 		$label = ucfirst( $label );
@@ -36,13 +35,11 @@ if ( ! function_exists( 'urcma_get_default_endpoint_options' ) ) {
 	 * @param string $endpoint Name of the endpoint.
 	 * @return array
 	 */
-	function urcma_get_default_endpoint_options( $endpoint ) {
-
-		$endpoint_name = urcma_build_label( $endpoint );
+	function urcma_get_default_endpoint_options( $endpoint_name ) {
 
 		// build endpoint options.
 		$options = array(
-			'slug'      => $endpoint,
+			'slug'      => urcma_create_field_key( $endpoint_name ),
 			'active'    => true,
 			'label'     => $endpoint_name,
 			'icon'      => '',
@@ -63,16 +60,14 @@ if ( ! function_exists( 'urcma_get_default_link_options' ) ) {
 	 */
 	function urcma_get_default_link_options( $link ) {
 
-		$link_name = urcma_build_label( $link );
-
 		// build endpoint options.
 		$options = array(
-			'url'      => '#',
-			'active'    => true,
-			'label'     => $link_name,
-			'icon'      => '',
-			'target_blank'   => '',
-			'usr_roles' => '',
+			'url'          => '#',
+			'active'       => true,
+			'label'        => $link,
+			'icon'         => '',
+			'target_blank' => '',
+			'usr_roles'    => '',
 		);
 
 		return apply_filters( 'urcma_get_default_link_options', $options );
@@ -220,8 +215,13 @@ if ( ! function_exists( 'urcma_create_field_key' ) ) {
 		// build endpoint key.
 		$field_key = strtolower( $key );
 		$field_key = trim( $field_key );
-		// clear from space and add.
+		// clear from space and add -.
 		$field_key = sanitize_title( $field_key );
+
+		// Check if the title is url encoded.
+		if ( urlencode( urldecode( $field_key ) ) !== $field_key ) {
+			$field_key = urldecode( $field_key );
+		}
 
 		return $field_key;
 	}
@@ -234,17 +234,23 @@ if ( ! function_exists( 'urcma_save_endpoint_options' ) ) {
 	 *
 	 * @since 1.0.0
 	 * @param string $endpoint Name of the endpoint.
-	 * @param array  $option_id Option Id of endpoint.
+	 * @param string $option_id Option Id of endpoint.
+	 * @param string $remove_endpoint Name of endpoint.
 	 * @var array $_POST
 	 */
-	function urcma_save_endpoint_options( $endpoint, $type, $option_id ) {
+	function urcma_save_endpoint_options( $endpoint, $type, $option_id, $remove_endpoint = '' ) {
 
 		$default_options_function = "urcma_get_default_{$type}_options";
-		$options           = isset( $_POST[ $option_id . '_' . $endpoint ] ) ? $_POST[ $option_id . '_' . $endpoint ] : $default_options_function( $endpoint );
-		$options['label']  = stripslashes( $options['label'] );
-		$options['active'] = isset( $options['active'] );
+		if ( "urcma_endpoint" === $option_id && ! empty( $remove_endpoint ) ) {
+			$options = isset( $_POST[ $option_id . '_' . $remove_endpoint ] ) ? $_POST[ $option_id . '_' . $remove_endpoint ] : $default_options_function( $endpoint );
+		} else {
+			$options = isset( $_POST[ $option_id . '_' . $endpoint ] ) ? $_POST[ $option_id . '_' . $endpoint ] : $default_options_function( $endpoint );
+		}
+		$options['label']         = stripslashes( $options['label'] );
+		$options['active']        = isset( $options['active'] );
 
 		if ( isset( $options['url'] ) && ! isset( $options['slug'] ) ) {
+			$options['url']          = esc_url_raw( trim( $options['url'] ) );
 			$options['url']          = esc_url_raw( trim( $options['url'] ) );
 			$options['target_blank'] = isset( $options['target_blank'] );
 		} else {
@@ -253,6 +259,10 @@ if ( ! function_exists( 'urcma_save_endpoint_options' ) ) {
 
 			// synchronize ur options.
 			update_option( 'user_registration_myaccount_' . str_replace( '-', '_', $endpoint ) . '_endpoint', $options['slug'] );
+			if ( ! empty( $remove_endpoint ) && "urcma_endpoint" === $option_id ) {
+				delete_option( 'user_registration_myaccount_' . str_replace( '-', '_', $remove_endpoint ) . '_endpoint' );
+				delete_option( $option_id . '_' . $remove_endpoint );
+			}
 		}
 
 		update_option( $option_id . '_' . $endpoint, $options );
@@ -274,6 +284,7 @@ if ( ! function_exists( 'urcma_update_fields' ) ) {
 
 			$decoded_values = json_decode( stripslashes( $value ), true );
 			$to_save        = array();
+			$default_endpoints = array( 'dashboard', 'edit-password', 'edit-profile', 'user-logout' );
 
 			foreach ( $decoded_values as $decoded_value ) {
 
@@ -283,12 +294,20 @@ if ( ! function_exists( 'urcma_update_fields' ) ) {
 
 				// check for master key.
 				$id = urcma_create_field_key( $decoded_value['id'] );
+				$slug = isset( $_POST['urcma_endpoint_' . $id]['slug'] ) ? urcma_create_field_key( $_POST['urcma_endpoint_' . $id]['slug'] ) : '';
+				$remove_endpoint = '';
 
+				if ( ! empty( $slug ) && ! in_array( $id , $default_endpoints ) ) {
+					if ( $id !== $slug ) {
+						$remove_endpoint = $id;
+						$id = $slug;
+					}
+				}
 				$to_save[ $id ]         = array();
 				$to_save[ $id ]['type'] = $decoded_value['type'];
 
 				// save endpoint.
-				urcma_save_endpoint_options( $id, $decoded_value['type'], 'urcma_endpoint' );
+				urcma_save_endpoint_options( $id, $decoded_value['type'], 'urcma_endpoint', $remove_endpoint );
 			}
 
 			// handle also removed field.
@@ -410,10 +429,36 @@ if ( ! function_exists( 'urcma_print_single_endpoint' ) ) {
 
 		if ( ! isset( $options['url'] ) ) {
 			$url                             = get_permalink( ur_get_page_id( 'myaccount' ) );
+			$endpoint  = ur_string_translation(0,'user_registration_' . $endpoint .'_slug', $endpoint);
+
 			$endpoint != 'dashboard' && $url = ur_get_endpoint_url( $endpoint, '', $url );
+		} elseif ( isset( $options['link_type'] ) ) {
+
+			if ( 'internal' === $options['link_type'] ) {
+				$page = isset( $options['page_link'] ) ? $options['page_link'] : 0;
+
+				if ( $page > 0 && function_exists( 'pll_current_language' ) ) {
+					$current_language = pll_current_language();
+					if ( ! empty( $current_language ) ) {
+						$translations = pll_get_post_translations( $page );
+						$page         = isset( $translations[ pll_current_language() ] ) ? $translations[ pll_current_language() ] : $page;
+					}
+				} elseif ( $page > 0 && has_filter( 'wpml_current_language' ) ) {
+					$page = ur_get_wpml_page_language( $page );
+				}
+
+				$url = get_permalink( $page );
+			} else {
+				$url = esc_url( ur_string_translation( 0, 'user_registration_' . $endpoint . '_link', $options['url'] ) );
+			}
 		} else {
-			$url = esc_url( $options['url'] );
+			$url = esc_url( ur_string_translation( 0, 'user_registration_' . $endpoint . '_link', $options['url'] ) );
 		}
+
+		if ( 'user-logout' === $endpoint && isset( $options['logout_url'] ) && ur_option_checked( 'user_registration_disable_logout_confirmation', false ) ) {
+			$url = $options['logout_url'];
+		}
+
 		// check if endpoint is active.
 		$current = urcma_get_current_endpoint();
 		$classes = array(

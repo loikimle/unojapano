@@ -67,8 +67,8 @@ class SocialMediaChartDataProvider extends AbstractChartDataProvider
 
         foreach ($data as $item) {
             $visitors = intval($item->visitors);
-            $thisParsedData[$item->source_name][$item->last_counter] = $visitors;
-            $thisPeriodTotal[$item->last_counter]                    += $visitors;
+            $thisParsedData[(string)$item->source_name][$item->last_counter] = $visitors;
+            $thisPeriodTotal[$item->last_counter]                            += $visitors;
         }
 
         // Sort data by referrals number
@@ -134,7 +134,7 @@ class SocialMediaChartDataProvider extends AbstractChartDataProvider
             function ($date) {
                 return [
                     'formatted_date' => date_i18n(Helper::getDefaultDateFormat(false, true, true), strtotime($date)),
-                    'date'           => date('Y-m-d', strtotime($date)),
+                    'date'           => gmdate('Y-m-d', strtotime($date)),
                     'month_i18n'     => date_i18n('F', strtotime($date)),
                     'day'            => date_i18n('D', strtotime($date))
                 ];

@@ -1,8 +1,10 @@
 <?php
 
+if (!defined('ABSPATH')) exit; // Exit if accessed directly
+
 /** @var WP_Statistics\Service\Admin\LicenseManagement\Plugin\PluginDecorator $addOn */
-if (!defined('ABSPATH') || empty($addOn)) {
-    exit;
+if (empty($addOn)) {
+    return;
 }
 
 ?>
@@ -15,8 +17,8 @@ if (!defined('ABSPATH') || empty($addOn)) {
             <div class="wps-addon__download__item--info__title">
                 <?php echo esc_html($addOn->getName()); ?>
                 <?php if (!empty($addOn->getProductUrl())) : ?>
-                    <a target="_blank" href="<?php echo esc_html($addOn->getProductUrl()); ?>/?utm_source=wp-statistics&utm_medium=link&utm_campaign=<?php echo rawurlencode($addOn->getUtmCampaign()); ?>" class="wps-postbox-addon__read-more" aria-label="<?php esc_html_e('Learn More', 'wp-statistics'); ?>">
-                        <?php esc_html_e('Learn More', 'wp-statistics'); ?>
+                    <a target="_blank" href="<?php echo esc_url(\WP_Statistics\Service\Admin\LicenseManagement\UpsellLink::tag($addOn->getProductUrl(), 'add-ons-page', $addOn->getSlug(), 'learn-more')); ?>" class="wps-postbox-addon__read-more" aria-label="<?php esc_attr_e('Learn more', 'wp-statistics'); ?>">
+                        <?php esc_html_e('Learn more', 'wp-statistics'); ?>
                     </a>
                 <?php endif; ?>
 
@@ -31,13 +33,13 @@ if (!defined('ABSPATH') || empty($addOn)) {
     </div>
     <div class="wps-addon__download__item--select">
         <?php if ($included && $addOn->isInstalled()) : ?>
-            <span class="wps-postbox-addon__status wps-postbox-addon__status--installed "><?php esc_html_e('Already installed', 'wp-statistics'); ?></span>
+            <span class="wps-postbox-addon__status wps-postbox-addon__status--installed "><?php echo $addOn->isUpdateAvailable() ? esc_html__('Installed · Update', 'wp-statistics') : esc_html__('Installed', 'wp-statistics'); ?></span>
         <?php elseif (!$included) : ?>
             <span class="wps-postbox-addon__status wps-postbox-addon__status--primary "><?php esc_html_e('Not included', 'wp-statistics'); ?></span>
         <?php endif; ?>
 
         <?php if ($included && (!$addOn->isInstalled() || $addOn->isUpdateAvailable())) : ?>
-            <span> <input aria-label="<?php esc_html_e('Select to download and install addon', 'wp-statistics'); ?>" type="checkbox" class="js-wps-addon-check-box" name="addon-select" data-slug="<?php echo esc_attr($addOn->getSlug()); ?>"></span>
+            <span> <input aria-label="<?php echo $addOn->isInstalled() ? esc_attr__('Select to update add-on', 'wp-statistics') : esc_attr__('Select to download and install add-on', 'wp-statistics'); ?>" type="checkbox" class="js-wps-addon-check-box" name="addon-select" data-slug="<?php echo esc_attr($addOn->getSlug()); ?>"></span>
         <?php endif; ?>
     </div>
 </div>

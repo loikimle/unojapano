@@ -39,7 +39,7 @@ class UR_Setting_Phone extends UR_Field_Settings {
 				'required'    => false,
 				'default'     => '',
 				'placeholder' => esc_html__( 'Custom Class', 'user-registration' ),
-				'tip'         => __( 'Custom css class to embed in this field.', 'user-registration-advanced-fields' ),
+				'tip'         => __( 'Custom CSS class to embed in this field.', 'user-registration-advanced-fields' ),
 			),
 		);
 

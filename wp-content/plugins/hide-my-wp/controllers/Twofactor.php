@@ -41,6 +41,9 @@ class HMWP_Controllers_Twofactor extends HMWP_Classes_FrontController {
 
 		//Add login & validation hooks
 		add_action( 'wp_login', array( $this, 'hookLogin' ), 10, 2 );
+
+		// XML-RPC never reaches wp_login, so check the second factor on authentication
+		add_filter( 'authenticate', array( $this, 'hookXmlrpcAuthenticate' ), PHP_INT_MAX - 1, 3 );
 		add_action( 'set_auth_cookie', array( $this->model, 'collectAuthCookieTokens' ) );
 		add_action( 'set_logged_in_cookie', array( $this->model, 'collectAuthCookieTokens' ) );
 		add_action( 'init', array( $this->model, 'validateTwoFactor' ) );
@@ -63,6 +66,18 @@ class HMWP_Controllers_Twofactor extends HMWP_Classes_FrontController {
 		//admin dashboard hooks
 		add_action( 'admin_notices', array( $this->model, 'adminNotices' ) );
 
+		// Show the 2FA setup section on the user's own profile page for every role,
+		// not just admins (the admin menu only registers it for manage_options users).
+		// Same object, hook and priority as that registration, so it is not duplicated.
+		add_action( 'show_user_profile', array( $this, 'hookUserSettings' ), 11, 1 );
+		add_action( 'edit_user_profile', array( $this, 'hookUserSettings' ), 11, 1 );
+
+		// Force users without 2FA to enroll before using the dashboard
+		if ( HMWP_Classes_Tools::getOption( 'hmwp_2fa_forced' ) ) {
+			add_action( 'admin_init', array( $this, 'hookForceTwoFactorSetup' ), 1 );
+			add_action( 'admin_notices', array( $this, 'hookForceNotice' ) );
+		}
+
 	}
 
 	/**
@@ -74,6 +89,28 @@ class HMWP_Controllers_Twofactor extends HMWP_Classes_FrontController {
 	 * @throws Exception
 	 */
 	public function hookUserSettings( $user ) {
+
+		$this->registerUserOptionBlocks( $user );
+
+		$this->user = $user;
+
+		//Show 2FA in user settings profile
+		$this->show( 'TwofactorUser' );
+
+		do_action( 'hmwp_user_security_settings_after', $user );
+	}
+
+	/**
+	 * Register the 2FA setup blocks (authenticator, email, passkey) for the given
+	 * user on the `hmwp_two_factor_user_options` action. Shared by the profile page
+	 * and the forced-setup interstitial so both render the same enrollment UI.
+	 *
+	 * @param WP_User $user The user the blocks are rendered for.
+	 *
+	 * @return void
+	 * @throws Exception
+	 */
+	public function registerUserOptionBlocks( $user ) {
 
 		HMWP_Classes_ObjController::getClass( 'HMWP_Classes_DisplayController' )->loadMedia( 'twofactor' );
 		HMWP_Classes_ObjController::getClass( 'HMWP_Classes_DisplayController' )->loadMedia( 'qrcode' );
@@ -110,7 +147,7 @@ class HMWP_Controllers_Twofactor extends HMWP_Classes_FrontController {
 			$this->show( 'blocks/Email' );
 		} );
 
-		//add 2FA with Email Code in user settings View
+		//add 2FA with Passkey in user settings View
 		add_action( 'hmwp_two_factor_user_options', function () use ( $user ) {
 
 			if ( ! $this->model->isActiveService( $user, 'hmwp_2fa_passkey' )  ) {
@@ -125,13 +162,73 @@ class HMWP_Controllers_Twofactor extends HMWP_Classes_FrontController {
 			//Show the two factor block
 			$this->show( 'blocks/Passkey' );
 		} );
+	}
 
-		$this->user = $user;
+	/**
+	 * Force users without 2FA to enroll before they can use the dashboard.
+	 *
+	 * Runs on admin_init. When the current user is required to set up 2FA and has
+	 * no method configured yet, every admin request is redirected to their profile
+	 * page, where the 2FA setup section is shown. Only interactive dashboard requests
+	 * are affected - AJAX, cron, REST, the CLI and whitelisted IPs are left untouched,
+	 * the profile page itself always stays reachable, and logout is never blocked.
+	 *
+	 * @return void
+	 * @throws Exception
+	 */
+	public function hookForceTwoFactorSetup() {
+		global $pagenow;
 
-		//Show 2FA in user settings profile
-		$this->show( 'TwofactorUser' );
+		// Only interactive dashboard requests.
+		if ( HMWP_Classes_Tools::isAjax() || HMWP_Classes_Tools::isCron() || HMWP_Classes_Tools::isApi() || HMWP_Classes_Tools::isXmlRpc() ) {
+			return;
+		}
 
-		do_action( 'hmwp_user_security_settings_after', $user );
+		// The profile page hosts the 2FA setup section, so always let it through.
+		if ( 'profile.php' === $pagenow ) {
+			return;
+		}
+
+		$user = wp_get_current_user();
+
+		if ( ! $user || ! $user->exists() ) {
+			return;
+		}
+
+		// Don't block whitelisted IPs (matches the login flow behavior).
+		if ( $this->isWhitelistedVisitor() ) {
+			return;
+		}
+
+		// Only force users in scope that haven't configured 2FA yet.
+		if ( ! $this->model->isForcedForUser( $user ) || $this->model->hasConfiguredTwoFactor( $user ) ) {
+			return;
+		}
+
+		wp_safe_redirect( admin_url( 'profile.php#hmwp_totp_wrap' ) );
+		exit();
+	}
+
+	/**
+	 * Show a notice on the profile page explaining why 2FA setup is required.
+	 *
+	 * @return void
+	 * @throws Exception
+	 */
+	public function hookForceNotice() {
+		global $pagenow;
+
+		if ( 'profile.php' !== $pagenow ) {
+			return;
+		}
+
+		$user = wp_get_current_user();
+
+		if ( ! $user || ! $user->exists() || ! $this->model->isForcedForUser( $user ) || $this->model->hasConfiguredTwoFactor( $user ) ) {
+			return;
+		}
+
+		echo '<div class="notice notice-warning"><p>' . esc_html__( 'Your site administrator requires you to set up Two-Factor Authentication before you can continue. Please configure a method in the 2FA Setup section below.', 'hide-my-wp' ) . '</p></div>';
 	}
 
 	/**
@@ -144,21 +241,21 @@ class HMWP_Controllers_Twofactor extends HMWP_Classes_FrontController {
 	 */
 	public function hookLogin( $user_login, $user ) {
 
-		if ( isset( $_SERVER['REMOTE_ADDR'] ) ) { // phpcs:ignore WordPress.Security, check isset only
-			$ip = $_SERVER['REMOTE_ADDR']; // phpcs:ignore WordPress.Security, filtered in isWhitelistedIP function
-
-			if ( HMWP_Classes_ObjController::getClass( 'HMWP_Models_Firewall_Rules' )->isWhitelistedIP( $ip ) ) {
-				return;
-			}
-
-			if ( $this->model->isRememberDevice( $user->ID ) ) {
-				return;
-			}
-
-		}
-
 		if ( ! $user ) {
 			$user = wp_get_current_user();
+		}
+
+		if ( $this->isWhitelistedVisitor() ) {
+			return;
+		}
+
+		if ( $this->model->isRememberDevice( $user->ID ) ) {
+			return;
+		}
+
+		// The login form already ran its own second factor (e.g. an email code from a page builder)
+		if ( apply_filters( 'hmwp_2fa_skip_login', false, $user ) ) {
+			return;
 		}
 		/** @var HMWP_Models_Twofactor_Passkey $passkeyService */
 		$passkeyService = HMWP_Classes_ObjController::getClass( 'HMWP_Models_Twofactor_Passkey' );
@@ -177,8 +274,62 @@ class HMWP_Controllers_Twofactor extends HMWP_Classes_FrontController {
 		// Invalidate the current login session to prevent from being re-used.
 		$this->model->destroyCurrentSession( $user );
 
+		// An AJAX login form can't show the 2FA form: the builder's module answers with the 2FA step address in its own format
+		if ( HMWP_Classes_Tools::isAjax() && has_filter( 'hmwp_2fa_ajax_response' ) ) {
+			$url = $this->model->getTwoFactorStepUrl( $user );
+			if ( $url && is_array( $response = apply_filters( 'hmwp_2fa_ajax_response', null, $url, $user ) ) ) {
+				wp_send_json_success( $response );
+			}
+		}
+
 		$this->model->showTwoFactorLogin( $user );
 		exit();
+	}
+
+	/**
+	 * Refuse an XML-RPC login with the account password when the user has 2FA set up
+	 *
+	 * @param WP_User|WP_Error|null $user     The authenticated user.
+	 * @param string                $username The username.
+	 * @param string                $password The password.
+	 *
+	 * @return WP_User|WP_Error|null
+	 * @throws Exception
+	 */
+	public function hookXmlrpcAuthenticate( $user, $username = '', $password = '' ) {
+
+		if ( ! ( defined( 'XMLRPC_REQUEST' ) && XMLRPC_REQUEST ) || ! ( $user instanceof WP_User ) || (string) $password === '' ) {
+			return $user;
+		}
+
+		// Only the account password: application passwords and plugin tokens are left to work
+		if ( ! wp_check_password( $password, $user->user_pass, $user->ID ) ) {
+			return $user;
+		}
+
+		if ( $this->isWhitelistedVisitor() || ! $this->model->hasConfiguredTwoFactor( $user ) ) {
+			return $user;
+		}
+
+		return new WP_Error( 'hmwp_2fa_required', esc_html__( 'This account uses two-factor authentication. Use an application password to sign in from apps.', 'hide-my-wp' ) );
+	}
+
+	/**
+	 * Check if the visitor's IP is whitelisted, so the 2FA step is skipped
+	 *
+	 * @return bool
+	 * @throws Exception
+	 */
+	private function isWhitelistedVisitor() {
+		// Same visitor IP as the firewall and brute force, read through the proxy
+		$ip = HMWP_Classes_ObjController::getClass( 'HMWP_Models_Firewall_Server' )->getIp();
+
+		// A loopback IP means a proxy hid the visitor, never skip 2FA for it
+		if ( in_array( $ip, array( '127.0.0.1', '::1' ), true ) ) {
+			return false;
+		}
+
+		return HMWP_Classes_ObjController::getClass( 'HMWP_Models_Firewall_Rules' )->isWhitelistedIP( $ip );
 	}
 
 	/**
@@ -261,6 +412,39 @@ class HMWP_Controllers_Twofactor extends HMWP_Classes_FrontController {
 	}
 
 	/**
+	 * Resolve the target user ID for a 2FA management request.
+	 *
+	 * The user ID is supplied by the client, so it must never be trusted on its own.
+	 * A user may always manage their own second factor; managing somebody else's is
+	 * only allowed for users who can edit that account (administrators on the
+	 * user-edit profile screen). WordPress action nonces are not bound to a user ID,
+	 * so this ownership check is the only thing standing between a Subscriber and
+	 * another account's 2FA settings.
+	 *
+	 * @param bool $self_only Set to true for device-bound operations (passkeys) which
+	 *                        have no legitimate cross-user flow.
+	 *
+	 * @return int The validated user ID. Never returns when the request is rejected.
+	 */
+	private function getTargetUserId( $self_only = false ) {
+
+		$user_id     = (int) HMWP_Classes_Tools::getValue( 'user_id' );
+		$current_user = get_current_user_id();
+
+		if ( ! $user_id || ! get_user_by( 'ID', $user_id ) ) {
+			wp_send_json_error( esc_html__( 'Not authenticated.', 'hide-my-wp' ) );
+		}
+
+		if ( $user_id <> $current_user ) {
+			if ( $self_only || ! current_user_can( 'edit_user', $user_id ) ) {
+				wp_send_json_error( esc_html__( 'You are not allowed to change the two-factor settings for this user.', 'hide-my-wp' ) );
+			}
+		}
+
+		return $user_id;
+	}
+
+	/**
 	 * Login form validation.
 	 *
 	 * @return void
@@ -290,6 +474,12 @@ class HMWP_Controllers_Twofactor extends HMWP_Classes_FrontController {
 				HMWP_Classes_Tools::saveOptions( 'hmwp_2falogin_message', HMWP_Classes_Tools::getValue( 'hmwp_2falogin_message' ) );
 				HMWP_Classes_Tools::saveOptions( 'hmwp_2falogin_fail_message', HMWP_Classes_Tools::getValue( 'hmwp_2falogin_fail_message' ) );
 
+				// Sanitize the forced 2FA roles against the site's real roles
+				$forced_roles = (array) HMWP_Classes_Tools::getValue( 'hmwp_2fa_forced_roles' );
+				$valid_roles  = function_exists( 'wp_roles' ) ? array_keys( wp_roles()->get_names() ) : array();
+				$forced_roles = array_values( array_intersect( array_map( 'sanitize_text_field', $forced_roles ), $valid_roles ) );
+				HMWP_Classes_Tools::saveOptions( 'hmwp_2fa_forced_roles', $forced_roles );
+
 				// Add action for later use
 				do_action( 'hmwp_2fasettings_saved' );
 
@@ -298,7 +488,7 @@ class HMWP_Controllers_Twofactor extends HMWP_Classes_FrontController {
 				break;
 			case 'hmwp_2fa_method':
 
-				$user_id = HMWP_Classes_Tools::getValue( 'user_id' );
+				$user_id = $this->getTargetUserId();
 				$method     = HMWP_Classes_Tools::getValue( 'method' );
 
 				HMWP_Classes_Tools::saveUserMeta('_hmwp_2fa_method', $method, $user_id);
@@ -307,7 +497,7 @@ class HMWP_Controllers_Twofactor extends HMWP_Classes_FrontController {
 
 				break;
 			case 'hmwp_totp_submit':
-				$user_id = HMWP_Classes_Tools::getValue( 'user_id' );
+				$user_id = $this->getTargetUserId();
 				$key     = HMWP_Classes_Tools::getValue( 'key' );
 				$code    = HMWP_Classes_Tools::getValue( 'authcode' );
 
@@ -328,7 +518,7 @@ class HMWP_Controllers_Twofactor extends HMWP_Classes_FrontController {
 				}
 				break;
 			case 'hmwp_totp_reset':
-				$user_id = HMWP_Classes_Tools::getValue( 'user_id' );
+				$user_id = $this->getTargetUserId();
 
 
 				/** @var HMWP_Models_Twofactor_Tftotp $twoFactorService */
@@ -350,7 +540,7 @@ class HMWP_Controllers_Twofactor extends HMWP_Classes_FrontController {
 				}
 				break;
 			case 'hmwp_codes_generate':
-				$user_id = HMWP_Classes_Tools::getValue( 'user_id' );
+				$user_id = $this->getTargetUserId();
 
 				/** @var HMWP_Models_Twofactor_Codes $codesService */
 				$codesService = HMWP_Classes_ObjController::getClass( 'HMWP_Models_Twofactor_Codes' );
@@ -369,7 +559,7 @@ class HMWP_Controllers_Twofactor extends HMWP_Classes_FrontController {
 				break;
 
 			case 'hmwp_email_submit':
-				$user_id = HMWP_Classes_Tools::getValue( 'user_id' );
+				$user_id = $this->getTargetUserId();
 				$email   = HMWP_Classes_Tools::getValue( 'email' );
 
 				/** @var HMWP_Models_Twofactor_Email $emailService */
@@ -390,7 +580,7 @@ class HMWP_Controllers_Twofactor extends HMWP_Classes_FrontController {
 				break;
 
 			case 'hmwp_email_reset':
-				$user_id = HMWP_Classes_Tools::getValue( 'user_id' );
+				$user_id = $this->getTargetUserId();
 
 				/** @var HMWP_Models_Twofactor_Email $emailService */
 				$emailService = HMWP_Classes_ObjController::getClass( 'HMWP_Models_Twofactor_Email' );
@@ -410,7 +600,9 @@ class HMWP_Controllers_Twofactor extends HMWP_Classes_FrontController {
 				break;
 
 			case 'hmwp_passkey_submit':
-				$user_id = HMWP_Classes_Tools::getValue( 'user_id' );
+				// Passkey enrollment is bound to the authenticator in the caller's own
+				// browser, so it is always self-service - never on behalf of another user.
+				$user_id = $this->getTargetUserId( true );
 
 				if ( ! $user_id ) {
 					wp_send_json_error( esc_html__( 'Not authenticated.', 'hide-my-wp' ) );
@@ -430,7 +622,7 @@ class HMWP_Controllers_Twofactor extends HMWP_Classes_FrontController {
 
 			case 'hmwp_passkey_register':
 
-				$user_id = HMWP_Classes_Tools::getValue( 'user_id' );
+				$user_id = $this->getTargetUserId( true );
 
 				if ( ! $user_id || ! isset( $_POST['credential'] ) ) { //phpcs:ignore
 					wp_send_json_error( esc_html__( 'Not authenticated.', 'hide-my-wp' ) );
@@ -450,7 +642,7 @@ class HMWP_Controllers_Twofactor extends HMWP_Classes_FrontController {
 
 			case 'hmwp_passkey_remove':
 
-				$user_id = HMWP_Classes_Tools::getValue( 'user_id' );
+				$user_id = $this->getTargetUserId();
 				$id = HMWP_Classes_Tools::getValue( 'id' );
 
 				if ( ! $user_id ) {

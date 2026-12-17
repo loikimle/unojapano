@@ -29,7 +29,12 @@ class HMWP_Models_Templogin {
 	const USER_REDIRECT = '_hmwp_redirect_to';
 
 	public function __construct() {
-		add_action( 'init', array( $this, 'init' ) );
+		// Created after init (feature off, settings page): fill the list now
+		if ( did_action( 'init' ) ) {
+			$this->init();
+		} else {
+			add_action( 'init', array( $this, 'init' ) );
+		}
 	}
 
 	public function init() {
@@ -110,9 +115,12 @@ class HMWP_Models_Templogin {
 				return false;
 			}
 
-			if ( is_numeric( $expire ) && $expire <= $this->gtmTimestamp() ) {
-				return false;
-			} elseif ( $expire <= $this->gtmTimestamp() ) {
+			if ( is_numeric( $expire ) ) {
+				if ( $expire <= $this->gtmTimestamp() ) {
+					return false;
+				}
+			} else {
+				// A duration key was stored at creation, the countdown starts on first access
 				$timestamp = ! empty( $this->expires[ $expire ] ) ? $this->expires[ $expire ]['timestamp'] : 0;
 				HMWP_Classes_Tools::saveUserMeta( self::USER_SESSION_EXPIRE, $this->gtmTimestamp() + $timestamp, $user->ID );
 			}
@@ -138,6 +146,10 @@ class HMWP_Models_Templogin {
 	 */
 	public function getUserDetails( $user ) {
 		$details = array();
+
+		if ( ! $user instanceof WP_User ) {
+			return json_decode( wp_json_encode( $details ) );
+		}
 
 		$details['redirect_to']   = HMWP_Classes_Tools::getUserMeta( self::USER_REDIRECT, $user->ID );
 		$details['expire']        = HMWP_Classes_Tools::getUserMeta( self::USER_SESSION_EXPIRE, $user->ID );
@@ -208,13 +220,13 @@ class HMWP_Models_Templogin {
 
 		$expire      = ! empty( $data['expire'] ) ? $data['expire'] : 'day';
 		$blog_id     = $data['blog_id'] ?? false;
-		$super_admin = $data['super_admin'] ?? false;
+		$super_admin = ( $data['super_admin'] ?? false ) && is_super_admin();
 		$password    = HMWP_Classes_Tools::generateRandomString();
 		$username    = $this->createUsername( $data );
 		$first_name  = isset( $data['first_name'] ) ? sanitize_text_field( $data['first_name'] ) : '';
 		$last_name   = isset( $data['last_name'] ) ? sanitize_text_field( $data['last_name'] ) : '';
 		$email       = isset( $data['user_email'] ) ? sanitize_email( $data['user_email'] ) : '';
-		$role        = ! empty( $data['user_role'] ) ? $data['user_role'] : 'subscriber';
+		$role        = $this->sanitizeRole( isset( $data['user_role'] ) ? $data['user_role'] : '' );
 		$redirect_to = ! empty( $data['redirect_to'] ) ? sanitize_text_field( $data['redirect_to'] ) : '';
 		$user_args   = array(
 			'first_name' => $first_name, 'last_name' => $last_name, 'user_login' => $username, 'user_pass' => $password,
@@ -413,11 +425,11 @@ class HMWP_Models_Templogin {
 
 		$expire      = ! empty( $data['expire'] ) ? $data['expire'] : 'day';
 		$blog_id     = $data['blog_id'] ?? false;
-		$super_admin = $data['super_admin'] ?? false;
+		$super_admin = ( $data['super_admin'] ?? false ) && is_super_admin();
 		$first_name  = isset( $data['first_name'] ) ? sanitize_text_field( $data['first_name'] ) : '';
 		$last_name   = isset( $data['last_name'] ) ? sanitize_text_field( $data['last_name'] ) : '';
 		$redirect_to = isset( $data['redirect_to'] ) ? sanitize_text_field( $data['redirect_to'] ) : '';
-		$role        = ! empty( $data['user_role'] ) ? $data['user_role'] : 'subscriber';
+		$role        = $this->sanitizeRole( isset( $data['user_role'] ) ? $data['user_role'] : '' );
 		$user_args   = array(
 			'first_name' => $first_name, 'last_name' => $last_name, 'role' => $role, 'ID' => $data['user_id']
 		);
@@ -650,13 +662,29 @@ class HMWP_Models_Templogin {
 	}
 
 	/**
-	 * Check if temporary login expired
+	 * Start the expiry countdown of a temporary login stored as a duration key
 	 *
-	 * @param int $user_id
+	 * @param int $user_id The user ID.
+	 *
+	 * @return void
+	 */
+	public function startCountdown( $user_id ) {
+
+		$expire = HMWP_Classes_Tools::getUserMeta( self::USER_SESSION_EXPIRE, $user_id );
+
+		// A duration key (hour, day...) becomes a real end time from the first use, however the user signs in
+		if ( $expire !== '' && $expire !== false && ! is_numeric( $expire ) ) {
+			$seconds = array( 'hour' => HOUR_IN_SECONDS, '3_hours' => 3 * HOUR_IN_SECONDS, 'day' => DAY_IN_SECONDS, '3_days' => 3 * DAY_IN_SECONDS, 'week' => WEEK_IN_SECONDS, 'month' => MONTH_IN_SECONDS, 'halfyear' => 6 * MONTH_IN_SECONDS, 'year' => YEAR_IN_SECONDS );
+			HMWP_Classes_Tools::saveUserMeta( self::USER_SESSION_EXPIRE, $this->gtmTimestamp() + ( $seconds[ $expire ] ?? DAY_IN_SECONDS ), $user_id );
+		}
+	}
+
+	/**
+	 * Check if a temporary login has expired
+	 *
+	 * @param int $user_id The user ID.
 	 *
 	 * @return bool
-	 *
-	 * @since 7.0
 	 */
 	public function isExpired( $user_id = 0 ) {
 
@@ -712,6 +740,66 @@ class HMWP_Models_Templogin {
 
 		return apply_filters( 'hmwp_templogin_link', $login_url, $user_id );
 
+	}
+
+	/**
+	 * Validate a requested role for a temporary login.
+	 *
+	 * The role arrives from the request, so it can name any role on the site -
+	 * including administrator. Granting a temporary login capabilities that the
+	 * user creating it does not hold would be a privilege escalation: the creator
+	 * gets the temporary login URL back and can sign in through it. So an unknown
+	 * role, or one that grants anything the current user lacks, falls back to the
+	 * role configured for temporary logins.
+	 *
+	 * @param string $role The requested role slug.
+	 *
+	 * @return string A role slug that is safe for the current user to assign.
+	 */
+	public function sanitizeRole( $role ) {
+
+		$default = HMWP_Classes_Tools::getOption( 'hmwp_templogin_role' );
+
+		if ( empty( $default ) || ! get_role( $default ) ) {
+			$default = 'subscriber';
+		}
+
+		$role = sanitize_text_field( $role );
+
+		if ( empty( $role ) ) {
+			return $default;
+		}
+
+		$role_object = get_role( $role );
+
+		if ( ! $role_object ) {
+			return $default;
+		}
+
+		// Super admins may assign anything.
+		if ( function_exists( 'is_super_admin' ) && is_super_admin() ) {
+			return $role;
+		}
+
+		$current_user = wp_get_current_user();
+
+		if ( ! $current_user || ! $current_user->exists() ) {
+			return $default;
+		}
+
+		// Compare against the caps the current user actually holds rather than
+		// current_user_can(), so that caps map_meta_cap() filters per-request
+		// (unfiltered_html on multisite, for one) don't wrongly reject a role
+		// the user legitimately owns.
+		$own_caps = (array) $current_user->allcaps;
+
+		foreach ( (array) $role_object->capabilities as $cap => $granted ) {
+			if ( $granted && empty( $own_caps[ $cap ] ) ) {
+				return $default;
+			}
+		}
+
+		return $role;
 	}
 
 	/**

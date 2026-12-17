@@ -22,12 +22,28 @@ $isTrackLoggedInUsersEnabled = Option::get('visitors_log');
         $metrics = [
             ['label' => esc_html__('Visitors', 'wp-statistics'), 'value' => Helper::formatNumberWithUnit($data['glance']['visitors']['value']), 'change' => $data['glance']['visitors']['change']],
             ['label' => esc_html__('Views', 'wp-statistics'), 'value' => Helper::formatNumberWithUnit($data['glance']['views']['value']), 'change' => $data['glance']['views']['change']],
+            [
+                'label'    => esc_html__('Bounce Rate', 'wp-statistics'),
+                'value'    => $data['glance']['bounce_rate']['value'],
+                'change'   => $data['glance']['bounce_rate']['change'],
+                'polarity' => 'negative',
+                'ring'     => floatval($data['glance']['bounce_rate']['value']),
+                'hint'     => true,
+                'tooltip'  => esc_html__('Share of visits with only one page view. A visit is one visitor on one day; a reload counts as a view.', 'wp-statistics'),
+            ],
             ['label' => esc_html__('Top Country', 'wp-statistics'), 'value' => $data['glance']['country']],
             ['label' => esc_html__('Top Referrer', 'wp-statistics'), 'link-title' => $data['glance']['referrer'], 'link-href' => Url::formatUrl($data['glance']['referrer'])],
         ];
 
         if ($isTrackLoggedInUsersEnabled) {
-            $metrics[] = ['label' => esc_html__('Logged-in Share', 'wp-statistics'), 'value' => $data['glance']['logged_in']['value'], 'change' => $data['glance']['logged_in']['change']];
+            $metrics[] = [
+                'label'    => esc_html__('Logged-in Share', 'wp-statistics'),
+                'value'    => $data['glance']['logged_in']['value'],
+                'change'   => $data['glance']['logged_in']['change'],
+                'ring'     => floatval($data['glance']['logged_in']['value']),
+                // Neither direction is better: a grey chip, not red or green.
+                'polarity' => 'neutral',
+            ];
         }
 
         $metrics = apply_filters('wp_statistics_visitors_overview_glance_metrics', $metrics);
@@ -48,7 +64,7 @@ $isTrackLoggedInUsersEnabled = Option::get('visitors_log');
         }
 
         View::load("components/charts/horizontal-bar", [
-            'title'     => esc_html__('Device Categories', 'wp-statistics'),
+            'title'     => esc_html__('Device type', 'wp-statistics'),
             'unique_id' => 'visitors-device-categories'
         ]);
 
@@ -67,7 +83,7 @@ $isTrackLoggedInUsersEnabled = Option::get('visitors_log');
             <?php View::load("components/tables/top-referrers", ['data' => $data['referrers']]); ?>
             <div class="wps-card__footer">
                 <div class="wps-card__footer__more">
-                    <a class="wps-card__footer__more__link" href="<?php echo Menus::admin_url('referrals', ['tab' => 'referrers']) ?>">
+                    <a class="wps-card__footer__more__link" href="<?php echo esc_url(Menus::admin_url('referrals', ['tab' => 'referrers'])) ?>">
                         <?php esc_html_e('View Referrers', 'wp-statistics') ?>
                     </a>
                 </div>

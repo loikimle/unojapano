@@ -1,9 +1,10 @@
 === User Registration Advanced Fields ===
 Contributors: WPEverest
 Tags: user registration, addon, advanced fields, extra fields
-Requires at least: 4.0
-Tested up to: 5.9
-Stable tag: 1.4.9
+Requires at least: 5.2
+Requires PHP: 7.2
+Tested up to: 6.3.1
+Stable tag: 1.6.5
 License: GPLv3
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -13,7 +14,7 @@ User Registration addon for Advanced Fields
 
 Advanced Fields addition for user registration plugin.
 
-Get [free support](https://wpeverest.com/support-forum/)
+Get [free support](https://wpeverest.com/support-ticket/)
 
 
 ### Features And Options:
@@ -39,6 +40,96 @@ Yes, the plugin is designed to work with any themes that have been coded followi
 == Screenshots ==
 
 == Changelog ==
+
+= 1.6.5    - 13/10/2023
+* Refactor - Frontend field structure of all fields for compatibility with conversational forms.
+* Tweak    - Changed hook to trigger for checking updates.
+* Fix      - Invalid file types on profile picture field.
+* Fix      - Delete profile picture file from directory when removed while updating profile.
+
+= 1.6.4    - 04/09/2023
+* Enhance  - Option Enable/Disable taking picture from webcam.
+* Fix      - Reset profile picture field after edit profile ajax complete.
+
+= 1.6.3    - 10/08/2023
+* Fix      - Vulnerability issue to arbitrary file upload.
+
+= 1.6.2    - 29/06/2023
+* Fix      - Large-size picture going out of cropping area.
+* Fix      - Security Vulnerability issue from arbitrary file upload.
+
+= 1.6.1    - 14/06/2023
+* Tweak    - Create global constant for upload dir path and url.
+
+= 1.6.0    - 31/05/2023
+* Feature  - Hidden Field.
+* Enhance  - Input mask template for phone field.
+* Enhance  - Enabling/Disabling cropping in the profile picture field.
+* Enhance  - Changed checkbox and yes/no select field option to toggle.
+* Tweak    - Compatibility with new form builder setting design.
+
+= 1.5.8    - 16/03/2023
+* Refactor - Backend validation for form data.
+* Tweak    - Do not initiate form submission while uploading profile picture.
+* Fix      - Profile picture required issue.
+* Fix      - Phone field validation error on smart format.
+* Fix      - Disable wysisyg field in form builder preview.
+* Fix      - Take snapshot button not appearing when file type validation set.
+* Fix      - Profile picture filetype validation being applied on take snapshot.
+
+= 1.5.7    - 20/02/2023
+* Refactor - Profile picture upload method.
+* Tweak    - Server side phone field mask validation.
+* Tweak    - Change element tag from span to div for html field.
+* Enhance  - Server side validation for multi-select2 choice limit.
+* Fix      - Undefined index issue while updating user via admin side.
+
+= 1.5.6    - 06/01/2023
+* Feature  - Multi-Draggable URL Field.​
+* Feature  - Bulk options add to the Select2 and Multi Select2 fields.​
+* Enhance  - GD extension check.
+* Tweak    - Description added for HTML field.​
+* Fix      - Invalid file type error while uploading from edit profile.
+* Fix      - Upload max file size not working.
+* Fix      - Proper validation for deleting self uploaded file.
+* Fix      - Files other than images being sent to cropping area.
+* Fix      - Image not being uploaded in edit profile
+* Fix      - Undefined index PHP notices for the Range field in the Account details of WooCommerce.​
+* Fix      - Section title label not rendering properly on frontend as selected from field's setting option.
+* Fix      - Removed input mask option from Time Picker and WYSIWYG. And Added placeholder option to the Time Picker field.​
+
+= 1.5.5    - 14/11/2022
+* Fix      - Security issue in profile picture upload.
+
+= 1.5.4    - 27/09/2022 =
+* Fix      - Enable payment slider option value not saving dynamically​.
+* Fix      - Image overlap from profile picture popup with FSE supported theme.
+
+= 1.5.3    - 06/09/2022 =
+* Feature  - Add tooltip to advanced fields.
+* Tweak    - Tooltip texts made more meaningful.​
+* Tweak    - Replace incremental file name function with WordPress default​
+* Dev      - Profile picture filename extracted appropriately.
+* Dev      - Quantity field support for range field.​
+* Dev      - Add payment slider enabled class for range field.​
+* Fix      - Select All Translation issue.​
+* Fix      - Conditional Logic enabled required field issue. ​
+* Fix      - Remove uploaded profile picture if the user doesnot register.​
+
+= 1.5.2    - 28/07/2022 =
+* Fix      - File upload path permission denied due to no existence  of file directory.
+
+= 1.5.1    - 14/07/2022 =
+* Fix      - Profile picture required issue even if uploaded.​
+* Fix      - Profile Picture removed when updated.
+
+= 1.5.0 	- 01/06/2022 =
+* Enhance  - Remove profile image file from directory when user is deleted.
+* Enhance  - Profile Picture upload to `user_registration_uploads/profile-pictures` folder.
+* Enhance  - Remove profile image file from directory when profile image is removed by user.
+* Tweak    - Profile picture upload method.
+* Tweak    - Incremental file name for duplicate files.
+* Tweak    - Update `user_registration_profile_pic_url` user meta from url to attachment id.
 
 = 1.4.9 	- 26/01/2022 =
 * Fix       - Html display in visual switch of editor.

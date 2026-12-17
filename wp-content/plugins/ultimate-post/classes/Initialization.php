@@ -11,7 +11,9 @@ namespace ULTP;
 
 defined( 'ABSPATH' ) || exit;
 
-use ULTP\Includes\Durbin\Xpo;
+use ULTP\Includes\Compatibility\Kses\Kses_Filters;
+use ULTP\Includes\Compatibility\Kses\Rendered_Content_Pre_Kses;
+use ULTP\Includes\Helper\Xpo;
 use ULTP\Includes\Notice\Notice;
 
 /**
@@ -43,14 +45,39 @@ class ULTP_Initialization {
 		add_action( 'after_setup_theme', array( $this, 'add_image_size' ) );
 		add_filter( 'block_categories_all', array( $this, 'register_category_callback' ), 999999999, 2 );  // Block Category Register.
 
-		add_filter( 'safe_style_css', array( $this, 'ultp_handle_safe_style_css' ) );  // support for css used in svg icon.
-		add_filter( 'wp_kses_allowed_html', array( $this, 'ultp_handle_allowed_html' ), 99, 2 );   // support for svg icon used in list, row, icon block.
+		new Kses_Filters();               // SVG tags, CSS properties and functions, and the `url` attribute kept by wp_kses().
+		new Rendered_Content_Pre_Kses();  // no <style>/<script> code shown as text in rendered content.
 
+		add_action( 'init', array( $this, 'register_jsx_runtime_fallback' ), 1 );    // `react-jsx-runtime` before WP 6.6.
 		add_action( 'enqueue_block_editor_assets', array( $this, 'register_block_scripts_editor_area' ) );    // Only editor.
+		add_action( 'enqueue_block_assets', array( $this, 'enqueue_block_editor_canvas_styles' ) );    // Editor iframe canvas.
 		add_action( 'admin_enqueue_scripts', array( $this, 'register_option_panel_scripts_callback' ) );    // Option Panel.
 		register_activation_hook( ULTP_PATH . 'ultimate-post.php', array( $this, 'plugin_activation_hook' ) );
 		add_action( 'activated_plugin', array( $this, 'ultp_plugin_activation' ) ); // Plugin Activation Call.
 		// new Notice();
+	}
+
+	/**
+	 * Register the `react-jsx-runtime` script where WordPress doesn't (before 6.6).
+	 *
+	 * The bundles load the JSX runtime from WordPress (`window.ReactJSXRuntime`) instead of
+	 * shipping their own copy. WordPress 6.6+ registers that script; on older versions a small
+	 * fallback built on `window.React` is registered under the same handle and added to the
+	 * `wp-element` dependencies, so every script that loads the bundles, the Pro add-on's
+	 * included, gets it.
+	 *
+	 * @since 5.2.4
+	 * @return void
+	 */
+	public function register_jsx_runtime_fallback() {
+		$scripts = wp_scripts();
+		if ( isset( $scripts->registered['react-jsx-runtime'] ) ) {
+			return;
+		}
+		wp_register_script( 'react-jsx-runtime', ULTP_URL . 'assets/js/react-jsx-runtime-fallback.js', array( 'react' ), ULTP_VER, false );
+		if ( isset( $scripts->registered['wp-element'] ) && ! in_array( 'react-jsx-runtime', $scripts->registered['wp-element']->deps, true ) ) {
+			$scripts->registered['wp-element']->deps[] = 'react-jsx-runtime';
+		}
 	}
 
 	/**
@@ -60,24 +87,17 @@ class ULTP_Initialization {
 	 * @return void
 	 */
 	public function compatibility_check() {
-		require_once ULTP_PATH . 'classes/Compatibility.php';
 		new \ULTP\Compatibility();
 	}
 
 	/**
-	 * Load all required classes.
+	 * Initialize plugin services; their classes are loaded on demand.
 	 *
 	 * @since v.1.0.0
 	 * @return void No return value.
 	 */
 	public function requires() {
-		require_once ULTP_PATH . 'classes/Styles.php';
-		require_once ULTP_PATH . 'classes/Options.php';
-		require_once ULTP_PATH . 'classes/REST_API.php';
-		require_once ULTP_PATH . 'classes/Caches.php';
-		require_once ULTP_PATH . 'classes/Importer.php';
-		require_once ULTP_PATH . 'classes/Dashboard.php';
-		require_once ULTP_PATH . 'classes/Blocks.php';
+		new \ULTP\Legacy_Keys();
 		new \ULTP\REST_API();
 		new \ULTP\Options();
 		new \ULTP\Caches();
@@ -85,17 +105,7 @@ class ULTP_Initialization {
 		new \ULTP\Importer();
 		new \ULTP\Dashboard();
 		new \ULTP\Blocks();
-
-		require_once ULTP_PATH . 'includes/durbin/class-durbin-client.php';
-		require_once ULTP_PATH . 'includes/durbin/class-xpo.php';
-		require_once ULTP_PATH . 'includes/deactive/class-deactive.php';
-		require_once ULTP_PATH . 'includes/notice/class-notice.php';
-		require_once ULTP_PATH . 'includes/durbin/class-our-plugins.php';
-		require_once ULTP_PATH . 'includes/notice/class-wow-shipping-promotion.php';
-		new \ULTP\Includes\Deactive\Deactive();
-		new \ULTP\Includes\notice\Notice();
-		new \ULTP\Includes\notice\WowShippingPromotion();
-		new \ULTP\Includes\Durbin\OurPlugins();
+		new \ULTP\Includes\Notice\Notice();
 	}
 
 	/**
@@ -159,10 +169,10 @@ class ULTP_Initialization {
 		// add_filter( 'ultp_view_cookies', '__return_false' );
 		$cookies_disable = ultimate_post()->get_setting( 'disable_view_cookies' );
 		if ( $post_id && $isEnable && $cookies_disable != 'yes' ) {
-			$has_cookie = isset( $_COOKIE[ 'ultp_view_' . $post_id ] ) ? sanitize_text_field( $_COOKIE[ 'ultp_view_' . $post_id ] ) : false;
+			$has_cookie = isset( $_COOKIE[ 'ultp_view_' . $post_id ] ) ? sanitize_text_field( wp_unslash( $_COOKIE[ 'ultp_view_' . $post_id ] ) ) : false;
 			if ( ! $has_cookie ) {
-				$count = (int) get_post_meta( $post_id, '__post_views_count', true );
-				update_post_meta( $post_id, '__post_views_count', $count ? (int) $count + 1 : 1 );
+				$count = (int) get_post_meta( $post_id, '_ultp_post_views_count', true );
+				update_post_meta( $post_id, '_ultp_post_views_count', $count ? (int) $count + 1 : 1 );
 				setcookie( 'ultp_view_' . $post_id, 1, time() + 86400, COOKIEPATH ); // 1 days cookies
 			}
 		}
@@ -207,131 +217,6 @@ class ULTP_Initialization {
 	}
 
 	/**
-	 * Add support for CSS to use SVG.
-	 *
-	 * @since 4.0.0
-	 * @param ARRAY $styles The allowed CSS styles.
-	 * @return ARRAY Modified allowed CSS styles.
-	 */
-	public function ultp_handle_safe_style_css( $styles ) {
-		if ( ! is_multisite() && ! current_user_can( 'edit_posts' ) ) {
-			return $styles;
-		}
-		return array_merge(
-			$styles,
-			array(
-				'opacity',
-				// for SVG gradients.
-				// 'stop-opacity',
-				// 'stop-color',
-			)
-		);
-	}
-
-	/**
-	 * Add support for HTML tags to use SVG.
-	 *
-	 * @since 4.0.0
-	 * @param ARRAY  $tags The allowed HTML tags.
-	 * @param STRING $context The context for allowed HTML.
-	 * @return ARRAY Modified allowed HTML tags.
-	 */
-	public function ultp_handle_allowed_html( $tags, $context ) {
-		if ( 'post' !== $context && ! is_multisite() && ! current_user_can( 'edit_posts' ) ) {
-			return $tags;
-		}
-		if ( ! isset( $tags['svg'] ) ) {
-			$tags['svg'] = array_merge(
-				array(
-					'xmlns'               => true,
-					// 'xmlns:xlink'   => true,
-					// 'xlink:href'     => true,
-					// 'xml:id'     => true,
-					// 'xlink:title'    => true,
-					// 'xml:space'  => true,
-					'viewbox'             => true,
-					'enable-background'   => true,
-					'version'             => true,
-					'preserveaspectratio' => true,
-					'fill'                => true,
-				)
-			);
-		}
-		if ( ! isset( $tags['path'] ) || ! is_array( $tags['path'] ) ) {
-			$tags['path'] = array();
-		}
-
-		$tags['path'] = array_merge(
-			$tags['path'],
-			array(
-				'd'                 => true,
-				'stroke'            => true,
-				'stroke-miterlimit' => true,
-				'data-original'     => true,
-				'class'             => true,
-				'transform'         => true,
-				'style'             => true,
-				'opacity'           => true,
-				'fill'              => true,
-				'stroke-width'      => true,
-				'stroke-linecap'    => true,
-				'stroke-linejoin'   => true,
-			)
-		);
-
-		if ( ! isset( $tags['g'] ) ) {
-			$tags['g'] = array(
-				'transform' => true,
-				'clip-path' => true,
-			);
-		}
-		if ( ! isset( $tags['clippath'] ) ) {
-			$tags['clippath'] = array();
-		}
-		if ( ! isset( $tags['defs'] ) ) {
-			$tags['defs'] = array();
-		}
-		if ( ! isset( $tags['rect'] ) ) {
-			$tags['rect'] = array(
-				'rx'        => true,
-				'height'    => true,
-				'width'     => true,
-				'transform' => true,
-				'x'         => true,
-				'fill'      => true,
-			);
-		}
-		if ( ! isset( $tags['circle'] ) ) {
-			$tags['circle'] = array(
-				'cx'        => true,
-				'cy'        => true,
-				'transform' => true,
-				'r'         => true,
-			);
-		}
-		if ( ! isset( $tags['polygon'] ) ) {
-			$tags['polygon'] = array(
-				'points' => true,
-			);
-		}
-		if ( ! isset( $tags['lineargradient'] ) ) {
-			$tags['lineargradient'] = array(
-				'gradienttransform' => true,
-				'id'                => true,
-			);
-		}
-		if ( ! isset( $tags['stop'] ) ) {
-			$tags['stop'] = array(
-				'offset'       => true,
-				'stop-color'   => true,
-				'style'        => true,
-				'stop-opacity' => true,
-			);
-		}
-		return $tags;
-	}
-
-	/**
 	 * Plugin activation callback.
 	 *
 	 * @since v.1.1.0
@@ -342,17 +227,45 @@ class ULTP_Initialization {
 		if ( wp_doing_ajax() ) {
 			return;
 		}
-		if ( $plugin == 'ultimate-post/ultimate-post.php' ) {
-			if ( wp_doing_ajax() || is_network_admin() || isset( $_GET['activate-multi'] ) || isset( $_POST['action'] ) && 'activate-selected' == $_POST['action'] ) {
+		if ( $plugin == ULTP_BASE ) {
+			if ( wp_doing_ajax() || is_network_admin() || isset( $_GET['activate-multi'] ) || isset( $_POST['action'] ) && 'activate-selected' == $_POST['action'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended,WordPress.Security.NonceVerification.Missing -- Read-only check for bulk/multi activation.
 				return;
 			}
-			if ( ultimate_post()->get_setting( 'init_setup' ) != 'yes' ) {
+			$first_run = ultimate_post()->get_setting( 'init_setup' ) != 'yes';
+			if ( $first_run ) {
 				ultimate_post()->set_setting( 'init_setup', 'yes' );
-				exit(wp_safe_redirect(admin_url('admin.php?page=ultp-setup-wizard'))); //phpcs:ignore
+			}
+			// Only a single activation from plugins.php?action=activate redirects. CLI, cron and programmatic activations continue.
+			if ( ! $this->is_single_admin_activation( $plugin ) ) {
+				return;
+			}
+			if ( $first_run ) {
+				wp_safe_redirect( admin_url( 'admin.php?page=ultp-setup-wizard' ) );
+				exit;
 			} else {
-				exit(wp_safe_redirect(admin_url('admin.php?page=ultp-settings#home'))); //phpcs:ignore
+				wp_safe_redirect( admin_url( 'admin.php?page=ultp-settings#home' ) );
+				exit;
 			}
 		}
+	}
+
+	/**
+	 * Whether the current request is the admin single-plugin activation link for this plugin.
+	 *
+	 * @since v.1.1.0
+	 * @param STRING $plugin The plugin file path.
+	 * @return BOOLEAN
+	 */
+	private function is_single_admin_activation( $plugin ) {
+		if ( ( defined( 'WP_CLI' ) && WP_CLI ) || wp_doing_cron() || ! is_admin() ) {
+			return false;
+		}
+		if ( ! isset( $_GET['action'], $_GET['plugin'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only check of the request type; core verifies the nonce before activate_plugin().
+			return false;
+		}
+		$action = sanitize_key( wp_unslash( $_GET['action'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- See above.
+		$target = sanitize_text_field( wp_unslash( $_GET['plugin'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- See above.
+		return 'activate' === $action && $plugin === $target;
 	}
 
 	/**
@@ -362,53 +275,78 @@ class ULTP_Initialization {
 	 * @return void No return value.
 	 */
 	public function register_option_panel_scripts_callback() {
-		$is_active   = ultimate_post()->is_lc_active();
-		$license_key = Xpo::get_lc_key();
-		$_page = isset($_GET['page']) ? sanitize_text_field($_GET['page']) : '';    // @codingStandardsIgnoreLine
-		$post_type   = get_post_type();
+		// Menu visibility and plugin links are shared by all site-admin screens.
+		wp_enqueue_style( 'ultp-admin-shared-style', ULTP_URL . 'assets/css/ultp-admin-shared.css', array(), ULTP_VER );
+		wp_enqueue_script( 'ultp-admin-shared-script', ULTP_URL . 'assets/js/ultp-admin-shared.js', array( 'jquery' ), ULTP_VER, true );
+		wp_localize_script( 'ultp-admin-shared-script', 'ultp_admin_menu', array( 'addon_submenus' => Options::get_addon_submenu_visibility() ) );
 
-		wp_enqueue_style( 'wp-color-picker' );
-		wp_enqueue_script( 'wp-color-picker' );
+		$screen = get_current_screen();
+		if ( ! $screen ) {
+			return;
+		}
+		$is_settings       = 'toplevel_page_ultp-settings' === $screen->id;
+		$is_wizard         = 'postx_page_ultp-setup-wizard' === $screen->id;
+		$post_type         = $screen->post_type;
+		$is_postx_post     = in_array( $screen->base, array( 'post', 'edit' ), true ) && in_array( $post_type, array( 'ultp_builder', 'ultp_templates', 'ultp_custom_font' ), true );
+		$has_video_metabox = 'post' === $screen->base && 'post' === $post_type && 'true' === ultimate_post()->get_setting( 'ultp_builder' );
+		if ( ! $is_settings && ! $is_wizard && ! $is_postx_post && ! $has_video_metabox && ! $screen->is_block_editor() ) {
+			return;
+		}
 
-		wp_enqueue_script( 'ultp-option-script', ULTP_URL . 'assets/js/ultp-option.js', array( 'jquery' ), ULTP_VER, true );
-		wp_enqueue_style( 'ultp-option-style', ULTP_URL . 'assets/css/ultp-option.css', array(), ULTP_VER );
+		$show_upsell = Xpo::show_upsell();
+
+		$is_woocommerce_active = class_exists( 'WooCommerce' ) ? true : false;
+
+		$option_dependencies = array( 'jquery', 'ultp-admin-shared-script' );
+		if ( $is_settings ) {
+			wp_enqueue_style( 'wp-color-picker' );
+			wp_enqueue_script( 'wp-color-picker' );
+			$option_dependencies[] = 'wp-color-picker';
+		}
+
+		wp_enqueue_script( 'ultp-option-script', ULTP_URL . 'assets/js/ultp-option.js', $option_dependencies, ULTP_VER, true );
+		wp_enqueue_style( 'ultp-option-style', ULTP_URL . 'assets/css/ultp-option.css', array( 'ultp-admin-shared-style' ), ULTP_VER );
 		wp_localize_script(
 			'ultp-option-script',
 			'ultp_option_panel',
 			array(
 				'url'                => ULTP_URL,
 				'version'            => ULTP_VER,
-				'active'             => $is_active,
-				'security'           => wp_create_nonce( 'ultp-nonce' ),
+				'show_upsell'      => $show_upsell,
+				'security'           => wp_create_nonce( 'ultp-admin-nonce' ),
 				'ajax'               => admin_url( 'admin-ajax.php' ),
-				'settings'           => ultimate_post()->get_setting(),
+				'settings'           => ultimate_post()->get_client_settings(),
 				'post_type'          => $post_type,
 				'saved_template_url' => admin_url( 'admin.php?page=ultp-settings#saved-templates' ),
+				'builder_url'        => admin_url( 'admin.php?page=ultp-settings#builder' ),
+				'woocommerce'        => $is_woocommerce_active,
 			)
 		);
 
 		if ( $post_type == 'ultp_custom_font' ) {
 			$font_settings = ultimate_post()->get_setting( 'ultp_custom_font' );
 			if ( $font_settings == 'true' ) {
-				wp_enqueue_media();
+				// Pass the font post so uploads send its ID; Custom_Font allows SVG only for that post.
+				wp_enqueue_media( array( 'post' => get_the_ID() ) );
 			}
 		}
 
 		/* === Installation Wizard === */
-		if ( $_page == 'ultp-setup-wizard' ) {
-			wp_enqueue_script( 'ultp-initial-setup-script', ULTP_URL . 'assets/js/ultp_initial_setup_min.js', array( 'wp-i18n', 'wp-api-fetch', 'wp-api-request' ), ULTP_VER, true );
+		if ( $is_wizard ) {
+			wp_enqueue_style( 'wp-components' );
+			wp_enqueue_script( 'ultp-initial-setup-script', ULTP_URL . 'assets/js/ultp_initial_setup_min.js', array( 'react-jsx-runtime', 'wp-i18n', 'wp-element', 'wp-api-fetch', 'wp-api-request', 'wp-components' ), ULTP_VER, true );
 			wp_set_script_translations( 'ultp-initial-setup-script', 'ultimate-post', ULTP_PATH . 'languages/' );
 		}
 
 		/* === Builder And Setting Pannel === */
-		if ( get_post_type( get_the_ID() ) == 'ultp_builder' ) {
-			wp_enqueue_script( 'ultp-conditions-script', ULTP_URL . 'addons/builder/assets/js/conditions.js', array( 'wp-i18n', 'wp-api-fetch', 'wp-components', 'wp-i18n', 'wp-blocks' ), ULTP_VER, true );
+		if ( 'post' === $screen->base && 'ultp_builder' === $post_type ) {
+			wp_enqueue_script( 'ultp-conditions-script', ULTP_URL . 'addons/builder/assets/js/conditions.js', array( 'react-jsx-runtime', 'wp-i18n', 'wp-element', 'wp-api-fetch', 'wp-components', 'wp-plugins', 'wp-data', 'wp-editor', 'wp-blocks', 'wp-hooks' ), ULTP_VER, true );
 			wp_localize_script(
 				'ultp-conditions-script',
 				'ultp_condition',
 				array(
 					'url'         => ULTP_URL,
-					'active'      => $is_active,
+					'show_upsell'      => $show_upsell,
 					'builder_url' => admin_url( 'admin.php?page=ultp-settings#builder' ),
 				)
 			);
@@ -416,38 +354,53 @@ class ULTP_Initialization {
 		}
 
 		/* === Dashboard === */
-		if ( $_page == 'ultp-settings' ) {
-			wp_enqueue_script( 'ultp-dashboard-script', ULTP_URL . 'assets/js/ultp_dashboard_min.js', array( 'wp-i18n', 'wp-api-fetch', 'wp-api-request', 'wp-components', 'wp-blocks' ), ULTP_VER, true );
-			$user_info = get_userdata( get_current_user_id() );
+		if ( $is_settings ) {
+			wp_enqueue_style( 'wp-components' );
+			wp_enqueue_script( 'ultp-dashboard-script', ULTP_URL . 'assets/js/ultp_dashboard_min.js', array( 'react-jsx-runtime', 'wp-i18n', 'wp-element', 'wp-api-fetch', 'wp-api-request', 'wp-components', 'wp-blocks', 'wp-data', 'wp-hooks' ), ULTP_VER, true );
 			wp_localize_script(
 				'ultp-dashboard-script',
 				'ultp_dashboard_pannel',
 				array_merge(
 					array(
 						'ajax'              => admin_url( 'admin-ajax.php' ),
-						'security'          => wp_create_nonce( 'ultp-nonce' ),
+						'security'          => wp_create_nonce( 'ultp-admin-nonce' ),
 						'url'               => ULTP_URL,
-						'active'            => $is_active,
-						'license'           => $license_key,
-						'settings'          => ultimate_post()->get_setting(),
+						'show_upsell'      => $show_upsell,
+						// The menu capability is filterable; restrict saved secrets to administrators.
+						'settings'          => current_user_can( 'manage_options' ) ? ultimate_post()->get_setting() : ultimate_post()->get_client_settings(),
 						'addons_settings'   => apply_filters( 'ultp_settings', array() ),
 						'builder_url'       => admin_url( 'admin.php?page=ultp-settings#builder' ),
 						'version'           => ULTP_VER,
 						'setup_wizard_link' => admin_url( 'admin.php?page=ultp-setup-wizard' ),
-						'is_free'           => ! $is_active,
-						'user_email'        => wp_get_current_user()->user_email,
+						'pro_outdated'      => defined( 'ULTP_PRO_VER' ) && ( ! defined( 'ULTP_PRO_EDITOR_API' ) || ULTP_PRO_EDITOR_API < ULTP_PRO_MIN_EDITOR_API || Extended_Compat::addon_outdated() ),
+						'plugins_url'       => admin_url( 'plugins.php' ),
 						'home_url'          => home_url(),
 						'generalDiscount'   => get_transient( 'ultp_generalDiscount' ),
 						'helloBar'          => Notice::get_hellobar_config(),
-						'userInfo'          => array(
-							'name'  => $user_info->first_name ? $user_info->first_name . ( $user_info->last_name ? ' ' . $user_info->last_name : '' ) : $user_info->user_login,
-							'email' => $user_info->user_email,
-						),
 					),
 					Xpo::get_wow_products_details()
 				)
 			);
 			wp_set_script_translations( 'ultp-dashboard-script', 'ultimate-post', ULTP_PATH . 'languages/' );
+		}
+	}
+
+	/**
+	 * Load the block styles inside the iframed editor canvas.
+	 *
+	 * Styles enqueued on enqueue_block_editor_assets stay outside the iframe; the canvas
+	 * only gets styles enqueued on enqueue_block_assets. Same handles, so no duplicates.
+	 *
+	 * @return void
+	 */
+	public function enqueue_block_editor_canvas_styles() {
+		if ( ! is_admin() ) {
+			return;
+		}
+		wp_enqueue_style( 'ultp-style', ULTP_URL . 'assets/css/style.min.css', array(), ULTP_VER );
+		wp_enqueue_style( 'ultp-blocks-editor-css', ULTP_URL . 'assets/css/blocks.editor.css', array(), ULTP_VER );
+		if ( is_rtl() ) {
+			wp_enqueue_style( 'ultp-blocks-editor-rtl-css', ULTP_URL . 'assets/css/rtl.css', array(), ULTP_VER );
 		}
 	}
 
@@ -464,13 +417,13 @@ class ULTP_Initialization {
 		if ( $pagenow === 'widgets.php' ) {
 			$depends = 'wp-edit-widgets';
 		}
-		wp_enqueue_script( 'ultp-blocks-editor-script', ULTP_URL . 'assets/js/editor.blocks.js', array( 'wp-i18n', 'wp-element', 'wp-blocks', 'wp-components', $depends ), ULTP_VER, true );
+		wp_enqueue_script( 'ultp-blocks-editor-script', ULTP_URL . 'assets/js/editor.blocks.js', array( 'react-jsx-runtime', 'wp-i18n', 'wp-element', 'wp-blocks', 'wp-components', 'wp-api-fetch', 'wp-core-data', 'wp-data', 'wp-dom-ready', 'wp-hooks', $depends ), ULTP_VER, true );
 		wp_enqueue_style( 'ultp-blocks-editor-css', ULTP_URL . 'assets/css/blocks.editor.css', array(), ULTP_VER );
 		if ( is_rtl() ) {
 			wp_enqueue_style( 'ultp-blocks-editor-rtl-css', ULTP_URL . 'assets/css/rtl.css', array(), ULTP_VER );
 		}
-		$is_active = ultimate_post()->is_lc_active();
-		$post_type = get_post_type();
+		$show_upsell = Xpo::show_upsell();
+		$post_type   = get_post_type();
 
 		// Custom Font Support Added
 		$font_settings = ultimate_post()->get_setting( 'ultp_custom_font' );
@@ -486,7 +439,7 @@ class ULTP_Initialization {
 			if ( $posts ) {
 				foreach ( $posts as $post ) {
 					setup_postdata( $post );
-					$font = get_post_meta( $post->ID, '__font_settings', true );
+					$font = get_post_meta( $post->ID, '_ultp_font_settings', true );
 
 					if ( $font ) {
 						array_push(
@@ -507,14 +460,14 @@ class ULTP_Initialization {
 			'ultp_data',
 			array(
 				'url'                => ULTP_URL,
+				'wp_version'         => get_bloginfo( 'version' ),
 				'ajax'               => admin_url( 'admin-ajax.php' ),
-				'security'           => wp_create_nonce( 'ultp-nonce' ),
+				'security'           => wp_create_nonce( 'ultp-admin-nonce' ),
 				'hide_import_btn'    => ultimate_post()->get_setting( 'hide_import_btn' ),
 				'premium_link'       => Xpo::generate_utm_link(),
-				'license'            => $is_active ? Xpo::get_lc_key() : '',
-				'active'             => $is_active,
+				'show_upsell'      => $show_upsell,
 				'archive'            => ultimate_post()->is_archive_builder(),
-				'settings'           => ultimate_post()->get_setting(),
+				'settings'           => ultimate_post()->get_client_settings(),
 				'post_type'          => $post_type == 'premade' ? 'ultp_builder' : $post_type, // premade used for ultp.wpxpo.com
 				'date_format'        => get_option( 'date_format' ),
 				'time_format'        => get_option( 'time_format' ),
@@ -525,6 +478,9 @@ class ULTP_Initialization {
 				'dark_logo'          => get_option( 'ultp_site_dark_logo' ) ? get_option( 'ultp_site_dark_logo' ) : false,
 				'builder_url'        => admin_url( 'admin.php?page=ultp-settings#builder' ),
 				'custom_fonts'       => $custom_fonts,
+				'editor_api'         => ULTP_EDITOR_API,
+				'block_style_api'    => ULTP_BLOCK_STYLE_API,
+				'plugins_url'        => admin_url( 'plugins.php' ),
 			)
 		);
 		wp_set_script_translations( 'ultp-blocks-editor-script', 'ultimate-post', ULTP_PATH . 'languages/' );
@@ -548,14 +504,13 @@ class ULTP_Initialization {
 			'hide_import_btn'             => '',
 			'disable_image_size'          => '',
 			'disable_view_cookies'        => '',
-			'disable_google_font'         => '',
+			'enable_google_fonts'         => '',
 			'ultp_templates'              => 'true',
 			'ultp_elementor'              => 'true',
 			'ultp_table_of_content'       => 'true',
 			'ultp_builder'                => 'true',
 			'ultp_dynamic_content'        => 'true',
 			'ultp_custom_font'            => 'true',
-			'ultp_chatgpt'                => 'true',
 			'post_grid_1'                 => 'yes',
 			'post_grid_2'                 => 'yes',
 			'post_grid_3'                 => 'yes',

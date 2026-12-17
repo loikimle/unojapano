@@ -13,18 +13,45 @@
     }
     ?>
     <style>#hmwp_wrap .hmwp_nav .hmwp_nav_item:nth-child(n+3){display: none}</style>
+    <?php // On phones the confirmation-card action rows stack instead of scrolling the page sideways ?>
+    <style>@media (max-width:820px){#hmwp_wrap .hmwp_pc_row{flex-direction:column !important;align-items:stretch !important}#hmwp_wrap .hmwp_pc_row>*{width:100%;margin-left:0 !important}#hmwp_wrap .hmwp_pc_row>*+*{margin-top:.75rem}#hmwp_wrap .hmwp_pc_row .btn{white-space:normal}}</style>
     <div class="hmwp_row d-flex flex-row p-0 m-0">
         <?php do_action('hmwp_notices'); ?>
         <div class="hmwp_col flex-grow-1 p-0 pr-2 mr-2 mb-3">
             <?php
-            // Check the frontend new paths and login
-            $view->show('blocks/FrontendLoginCheck');
+            // Ghost Doctor replaces the old Frontend Test and Login Test. It runs the
+            // same checks and can also repair what it finds, so both live in one card
+            // instead of three separate ones.
+            //
+            // The post-change confirmation gate renders inside this same card rather
+            // than as a second one above it: both answer "did the path change break
+            // the site?", and splitting them only made the screen harder to read.
+            //
+            // The card is tall and there is no way to collapse it, so it belongs on
+            // the first tab only. On every other tab it pushed the settings that tab
+            // exists for below the fold. The one exception is while the confirmation
+            // gate is up: that gate has to be reachable from whatever tab you saved
+            // from, so the card stays pinned until you keep or abort the change.
+            $hmwp_doctor_pinned = ( HMWP_Classes_Tools::getOption( 'test_frontend' ) && HMWP_Classes_Tools::getOption( 'hmwp_mode' ) <> 'default' );
             ?>
+            <div class="card col-sm-12 p-0 m-0 mb-3 <?php echo( $hmwp_doctor_pinned ? '' : 'hmwp_tab_only' ); ?>" data-tab="level" style="<?php echo( $hmwp_doctor_pinned || $current_tab === 'level' ? '' : 'display:none;' ); ?>">
+                <h3 class="card-title hmwp_header p-2 m-0">
+                    <?php echo esc_html__('Ghost Doctor', 'hide-my-wp'); ?>
+                    <a href="<?php echo esc_url(HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/ghost-doctor/'); ?>" target="_blank" class="d-inline-block float-right mr-2" style="color: white">
+                        <i class="dashicons dashicons-editor-help" style="vertical-align: top; padding: 5px 0 !important;"></i>
+                    </a>
+                </h3>
+                <div class="card-body p-0 m-0">
+                    <?php $view->show('blocks/FrontendLoginCheck'); ?>
+                    <?php HMWP_Classes_ObjController::getClass('HMWP_Controllers_Ghostdoctor')->showPanel(); ?>
+                </div>
+            </div>
 
             <form method="POST">
                 <?php wp_nonce_field('hmwp_settings', 'hmwp_nonce'); ?>
                 <input type="hidden" name="action" value="hmwp_settings"/>
                 <input type="hidden" name="hmwp_mode" value="<?php echo esc_attr(HMWP_Classes_Tools::getOption('hmwp_mode')) ?>"/>
+                <input type="hidden" name="hmwp_email" value=""/>
 
                 <?php do_action('hmwp_form_notices'); ?>
 
@@ -478,7 +505,7 @@
                                     </div>
                                     <div class="col-sm-8 p-0 input-group">
                                         <input type="text" class="form-control" name="hmwp_admin_url" maxlength="32" value="<?php echo esc_attr(HMWP_Classes_Tools::getOption('hmwp_admin_url')) ?>" placeholder="<?php echo esc_attr(HMWP_Classes_Tools::getDefault('hmwp_admin_url')) ?>"/>
-                                        <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-and-hide-wp-admin-path-with-wp-ghost/#ghost-changing-wp-admin-path' ) ?>" target="_blank" class="position-absolute float-right" style="right: 7px;top: 20%;"><i class="dashicons dashicons-editor-help"></i></a>
+                                        <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-and-hide-wp-admin-path-with-wp-ghost/#ghost-change-wp-admin-path' ) ?>" target="_blank" class="position-absolute float-right" style="right: 7px;top: 20%;"><i class="dashicons dashicons-editor-help"></i></a>
                                     </div>
                                 </div>
                             <?php } ?>
@@ -531,7 +558,7 @@
                 <div id="newlogin" style="<?php echo ( $current_tab === 'newlogin' ? '' : 'display:none;' ); ?>" class="col-sm-12 p-0 m-0 tab-panel">
                     <div class="card col-sm-12 p-0 m-0">
                         <h3 class="card-title hmwp_header p-2 m-0"><?php echo esc_html__('Login Security', 'hide-my-wp'); ?>
-                            <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-and-hide-wp-login-path-with-wp-ghost/' ) ?>" target="_blank" class="d-inline-block float-right mr-2" style="color: white"><i class="dashicons dashicons-editor-help"></i></a>
+                            <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-and-hide-login-path-with-wp-ghost/' ) ?>" target="_blank" class="d-inline-block float-right mr-2" style="color: white"><i class="dashicons dashicons-editor-help"></i></a>
                         </h3>
                         <div class="card-body">
                         <?php if (defined('HMWP_DEFAULT_LOGIN') && HMWP_DEFAULT_LOGIN ) {
@@ -596,7 +623,7 @@
                                 </div>
                                 <div class="col-sm-8 p-0 input-group">
                                     <input type="text" class="form-control" name="hmwp_login_url" maxlength="32" value="<?php echo esc_attr(HMWP_Classes_Tools::getOption('hmwp_login_url')) ?>" placeholder="<?php echo esc_attr(HMWP_Classes_Tools::getDefault('hmwp_login_url')) ?>"/>
-                                    <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-and-hide-wp-login-path-with-wp-ghost/#ghost-changing-wp-login-path' ) ?>" target="_blank" class="position-absolute float-right" style="right: 7px;top: 20%;"><i class="dashicons dashicons-editor-help"></i></a>
+                                    <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-and-hide-login-path-with-wp-ghost/#ghost-change-wp-login-path' ) ?>" target="_blank" class="position-absolute float-right" style="right: 7px;top: 20%;"><i class="dashicons dashicons-editor-help"></i></a>
                                 </div>
                             </div>
 
@@ -698,7 +725,7 @@
                                     </div>
                                     <div class="col-sm-8 p-0 input-group">
                                         <input type="text" class="form-control" maxlength="32" name="hmwp_activate_url" value="<?php echo esc_attr(HMWP_Classes_Tools::getOption('hmwp_activate_url')) ?>" placeholder="<?php echo esc_attr(HMWP_Classes_Tools::getDefault('hmwp_activate_url')) ?>"/>
-                                        <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-wp-activate-path-with-hide-my-wp-ghost/#ghost-change-wp-activate-php-path' ) ?>" target="_blank" class="position-absolute float-right" style="right: 7px;top: 20%;"><i class="dashicons dashicons-editor-help"></i></a>
+                                        <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-wp-activate-path-with-hide-my-wp-ghost/#ghost-change-wp-activate-path' ) ?>" target="_blank" class="position-absolute float-right" style="right: 7px;top: 20%;"><i class="dashicons dashicons-editor-help"></i></a>
                                     </div>
                                 </div>
                             <?php } ?>
@@ -823,7 +850,7 @@
                                     <input type="hidden" name="hmwp_hide_author_enumeration" value="0"/>
                                     <input type="checkbox" id="hmwp_hide_author_enumeration" name="hmwp_hide_author_enumeration" class="switch" <?php echo(HMWP_Classes_Tools::getOption('hmwp_hide_author_enumeration') ? 'checked="checked"' : '') ?> value="1"/>
                                     <label for="hmwp_hide_author_enumeration"><?php echo esc_html__('Hide User Enumeration', 'hide-my-wp'); ?>
-                                        <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-author-path-and-hide-id-with-hide-my-wp-ghost/#ghost-hide-author-enumeration' ) ?>" target="_blank" class="d-inline ml-1"><i class="dashicons dashicons-editor-help d-inline"></i></a>
+                                        <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-author-path-and-hide-id-with-hide-my-wp-ghost/#ghost-hide-user-enumeration' ) ?>" target="_blank" class="d-inline ml-1"><i class="dashicons dashicons-editor-help d-inline"></i></a>
                                     </label>
                                     <div class="text-black-50 ml-5"><?php echo esc_html__( "Helps prevent bots from discovering author usernames/IDs via REST API, sitemaps, oEmbed, and more.", 'hide-my-wp' ); ?></div>
                                 </div>
@@ -846,7 +873,7 @@
                             </div>
                             <div class="col-sm-8 p-0 input-group">
                                 <input type="text" class="form-control" maxlength="32" name="hmwp_admin-ajax_url" value="<?php echo esc_attr(HMWP_Classes_Tools::getOption('hmwp_admin-ajax_url')) ?>" placeholder="<?php echo esc_attr(HMWP_Classes_Tools::getDefault('hmwp_admin-ajax_url')) ?>"/>
-                                <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-admin-ajax-php-path-with-hide-my-wp-ghost/#ghost-change-admin-ajax-php-path' ) ?>" target="_blank" class="position-absolute float-right" style="right: 7px;top: 20%;"><i class="dashicons dashicons-editor-help"></i></a>
+                                <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-admin-ajax-php-path-with-hide-my-wp-ghost/#ghost-change-admin-ajax-path' ) ?>" target="_blank" class="position-absolute float-right" style="right: 7px;top: 20%;"><i class="dashicons dashicons-editor-help"></i></a>
                             </div>
                         </div>
 
@@ -856,7 +883,7 @@
                                     <input type="hidden" name="hmwp_hideajax_admin" value="0"/>
                                     <input type="checkbox" id="hmwp_hideajax_admin" name="hmwp_hideajax_admin" class="switch" <?php echo(HMWP_Classes_Tools::getOption('hmwp_hideajax_admin') ? 'checked="checked"' : '') ?> value="1"/>
                                     <label for="hmwp_hideajax_admin"><?php echo esc_html__('Hide wp-admin from Ajax URL', 'hide-my-wp'); ?>
-                                        <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-admin-ajax-php-path-with-hide-my-wp-ghost/#ghost-hide-wp-admin-from-ajax-url' ) ?>" target="_blank" class="d-inline ml-1"><i class="dashicons dashicons-editor-help d-inline"></i></a>
+                                        <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-admin-ajax-php-path-with-hide-my-wp-ghost/#ghost-hide-wp-admin-from-ajax' ) ?>" target="_blank" class="d-inline ml-1"><i class="dashicons dashicons-editor-help d-inline"></i></a>
                                     </label>
                                     <div class="text-black-50 ml-5">
                                         <?php
@@ -925,7 +952,7 @@
                             <?php if (!HMWP_Classes_Tools::isDifferentUploadPath() ) { ?>
                                 <div class="col-sm-8 p-0 input-group">
                                     <input type="text" class="form-control" maxlength="32" name="hmwp_upload_url" value="<?php echo esc_attr(HMWP_Classes_Tools::getOption('hmwp_upload_url')) ?>" placeholder="<?php echo esc_attr(HMWP_Classes_Tools::getDefault('hmwp_upload_url')) ?>"/>
-                                    <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-wp-content-uploads-path-with-wp-ghost/#ghost-changing-the-wp-content-uploads-path' ) ?>" target="_blank" class="position-absolute float-right" style="right: 7px;top: 20%;"><i class="dashicons dashicons-editor-help"></i></a>
+                                    <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-wp-content-uploads-path-with-wp-ghost/#ghost-change-uploads-path' ) ?>" target="_blank" class="position-absolute float-right" style="right: 7px;top: 20%;"><i class="dashicons dashicons-editor-help"></i></a>
                                 </div>
                             <?php } else { ?>
                                 <div class="col-sm-8 text-danger p-0">
@@ -948,7 +975,7 @@
                             </div>
                             <div class="col-sm-8 p-0 input-group">
                                 <input type="text" class="form-control" maxlength="32" name="hmwp_wp-comments-post" value="<?php echo esc_attr(HMWP_Classes_Tools::getOption('hmwp_wp-comments-post')) ?>" placeholder="<?php echo esc_attr(HMWP_Classes_Tools::getDefault('hmwp_wp-comments-post')) ?>"/>
-                                <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-comments-path-using-wp-ghost/#ghost-change-the-comments-path' ) ?>" target="_blank" class="position-absolute float-right" style="right: 7px;top: 20%;"><i class="dashicons dashicons-editor-help"></i></a>
+                                <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-comments-path-using-wp-ghost/#ghost-change-comments-path' ) ?>" target="_blank" class="position-absolute float-right" style="right: 7px;top: 20%;"><i class="dashicons dashicons-editor-help"></i></a>
                             </div>
                         </div>
 
@@ -958,7 +985,7 @@
                                     <input type="hidden" name="hmwp_hide_oldpaths" value="0"/>
                                     <input type="checkbox" id="hmwp_hide_oldpaths" name="hmwp_hide_oldpaths" class="switch" <?php echo(HMWP_Classes_Tools::getOption('hmwp_hide_oldpaths') ? 'checked="checked"' : '') ?> value="1"/>
                                     <label for="hmwp_hide_oldpaths"><?php echo esc_html__('Hide WordPress Common Paths', 'hide-my-wp'); ?>
-                                        <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/hide-wordpress-common-paths-and-files/#ghost-hide-wordpress-common-paths' ) ?>" target="_blank" class="d-inline ml-1"><i class="dashicons dashicons-editor-help d-inline"></i></a>
+                                        <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/hide-wordpress-common-paths-and-files/#ghost-hide-common-paths' ) ?>" target="_blank" class="d-inline ml-1"><i class="dashicons dashicons-editor-help d-inline"></i></a>
                                     </label>
                                     <div class="text-black-50 ml-5"><?php echo esc_html__('Hide the old /wp-content, /wp-include paths once they are changed with the new ones.', 'hide-my-wp'); ?></div>
                                 </div>
@@ -989,7 +1016,7 @@
                                     <input type="hidden" name="hmwp_hide_commonfiles" value="0"/>
                                     <input type="checkbox" id="hmwp_hide_commonfiles" name="hmwp_hide_commonfiles" class="switch" <?php echo(HMWP_Classes_Tools::getOption('hmwp_hide_commonfiles') ? 'checked="checked"' : '') ?> value="1"/>
                                     <label for="hmwp_hide_commonfiles"><?php echo esc_html__('Hide WordPress Common Files', 'hide-my-wp'); ?>
-                                        <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/hide-wordpress-common-paths-and-files/#ghost-hide-wordpress-common-files' ) ?>" target="_blank" class="d-inline ml-1"><i class="dashicons dashicons-editor-help d-inline"></i></a>
+                                        <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/hide-wordpress-common-paths-and-files/#ghost-hide-common-files' ) ?>" target="_blank" class="d-inline ml-1"><i class="dashicons dashicons-editor-help d-inline"></i></a>
                                     </label>
                                     <div class="text-black-50 ml-5"><?php echo esc_html__('Hide wp-config.php , wp-config-sample.php, readme.html, license.txt, upgrade.php and install.php files.', 'hide-my-wp'); ?></div>
                                 </div>
@@ -1005,8 +1032,9 @@
                                 <select multiple name="hmwp_hide_commonfiles_files[]" class="selectpicker form-control mb-1">
                                     <?php
 
-                                    $allfiles = array('wp-config.php', 'readme.html', 'readme.txt', 'license.txt');
-                                    $files = array('wp-config.php', 'readme.html', 'readme.txt', 'license.txt');
+                                    // Same files the preset hides, so a save keeps them hidden
+                                    $allfiles = array('wp-config.php', 'wp-config-sample.php', 'readme.html', 'readme.txt', 'changelog.txt', 'changelog.md', 'license.txt', 'install.php', 'upgrade.php', 'php.ini', 'bb-config.php', 'error_log', 'debug.log');
+                                    $files = $allfiles;
 
                                     if(HMWP_Classes_Tools::getDefault('hmwp_wp-comments-post') <> HMWP_Classes_Tools::getOption('hmwp_wp-comments-post')) {
                                         array_unshift($allfiles, 'wp-comments-post.php');
@@ -1082,7 +1110,7 @@
                             </div>
                             <div class="col-sm-8 p-0 input-group">
                                 <input type="text" class="form-control" maxlength="32" name="hmwp_plugin_url" value="<?php echo esc_attr(HMWP_Classes_Tools::getOption('hmwp_plugin_url')) ?>" placeholder="<?php echo esc_attr(HMWP_Classes_Tools::getDefault('hmwp_plugin_url')) ?>"/>
-                                <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-plugins-path-with-wp-ghost/#ghost-change-the-plugins-path' ) ?>" target="_blank" class="position-absolute float-right" style="right: 7px;top: 20%;"><i class="dashicons dashicons-editor-help"></i></a>
+                                <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-plugins-path-with-wp-ghost/#ghost-change-plugins-path' ) ?>" target="_blank" class="position-absolute float-right" style="right: 7px;top: 20%;"><i class="dashicons dashicons-editor-help"></i></a>
                             </div>
                         </div>
                         <div class="col-sm-12 row mb-1 ml-1 p-2">
@@ -1103,7 +1131,7 @@
                                     <input type="hidden" name="hmwp_hide_all_plugins" value="0"/>
                                     <input type="checkbox" id="hmwp_hide_all_plugins" name="hmwp_hide_all_plugins" class="switch" <?php echo(HMWP_Classes_Tools::getOption('hmwp_hide_all_plugins') ? 'checked="checked"' : '') ?> value="1"/>
                                     <label for="hmwp_hide_all_plugins"><?php echo esc_html__('Hide All The Plugins', 'hide-my-wp'); ?>
-                                        <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-plugins-path-with-wp-ghost/#ghost-hide-all-the-plugins' ) ?>" target="_blank" class="d-inline ml-1"><i class="dashicons dashicons-editor-help d-inline"></i></a>
+                                        <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-plugins-path-with-wp-ghost/#ghost-hide-all-plugins' ) ?>" target="_blank" class="d-inline ml-1"><i class="dashicons dashicons-editor-help d-inline"></i></a>
                                     </label>
                                     <div class="text-black-50 ml-5"><?php echo esc_html__('Hide both active and inactive plugins.', 'hide-my-wp'); ?></div>
                                 </div>
@@ -1115,7 +1143,7 @@
                                     <input type="hidden" name="hmwp_hide_oldpaths_plugins" value="0"/>
                                     <input type="checkbox" id="hmwp_hide_oldpaths_plugins" name="hmwp_hide_oldpaths_plugins" class="switch" <?php echo(HMWP_Classes_Tools::getOption('hmwp_hide_oldpaths_plugins') ? 'checked="checked"' : '') ?> value="1"/>
                                     <label for="hmwp_hide_oldpaths_plugins"><?php echo esc_html__('Hide WordPress Old Plugins Path', 'hide-my-wp'); ?>
-                                        <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-plugins-path-with-wp-ghost/#ghost-hide-wordpress-old-plugins-path' ) ?>" target="_blank" class="d-inline ml-1"><i class="dashicons dashicons-editor-help d-inline"></i></a>
+                                        <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-plugins-path-with-wp-ghost/#ghost-hide-old-plugins-path' ) ?>" target="_blank" class="d-inline ml-1"><i class="dashicons dashicons-editor-help d-inline"></i></a>
                                     </label>
                                     <div class="text-black-50 ml-5"><?php echo esc_html__("Hide the old /wp-content/plugins path once it's changed with the new one.", 'hide-my-wp'); ?></div>
                                 </div>
@@ -1131,7 +1159,7 @@
                                         <input type="hidden" name="hmwp_hide_plugins_advanced" value="0"/>
                                         <input type="checkbox" id="hmwp_hide_plugins_advanced" name="hmwp_hide_plugins_advanced" class="switch" <?php echo(HMWP_Classes_Tools::getOption('hmwp_hide_plugins_advanced') ? 'checked="checked"' : '') ?> value="1"/>
                                         <label for="hmwp_hide_plugins_advanced"><?php echo esc_html__('Show Advanced Options', 'hide-my-wp'); ?>
-                                            <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-plugins-path-with-wp-ghost/#ghost-show-advanced-options' ) ?>" target="_blank" class="d-inline ml-1"><i class="dashicons dashicons-editor-help d-inline"></i></a>
+                                            <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-plugins-path-with-wp-ghost/#ghost-advanced-options' ) ?>" target="_blank" class="d-inline ml-1"><i class="dashicons dashicons-editor-help d-inline"></i></a>
                                             <span class="text-black-50 small">(<?php echo esc_html__("not recommended", 'hide-my-wp'); ?>)</span>
                                         </label>
                                         <div class="text-black-50 ml-5"><?php echo esc_html__("Manually customize each plugin name and overwrite the random name.", 'hide-my-wp'); ?></div>
@@ -1155,7 +1183,7 @@
                             </div>
                             <div class="col-sm-8 p-0 input-group">
                                 <input type="text" class="form-control" maxlength="32" name="hmwp_themes_url" value="<?php echo esc_attr(HMWP_Classes_Tools::getOption('hmwp_themes_url')) ?>" placeholder="<?php echo esc_attr(HMWP_Classes_Tools::getDefault('hmwp_themes_url')) ?>"/>
-                                <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-themes-path-with-wp-ghost/#ghost-change-the-themes-path' ) ?>" target="_blank" class="position-absolute float-right" style="right: 7px;top: 20%;"><i class="dashicons dashicons-editor-help"></i></a>
+                                <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-themes-path-with-wp-ghost/#ghost-change-themes-path' ) ?>" target="_blank" class="position-absolute float-right" style="right: 7px;top: 20%;"><i class="dashicons dashicons-editor-help"></i></a>
                             </div>
                         </div>
 
@@ -1171,7 +1199,7 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="col-sm-12 row mb-1 ml-1 p-2 hmwp_hide_plugins">
+                        <div class="col-sm-12 row mb-1 ml-1 p-2 hmwp_hide_themes">
                             <div class="checker col-sm-12 row my-2 py-0">
                                 <div class="col-sm-12 p-0 switch switch-sm">
                                     <input type="hidden" name="hmwp_hide_all_themes" value="0"/>
@@ -1189,7 +1217,7 @@
                                     <input type="hidden" name="hmwp_hide_oldpaths_themes" value="0"/>
                                     <input type="checkbox" id="hmwp_hide_oldpaths_themes" name="hmwp_hide_oldpaths_themes" class="switch" <?php echo(HMWP_Classes_Tools::getOption('hmwp_hide_oldpaths_themes') ? 'checked="checked"' : '') ?> value="1"/>
                                     <label for="hmwp_hide_oldpaths_themes"><?php echo esc_html__('Hide WordPress Old Themes Path', 'hide-my-wp'); ?>
-                                        <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-themes-path-with-wp-ghost/#ghost-hide-wordpress-old-themes-path' ) ?>" target="_blank" class="d-inline ml-1"><i class="dashicons dashicons-editor-help d-inline"></i></a>
+                                        <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-themes-path-with-wp-ghost/#ghost-hide-old-themes-path' ) ?>" target="_blank" class="d-inline ml-1"><i class="dashicons dashicons-editor-help d-inline"></i></a>
                                     </label>
                                     <div class="text-black-50 ml-5"><?php echo esc_html__("Hide the old /wp-content/themes path once it's changed with the new one.", 'hide-my-wp'); ?></div>
                                 </div>
@@ -1205,7 +1233,7 @@
                             </div>
                             <div class="col-sm-8 p-0 input-group">
                                 <input type="text" class="form-control" maxlength="32" name="hmwp_themes_style" value="<?php echo esc_attr(HMWP_Classes_Tools::getOption('hmwp_themes_style')) ?>" placeholder="<?php echo esc_attr(HMWP_Classes_Tools::getDefault('hmwp_themes_style')) ?>"/>
-                                <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-themes-path-with-wp-ghost/#ghost-custom-theme-style-name' ) ?>" target="_blank" class="position-absolute float-right" style="right: 7px;top: 20%;"><i class="dashicons dashicons-editor-help"></i></a>
+                                <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-themes-path-with-wp-ghost/#ghost-custom-theme-style' ) ?>" target="_blank" class="position-absolute float-right" style="right: 7px;top: 20%;"><i class="dashicons dashicons-editor-help"></i></a>
                             </div>
                         </div>
 
@@ -1216,7 +1244,7 @@
                                         <input type="hidden" name="hmwp_hide_themes_advanced" value="0"/>
                                         <input type="checkbox" id="hmwp_hide_themes_advanced" name="hmwp_hide_themes_advanced" class="switch" <?php echo(HMWP_Classes_Tools::getOption('hmwp_hide_themes_advanced') ? 'checked="checked"' : '') ?> value="1"/>
                                         <label for="hmwp_hide_themes_advanced"><?php echo esc_html__('Show Advanced Options', 'hide-my-wp'); ?>
-                                            <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-themes-path-with-wp-ghost/#ghost-show-advanced-options' ) ?>" target="_blank" class="d-inline ml-1"><i class="dashicons dashicons-editor-help d-inline"></i></a>
+                                            <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-themes-path-with-wp-ghost/#ghost-advanced-options' ) ?>" target="_blank" class="d-inline ml-1"><i class="dashicons dashicons-editor-help d-inline"></i></a>
                                             <span class="text-black-50 small">(<?php echo esc_html__("not recommended", 'hide-my-wp'); ?>)</span>
                                         </label>
                                         <div class="text-black-50 ml-5"><?php echo esc_html__("Manually customize each theme name and overwrite the random name.", 'hide-my-wp'); ?></div>
@@ -1242,7 +1270,7 @@
                                     </div>
                                     <div class="col-sm-8 p-0 input-group">
                                         <input type="text" class="form-control" maxlength="32" name="hmwp_wp-json" value="<?php echo esc_attr(HMWP_Classes_Tools::getOption('hmwp_wp-json')) ?>" placeholder="<?php echo esc_attr(HMWP_Classes_Tools::getDefault('hmwp_wp-json')) ?>"/>
-                                        <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-rest-api-path-with-wp-ghost/#ghost-change-the-wp-json-path' ) ?>" target="_blank" class="position-absolute float-right" style="right: 7px;top: 20%;"><i class="dashicons dashicons-editor-help"></i></a>
+                                        <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-rest-api-path-with-wp-ghost/#ghost-change-wp-json-path' ) ?>" target="_blank" class="position-absolute float-right" style="right: 7px;top: 20%;"><i class="dashicons dashicons-editor-help"></i></a>
                                     </div>
 
                                     <div class="col-sm-12 p-3 m-0 mt-2 bg-warning">
@@ -1264,7 +1292,7 @@
                                 </div>
                             <?php } else{ ?>
                                 <div class="col-sm-12 text-danger text-center p-0 my-3">
-                                    <?php echo esc_html__( 'To customize the REST API path, ou need to set the permalink structure to friendly URL (without index.php).', 'hide-my-wp' ); ?>
+                                    <?php echo esc_html__( 'To customize the REST API path, you need to set the permalink structure to friendly URL (without index.php).', 'hide-my-wp' ); ?>
                                 </div>
                             <?php } ?>
                             <div class="col-sm-12 row mb-1 ml-1 p-2">
@@ -1273,7 +1301,7 @@
                                         <input type="hidden" name="hmwp_hide_rest_api" value="0"/>
                                         <input type="checkbox" id="hmwp_hide_rest_api" name="hmwp_hide_rest_api" class="switch"<?php echo(HMWP_Classes_Tools::getOption('hmwp_hide_rest_api') ? 'checked="checked"' : '') ?> value="1"/>
                                         <label for="hmwp_hide_rest_api"><?php echo esc_html__('Hide REST API URL link', 'hide-my-wp'); ?>
-                                            <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-rest-api-path-with-wp-ghost/#ghost-hide-rest-api-url-link' ) ?>" target="_blank" class="d-inline ml-1"><i class="dashicons dashicons-editor-help d-inline"></i></a>
+                                            <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-rest-api-path-with-wp-ghost/#ghost-hide-rest-api-url' ) ?>" target="_blank" class="d-inline ml-1"><i class="dashicons dashicons-editor-help d-inline"></i></a>
                                         </label>
                                         <div class="text-black-50 ml-5"><?php echo esc_html__("Hide wp-json & ?rest_route link tag from website header.", 'hide-my-wp'); ?></div>
                                     </div>
@@ -1286,7 +1314,7 @@
                                             <input type="hidden" name="hmwp_disable_rest_api" value="0"/>
                                             <input type="checkbox" id="hmwp_disable_rest_api" name="hmwp_disable_rest_api" class="switch"<?php echo(HMWP_Classes_Tools::getOption('hmwp_disable_rest_api') ? 'checked="checked"' : '') ?> value="1"/>
                                             <label for="hmwp_disable_rest_api"><?php echo esc_html__('Disable REST API Access', 'hide-my-wp'); ?>
-                                                <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-rest-api-path-with-wp-ghost/#ghost-disable-rest-api-access' ) ?>" target="_blank" class="d-inline ml-1"><i class="dashicons dashicons-editor-help d-inline"></i></a>
+                                                <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-rest-api-path-with-wp-ghost/#ghost-disable-rest-api' ) ?>" target="_blank" class="d-inline ml-1"><i class="dashicons dashicons-editor-help d-inline"></i></a>
                                                 <span class="text-black-50 small">(<?php echo esc_html__("not recommended", 'hide-my-wp'); ?>)</span>
                                             </label>
                                             <div class="text-black-50 ml-5"><?php echo esc_html__("Disable REST API access for not logged in users.", 'hide-my-wp'); ?></div>
@@ -1306,7 +1334,7 @@
                                         <input type="hidden" name="hmwp_disable_rest_api_param" value="0"/>
                                         <input type="checkbox" id="hmwp_disable_rest_api_param" name="hmwp_disable_rest_api_param" class="switch"<?php echo(HMWP_Classes_Tools::getOption('hmwp_disable_rest_api_param') ? 'checked="checked"' : '') ?> value="1"/>
                                         <label for="hmwp_disable_rest_api_param"><?php echo esc_html__('Disable "rest_route" Param Access', 'hide-my-wp'); ?>
-                                            <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-rest-api-path-with-wp-ghost/#ghost-disable-rest-route-parameter-access' ) ?>" target="_blank" class="d-inline ml-1"><i class="dashicons dashicons-editor-help d-inline"></i></a>
+                                            <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-rest-api-path-with-wp-ghost/#ghost-disable-rest-route' ) ?>" target="_blank" class="d-inline ml-1"><i class="dashicons dashicons-editor-help d-inline"></i></a>
                                         </label>
                                         <div class="text-black-50 ml-5"><?php echo esc_html__("Disable REST API access using the parameter 'rest_route'.", 'hide-my-wp'); ?></div>
                                     </div>
@@ -1332,7 +1360,7 @@
                                         <input type="hidden" name="hmwp_hide_rsd" value="0"/>
                                         <input type="checkbox" id="hmwp_hide_rsd" name="hmwp_hide_rsd" class="switch"<?php echo(HMWP_Classes_Tools::getOption('hmwp_hide_rsd') ? 'checked="checked"' : '') ?> value="1"/>
                                         <label for="hmwp_hide_rsd"><?php echo esc_html__('Disable RSD Endpoint from XML-RPC', 'hide-my-wp'); ?>
-                                            <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-rest-api-path-with-wp-ghost/#ghost-disable-rsd-endpoint-from-xml-rpc' ) ?>" target="_blank" class="d-inline ml-1"><i class="dashicons dashicons-editor-help d-inline"></i></a>
+                                            <a href="<?php echo esc_url( HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/change-rest-api-path-with-wp-ghost/#ghost-disable-rsd' ) ?>" target="_blank" class="d-inline ml-1"><i class="dashicons dashicons-editor-help d-inline"></i></a>
                                         </label>
                                         <div class="text-black-50 ml-5"><?php echo esc_html__("Disable the RSD (Really Simple Discovery) support for XML-RPC & remove RSD tag from header.", 'hide-my-wp'); ?></div>
                                     </div>
@@ -1369,7 +1397,7 @@
             ?>
             <?php $view->show('blocks/ChangeCacheFiles'); ?>
             <?php $view->show('blocks/SecurityCheck'); ?>
-            <?php $view->show('blocks/FrontendCheck'); ?>
+            <?php // blocks/FrontendCheck removed: Ghost Doctor above supersedes it ?>
         </div>
     </div>
 </div>
@@ -1420,6 +1448,23 @@
                 <div class="my-2">
                     <?php echo esc_html__('The Lite Mode will add the rewrites rules in the config file to hide the old paths from hackers.', 'hide-my-wp') ?>
                 </div>
+                <?php if ( ! HMWP_Classes_Tools::getOption( 'api_token' ) ) {
+                    // Lite Mode changes the login path: the moment to offer the free backup
+                    global $current_user;
+                    $hmwp_email = HMWP_Classes_Tools::getOption( 'hmwp_email_address' ) ? HMWP_Classes_Tools::getOption( 'hmwp_email_address' ) : $current_user->user_email;
+                    ?>
+                    <div class="border-top mt-3 pt-3">
+                        <h5 class="my-2"><?php echo esc_html__( 'Back up your new login path', 'hide-my-wp' ) ?></h5>
+                        <div class="my-2 text-black-50"><?php echo esc_html__( 'Your custom login path is not backed up yet. If you forget it, you may lose access to your dashboard.', 'hide-my-wp' ) ?></div>
+                        <div class="row mx-0 my-2 align-items-center">
+                            <label class="col-sm-3 p-0 m-0 font-weight-bold" for="hmwp_connect_email_modal"><?php echo esc_html__( 'Email Address', 'hide-my-wp' ) ?>:</label>
+                            <input type="email" class="form-control col-sm-7" id="hmwp_connect_email_modal" value="<?php echo esc_attr( $hmwp_email ) ?>"/>
+                        </div>
+                        <div class="small text-info">
+                            <?php echo sprintf( /* translators: 1: Opening link tag for Terms of Use. 2: Closing link tag. 3: Opening link tag for Privacy Policy. 4: Closing link tag. */ esc_html__( 'By activating, you agree to our %1$s Terms of Use %2$s and %3$sPrivacy Policy%4$s', 'hide-my-wp' ), '<a href="' . esc_url( HMWP_Classes_Tools::getOption( 'hmwp_plugin_website' ) ) . '/terms-of-use/" target="_blank" rel="noopener" style="font-weight: bold">', '</a>', '<a href="' . esc_url( HMWP_Classes_Tools::getOption( 'hmwp_plugin_website' ) ) . '/privacy-policy/" target="_blank" rel="noopener" style="font-weight: bold">', '</a>' ); ?>
+                        </div>
+                    </div>
+                <?php } ?>
             </div>
             <div class="modal-footer">
                 <div class="row w-100">
@@ -1448,7 +1493,18 @@
                     </div>
                     <div class="col text-right">
                         <button type="button" class="btn btn-secondary safe_cancelaition" data-dismiss="modal"><?php echo esc_html__('Cancel', 'hide-my-wp') ?></button>
-                        <button type="button" class="btn btn-success safe_confirmation" data-dismiss="modal"><?php echo esc_html__('Continue', 'hide-my-wp') ?> >></button>
+                        <?php if ( ! HMWP_Classes_Tools::getOption( 'api_token' ) ) { ?>
+                            <button type="button" class="btn btn-default safe_confirmation" data-dismiss="modal"><?php echo esc_html__('Continue', 'hide-my-wp') ?> >></button>
+                            <button type="button" class="btn btn-success safe_confirmation safe_backup" data-dismiss="modal"><?php echo esc_html__('Back up & Continue', 'hide-my-wp') ?> >></button>
+                            <script>
+                                // The email goes with the next Save; activation happens only on this button
+                                jQuery( '#hmwp_safe_mode_modal .safe_backup' ).on( 'click', function () {
+                                    jQuery( 'form input[type=hidden][name=hmwp_email]' ).val( jQuery( '#hmwp_connect_email_modal' ).val() );
+                                } );
+                            </script>
+                        <?php } else { ?>
+                            <button type="button" class="btn btn-success safe_confirmation" data-dismiss="modal"><?php echo esc_html__('Continue', 'hide-my-wp') ?> >></button>
+                        <?php } ?>
                     </div>
                 </div>
             </div>

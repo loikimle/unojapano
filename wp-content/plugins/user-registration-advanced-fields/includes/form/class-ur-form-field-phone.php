@@ -96,19 +96,53 @@ class UR_Form_Field_Phone extends UR_Form_Field {
 	 * @param int   $form_id Form id.
 	 */
 	public function validation( $single_form_field, $form_data, $filter_hook, $form_id ) {
-		$is_condition_enabled = isset( $single_form_field->advance_setting->enable_conditional_logic ) ? $single_form_field->advance_setting->enable_conditional_logic : '0';
-		$required             = isset( $single_form_field->general_setting->required ) ? $single_form_field->general_setting->required : 'no';
-		$field_label          = isset( $form_data->label ) ? $form_data->label : '';
-		$value                = isset( $form_data->value ) ? $form_data->value : '';
 
-		if ( '1' !== $is_condition_enabled && 'yes' == $required && empty( $value ) ) {
-			add_filter(
-				$filter_hook,
-				function ( $msg ) use ( $field_label ) {
-					/* translators: %1$s - Field Label */
-					return sprintf( __( '%1$s is required.', 'user-registration' ), $field_label );
+		$field_label = $single_form_field->general_setting->label;
+		$value       = isset( $form_data->value ) ? $form_data->value : '';
+
+		// Mask Validation.
+		$mask         = $single_form_field->general_setting->input_mask;
+		$phone_format = $single_form_field->general_setting->phone_format;
+
+		if ( ! empty( $mask ) && ! empty( $value ) && 'smart' !== $phone_format ) {
+
+			$required = isset( $single_form_field->general_setting->required ) ?
+			ur_string_to_bool( $single_form_field->general_setting->required ) :
+			false;
+
+			// CASE: Field not filled by user and mask is submitted as field value.
+			if ( str_replace( '9', '_', $mask ) === $value ) {
+				if ( $required ) {
+					add_filter(
+						$filter_hook,
+						function ( $msg ) use ( $field_label ) {
+							/* translators: %1$s - Field Label */
+							return sprintf( __( '%1$s is a required field.', 'user-registration' ), "<strong>$field_label</strong>" );
+						}
+					);
+					return;
+				} else {
+					return;
 				}
+			}
+
+			// Match the value against the predefined mask.
+			$mask_regex = str_replace(
+				array( '9', '(', ')', '+' ),
+				array( '\d', '\(', '\)', '\+' ),
+				$mask
 			);
+			$mask_regex = '/^' . $mask_regex . '$/';
+
+			if ( 0 === preg_match( $mask_regex, $value ) ) {
+				add_filter(
+					$filter_hook,
+					function ( $msg ) use ( $field_label ) {
+						/* translators: %1$s - Field Label */
+						return sprintf( __( 'Please provide a valid value for %1$s', 'user-registration-advanced-fields' ), "<strong>$field_label</strong>." );
+					}
+				);
+			}
 		}
 	}
 }

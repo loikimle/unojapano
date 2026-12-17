@@ -2,10 +2,14 @@
 
 namespace WP_Statistics\Service;
 
+if (!defined('ABSPATH')) exit; // Exit if accessed directly
+
+use Exception;
 use WP_STATISTICS\Menus;
 use WP_Statistics\Components\AssetNameObfuscator;
 use WP_Statistics\Globals\Context;
 use WP_Statistics\Service\Admin\LicenseManagement\LicenseHelper;
+use WP_Statistics\Service\Admin\LicenseManagement\UpsellLink;
 
 class HooksManager
 {
@@ -41,10 +45,15 @@ class HooksManager
             }
 
             if (method_exists($class, 'getCurrentViewClass')) {
-                $view = $class->getCurrentViewClass();
+                try {
+                    $view = $class->getCurrentViewClass();
 
-                if (method_exists($view, 'getCurrentTab')) {
-                    $wpsPage['tab'] = $view->getCurrentTab();
+                    if (method_exists($view, 'getCurrentTab')) {
+                        $wpsPage['tab'] = $view->getCurrentTab();
+                    }
+                } catch (Exception $e) {
+                    // View is built only to populate page context; never let its constructor fatal the admin.
+                    \WP_Statistics::log($e->getMessage(), 'error');
                 }
             }
 
@@ -68,8 +77,9 @@ class HooksManager
             '<a target="_blank" href="https://wp-statistics.com/documentation/?utm_source=wp-statistics&utm_medium=link&utm_campaign=plugins">' . esc_html__('Docs', 'wp-statistics') . '</a>',
         ];
 
-        if (!$isPremium) {
-            $premiumLink = '<a class="wps-premium-link-btn" target="_blank" href="https://wp-statistics.com/pricing/?utm_source=wp-statistics&utm_medium=link&utm_campaign=plugins">' . esc_html__('Get Premium', 'wp-statistics') . '</a>';
+        // Not under white label (or a hidden Add-ons menu).
+        if (!$isPremium && !LicenseHelper::areAddonPromptsHidden()) {
+            $premiumLink = '<a class="wps-premium-link-btn" target="_blank" rel="noopener" href="' . esc_url(UpsellLink::pricing('plugins-list')) . '">' . esc_html__('Upgrade to Premium', 'wp-statistics') . '</a>';
             array_unshift($customLinks, $premiumLink);
         }
 
@@ -102,9 +112,10 @@ class HooksManager
         $assetNameObfuscator = new AssetNameObfuscator();
         $dynamicAssetKey     = $assetNameObfuscator->getDynamicAssetKey();
 
-        if (isset($_GET[$dynamicAssetKey])) {
-            $asset = sanitize_text_field($_GET[$dynamicAssetKey]);
-            $assetNameObfuscator->serveAssetByHash($asset);
+        if (isset($_GET[$dynamicAssetKey]) && is_string($_GET[$dynamicAssetKey])) {
+            $asset   = sanitize_text_field(wp_unslash($_GET[$dynamicAssetKey]));
+            $version = isset($_GET['ver']) && is_string($_GET['ver']) ? sanitize_text_field(wp_unslash($_GET['ver'])) : '';
+            $assetNameObfuscator->serveAssetByHash($asset, $version);
         }
     }
 }

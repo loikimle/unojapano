@@ -6,7 +6,6 @@ use WP_Statistics\Components\DateTime;
 use WP_Statistics\Utils\Query;
 use WP_STATISTICS\Helper;
 use WP_Statistics\Utils\Url;
-use WP_Statistics\Utils\Request;
 
 class HistoricalModel
 {
@@ -77,10 +76,15 @@ class HistoricalModel
 
         $args = wp_parse_args($args, $defaults);
 
+        // A single URL report passes its URI as `query_param`
+        if (empty($args['uri']) && !empty($args['query_param']) && is_string($args['query_param'])) {
+            $args['uri'] = $args['query_param'];
+        }
+
         $args['resource_id'] = $this->getResourceId($args);
         $args['uri']         = $this->getResourceUri($args);
 
-        if (!empty($args['uri']) && !empty($args['resource_id'])) {
+        if (!empty($args['uri'])) {
             $args['category'] = 'uri';
         }
 
@@ -96,6 +100,7 @@ class HistoricalModel
      * @type int $post_id Optional. Post ID to retrieve.
      * @type int $term Optional. Term ID to retrieve.
      * @type int $author_id Optional. Author ID to retrieve.
+     * @type int $resource_id Optional. Resource (post/page/CPT) ID to retrieve; alias of $post_id used by Content Analytics.
      * }
      *
      * @return int|null The ID of the first found resource, or null if no resource ID specified
@@ -119,6 +124,19 @@ class HistoricalModel
         if (!empty($args['author_id'])) {
             $this->resourceId = $args['author_id'];
             $this->type       = 'author';
+
+            return $this->resourceId;
+        }
+
+        // Content Analytics (and ViewsModel::countViews) map `post_id` to
+        // `resource_id`, so a single post/page/CPT arrives here as
+        // `resource_id` with no `post_id`. Without this branch getResourceId()
+        // returns null, the page_id/uri filters in getViews() drop out, and
+        // the query collapses to `category = 'visits'` - adding the site-wide
+        // historical baseline to every resource's total. (#15137)
+        if (!empty($args['resource_id'])) {
+            $this->resourceId = $args['resource_id'];
+            $this->type       = 'post';
 
             return $this->resourceId;
         }
@@ -232,6 +250,79 @@ class HistoricalModel
     }
 
     /**
+     * Returns the historical views of several posts at once, the same numbers getViews() gives for each post.
+     *
+     * A post with a URI matches its `uri` row; a post without one falls back to its `visits` rows,
+     * exactly like getViews(). One query per 500 posts (plus one for posts without a URI, if any).
+     *
+     * @param int[] $postIds
+     * @param array $uris Optional map of post ID => relative URI. Missing entries use the post's own path.
+     * @return array<int, int> Map of post ID => historical views (only posts with views are listed).
+     */
+    public function getViewsByPosts($postIds, $uris = [])
+    {
+        $postIds = \WP_Statistics\Abstracts\BaseModel::sanitizeIds($postIds);
+        $totals  = [];
+
+        if (empty($postIds)) {
+            return $totals;
+        }
+
+        $byUri      = [];
+        $withoutUri = [];
+
+        foreach ($postIds as $postId) {
+            $args = ['post_id' => $postId, 'uri' => isset($uris[$postId]) ? $uris[$postId] : ''];
+
+            $this->getResourceId($args);
+            $uri = $this->getResourceUri($args);
+
+            if (empty($uri)) {
+                $withoutUri[] = $postId;
+            } else {
+                // The `uri` column compares without case, so match the same way.
+                $byUri[$postId] = $uri;
+            }
+        }
+
+        foreach (array_chunk($byUri, \WP_Statistics\Abstracts\BaseModel::BATCH_SIZE, true) as $chunk) {
+            $rows = Query::select(['page_id', 'uri', 'SUM(`value`) AS `views`'])
+                ->from('historical')
+                ->where('category', '=', 'uri')
+                ->where('page_id', 'IN', array_keys($chunk))
+                ->where('uri', 'IN', array_values($chunk))
+                ->groupBy(['page_id', 'uri'])
+                ->getAll();
+
+            $found = [];
+            foreach ((array)$rows as $row) {
+                $found[intval($row->page_id)][strtolower($row->uri)] = intval($row->views);
+            }
+
+            foreach ($chunk as $postId => $uri) {
+                if (isset($found[$postId][strtolower($uri)])) {
+                    $totals[$postId] = $found[$postId][strtolower($uri)];
+                }
+            }
+        }
+
+        foreach (array_chunk($withoutUri, \WP_Statistics\Abstracts\BaseModel::BATCH_SIZE) as $chunk) {
+            $rows = Query::select(['page_id', 'SUM(`value`) AS `views`'])
+                ->from('historical')
+                ->where('category', '=', 'visits')
+                ->where('page_id', 'IN', $chunk)
+                ->groupBy('page_id')
+                ->getAll();
+
+            foreach ((array)$rows as $row) {
+                $totals[intval($row->page_id)] = intval($row->views);
+            }
+        }
+
+        return $totals;
+    }
+
+    /**
      * Determines whether the given date range represents an "All Time" range for a specific post.
      *
      * @param array $args
@@ -241,8 +332,8 @@ class HistoricalModel
     public function isPostInAllTimeRange($args)
     {
         $id  = $args['resource_id'] ?? $args['post_id'] ?? null;
-        $uri = Request::get('uri', '', 'raw');
-        
+        $uri = !empty($args['uri']) ? $args['uri'] : ($args['query_param'] ?? null);
+
         if (empty($id) && empty($uri)) {
             return false;
         }

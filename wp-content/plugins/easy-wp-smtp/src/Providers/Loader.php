@@ -2,8 +2,8 @@
 
 namespace EasyWPSMTP\Providers;
 
+use EasyWPSMTP\Admin\DebugEvents\DebugEvents;
 use EasyWPSMTP\ConnectionInterface;
-use EasyWPSMTP\Debug;
 use EasyWPSMTP\MailCatcherInterface;
 
 /**
@@ -22,8 +22,9 @@ class Loader {
 	 */
 	protected $providers = [
 		'sendlayer'    => 'EasyWPSMTP\Providers\Sendlayer\\',
-		'amazonses'    => 'EasyWPSMTP\Providers\AmazonSES\\',
+		'smtpcom'      => 'EasyWPSMTP\Providers\SMTPcom\\',
 		'sendinblue'   => 'EasyWPSMTP\Providers\Sendinblue\\',
+		'amazonses'    => 'EasyWPSMTP\Providers\AmazonSES\\',
 		'elasticemail' => 'EasyWPSMTP\Providers\ElasticEmail\\',
 		'gmail'        => 'EasyWPSMTP\Providers\Gmail\\',
 		'mailgun'      => 'EasyWPSMTP\Providers\Mailgun\\',
@@ -34,7 +35,6 @@ class Loader {
 		'postmark'     => 'EasyWPSMTP\Providers\Postmark\\',
 		'resend'       => 'EasyWPSMTP\Providers\Resend\\',
 		'sendgrid'     => 'EasyWPSMTP\Providers\Sendgrid\\',
-		'smtpcom'      => 'EasyWPSMTP\Providers\SMTPcom\\',
 		'smtp2go'      => 'EasyWPSMTP\Providers\SMTP2GO\\',
 		'sparkpost'    => 'EasyWPSMTP\Providers\SparkPost\\',
 		'zoho'         => 'EasyWPSMTP\Providers\Zoho\\',
@@ -161,11 +161,10 @@ class Loader {
 	 *
 	 * @param string $provider
 	 * @param string $request
-	 * @param array  $args Entity instantiation arguments.
+	 * @param array  $args     Entity instantiation arguments.
 	 *
 	 * @return OptionsAbstract|MailerAbstract|AuthAbstract|null
-	 * @uses  \ReflectionClass
-	 *
+	 * @uses  ReflectionClass
 	 */
 	protected function get_entity( $provider, $request, $args = [] ) {
 
@@ -186,7 +185,7 @@ class Loader {
 				$entity = new $class( ...$args );
 			}
 		} catch ( \Exception $e ) {
-			Debug::set( "There was a problem while retrieving {$request} for {$provider}: {$e->getMessage()}" );
+			DebugEvents::add( "There was a problem while retrieving {$request} for {$provider}: {$e->getMessage()}" );
 			$entity = null;
 		}
 

@@ -17,17 +17,36 @@ use WP_Statistics\Service\Admin\MarketingCampaign\MarketingCampaignFactory;
 $userOnline              = new \WP_STATISTICS\UserOnline();
 $isPremium               = LicenseHelper::isPremiumLicenseAvailable() ? true : false;
 $hasUpdatedNotifications = NotificationFactory::hasUpdatedNotifications();
+$bellBadge               = NotificationFactory::getBellBadge();
 $displayNotifications    = WP_STATISTICS\Option::get('display_notifications') ? true : false;
 $promoBanner             = MarketingCampaignFactory::getLatestMarketingCampaignByType('promo_banner');
 $manageCap               = User::ExistCapability(Option::get('manage_capability', 'manage_options'));
 $hasManageCap            = $manageCap && current_user_can($manageCap);
+// Upsells (upgrade button) only for people who can act on them, and never under white label.
+$showUpgrade             = $hasManageCap && !LicenseHelper::areAddonPromptsHidden() && apply_filters('wp_statistics_enable_upgrade_to_bundle', true);
+
+// The desktop menu and the mobile menu show the same links, so they are defined once here.
+// White label: no Add-ons link and no PREMIUM badge (a custom logo from the filter below still wins).
+$promptsHidden   = LicenseHelper::areAddonPromptsHidden();
+$showBadge       = $isPremium && !$promptsHidden;
+// The Add-ons link follows the sidebar entry (LicenseHelper::getAddonsMenuState()): same label, number only when something needs fixing.
+$addonsState     = LicenseHelper::getAddonsMenuState();
+$showAddonsLink  = $hasManageCap && $addonsState['visible'] && apply_filters('wp_statistics_enable_header_addons_menu', true);
+$quickAccessMenu = [
+    ['slug' => 'wps_pages_page', 'link_text' => __('Top Pages', 'wp-statistics'), 'icon_class' => 'top-pages'],
+    ['slug' => 'wps_content-analytics_page', 'link_text' => __('Content Analytics', 'wp-statistics'), 'icon_class' => 'content-analytics'],
+    ['slug' => 'wps_author-analytics_page', 'link_text' => __('Author Analytics', 'wp-statistics'), 'icon_class' => 'author-analytics'],
+];
+$addonsLink      = $showAddonsLink
+    ? Admin_Template::get_template('layout/partials/menu-link', ['slug' => 'wps_plugins_page', 'link_text' => $addonsState['label'], 'icon_class' => 'addons', 'badge_count' => $addonsState['count'] > 0 ? $addonsState['count'] : null], true)
+    : '';
 
 ?>
 
     <div class="wps-adminHeader <?php echo $isPremium ? 'wps-adminHeader__premium' : '' ?>">
         <div class="wps-adminHeader__logo--container">
-            <img class="wps-adminHeader__logo <?php echo $isPremium ? 'wps-adminHeader__logo--premium' : '' ?>" aria-label="VeronaLabs logo" alt="VeronaLabs logo"
-                 src="<?php echo esc_url(apply_filters('wp_statistics_header_url', WP_STATISTICS_URL . 'assets/images/' . ($isPremium ? 'wp-statistics-premium.svg' : 'white-header-logo.svg'))); ?>"/>
+            <img class="wps-adminHeader__logo <?php echo $showBadge ? 'wps-adminHeader__logo--premium' : '' ?>" aria-label="VeronaLabs logo" alt="VeronaLabs logo"
+                 src="<?php echo esc_url(apply_filters('wp_statistics_header_url', WP_STATISTICS_URL . 'assets/images/' . ($showBadge ? 'wp-statistics-premium.svg' : 'white-header-logo.svg'))); ?>"/>
         </div>
         <div class="wps-adminHeader__menu">
             <?php
@@ -35,43 +54,25 @@ $hasManageCap            = $manageCap && current_user_can($manageCap);
             if ($userOnline::active()) {
                 echo Admin_Template::get_template('layout/partials/menu-link', ['slug' => 'wps_visitors_page&tab=online', 'link_text' => __('Online Visitors', 'wp-statistics'), 'icon_class' => 'online-users', 'badge_count' => wp_statistics_useronline()], true);
             }
-            if (!$isPremium && apply_filters('wp_statistics_enable_header_addons_menu', true)) {
-                echo Admin_Template::get_template('layout/partials/menu-link', ['slug' => 'wps_plugins_page', 'link_text' => __('Add-ons', 'wp-statistics'), 'icon_class' => 'addons', 'badge_count' => null], true);
-            }
+            echo $addonsLink;
             if ($isPremium) {
                 echo Admin_Template::get_template('layout/partials/menu-link', [
                     'slug'        => '',
                     'link_text'   => __('Quick Access', 'wp-statistics'),
                     'icon_class'  => 'quick-access',
                     'badge_count' => null,
-                    'sub_menu'    => [
-                        [
-                            'slug'       => 'wps_pages_page',
-                            'link_text'  => __('Top Pages', 'wp-statistics'),
-                            'icon_class' => 'top-pages'
-                        ],
-                        [
-                            'slug'       => 'wps_content-analytics_page',
-                            'link_text'  => __('Content Analytics', 'wp-statistics'),
-                            'icon_class' => 'content-analytics'
-                        ],
-                        [
-                            'slug'       => 'wps_author-analytics_page',
-                            'link_text'  => __('Author Analytics', 'wp-statistics'),
-                            'icon_class' => 'author-analytics'
-                        ]
-                    ]
+                    'sub_menu'    => $quickAccessMenu
                 ], true);
             }
 
             ?>
         </div>
         <div class="wps-adminHeader__side">
-            <?php if (apply_filters('wp_statistics_enable_upgrade_to_bundle', true)) : ?>
+            <?php if ($showUpgrade) : ?>
                 <?php echo LicenseHelper::renderLicenseStatusLink($isPremium, $promoBanner); ?>
             <?php endif; ?>
 
-            <?php if (Option::get('privacy_audit')) : ?>
+            <?php if (Option::get('privacy_audit') && $hasManageCap) : ?>
                 <?php
                 $privacyAuditData   = new PrivacyAuditDataProvider();
                 $privacyAuditStatus = $privacyAuditData->getComplianceStatus();
@@ -91,7 +92,7 @@ $hasManageCap            = $manageCap && current_user_can($manageCap);
 
             <?php if ($displayNotifications): ?>
 
-                <a href="#" title="<?php esc_html_e('Notifications', 'wp-statistics'); ?>" class="wps-notifications js-wps-open-notification <?php echo $hasUpdatedNotifications ? esc_attr('wps-notifications--has-items') : ''; ?>"></a>
+                <a href="#" title="<?php esc_html_e('Notifications', 'wp-statistics'); ?>" class="wps-notifications js-wps-open-notification <?php echo $hasUpdatedNotifications ? esc_attr('wps-notifications--has-items') : ''; ?><?php echo $bellBadge ? esc_attr(' wps-notifications--has-badge') . ($bellBadge['urgent'] ? esc_attr(' wps-notifications--urgent') : '') : ''; ?>"<?php if ($bellBadge) : ?> data-badge="<?php echo esc_attr($bellBadge['text']); ?>"<?php endif; ?>></a>
             <?php endif; ?>
             <div class="wps-adminHeader__mobileMenu">
                 <input type="checkbox" id="wps-menu-toggle" class="hamburger-menu">
@@ -105,13 +106,11 @@ $hasManageCap            = $manageCap && current_user_can($manageCap);
                 </label>
                 <div class="wps-mobileMenuContent">
                     <?php
-                    if (!$isPremium && apply_filters('wp_statistics_enable_header_addons_menu', true)) {
-                        echo Admin_Template::get_template('layout/partials/menu-link', ['slug' => 'wps_plugins_page', 'link_text' => __('Add-ons', 'wp-statistics'), 'icon_class' => 'addons', 'badge_count' => null], true);
-                    }
+                    echo $addonsLink;
                     if ($isPremium) {
-                        echo Admin_Template::get_template('layout/partials/menu-link', ['slug' => 'wps_pages_page', 'link_text' => __('Top Pages', 'wp-statistics'), 'icon_class' => 'top-pages', 'badge_count' => null], true);
-                        echo Admin_Template::get_template('layout/partials/menu-link', ['slug' => 'wps_content-analytics_page', 'link_text' => __('Content Analytics', 'wp-statistics'), 'icon_class' => 'content-analytics', 'badge_count' => null], true);
-                        echo Admin_Template::get_template('layout/partials/menu-link', ['slug' => 'wps_author-analytics_page', 'link_text' => __('Author Analytics', 'wp-statistics'), 'icon_class' => 'author-analytics', 'badge_count' => null], true);
+                        foreach ($quickAccessMenu as $quickLink) {
+                            echo Admin_Template::get_template('layout/partials/menu-link', $quickLink + ['badge_count' => null], true);
+                        }
                     }
                     if ($hasManageCap) {
                         echo Admin_Template::get_template('layout/partials/menu-link', ['slug' => 'wps_settings_page', 'link_text' => __('Settings', 'wp-statistics'), 'icon_class' => 'settings', 'badge_count' => null], true);
@@ -133,7 +132,7 @@ $hasManageCap            = $manageCap && current_user_can($manageCap);
                         </div>
                     <?php }
 
-                    if (apply_filters('wp_statistics_enable_upgrade_to_bundle', true)) {
+                    if ($showUpgrade) {
                         echo '<div class="wps-bundle">' . LicenseHelper::renderLicenseStatusLink($isPremium, $promoBanner, true) . '</div>';
                     }
                     ?>

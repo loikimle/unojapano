@@ -8,6 +8,9 @@ use WP_Statistics\Service\Admin\Metabox\MetaboxDataProvider;
 use WP_STATISTICS\User;
 use WP_Statistics\Utils\Request;
 
+/**
+ * Base class for the dashboard metaboxes of WP Statistics.
+ */
 abstract class BaseMetabox
 {
     protected $key;
@@ -17,6 +20,11 @@ abstract class BaseMetabox
     protected $dismissible = false;
     protected $dataProvider;
 
+    /**
+     * Creates the metabox and its data provider.
+     *
+     * @return void
+     */
     public function __construct()
     {
         $this->dataProvider = new MetaboxDataProvider();
@@ -220,6 +228,12 @@ abstract class BaseMetabox
             throw new \Exception('Invalid nonce.');
         }
 
+        if (!User::Access('read')) {
+            wp_send_json_error([
+                'message' => esc_html__('Unauthorized.', 'wp-statistics')
+            ], 403);
+        }
+
         $this->storeFilters();
 
         $response = [
@@ -243,8 +257,7 @@ abstract class BaseMetabox
      */
     public function register()
     {
-        $userCapability = Option::get('read_capability');
-        $screens        = $this->getScreen();
+        $screens = $this->getScreen();
 
         // If the dashboard widgets are disabled, remove them from the screens
         if (Option::get('disable_dashboard') && in_array('dashboard', $screens)) {
@@ -252,7 +265,7 @@ abstract class BaseMetabox
         }
 
         // Return early if the user doesn't have the capability to view the stats
-        if ($userCapability && !current_user_can($userCapability)) {
+        if (!User::Access('read')) {
             return;
         }
 

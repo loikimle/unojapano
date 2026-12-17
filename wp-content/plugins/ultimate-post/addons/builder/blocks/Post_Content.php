@@ -21,7 +21,6 @@ class Post_Content {
 			'hideDesktop'    => false,
 			'hideTablet'     => false,
 			'hideMobile'     => false,
-			'advanceCss'     => '',
 		);
 	}
 
@@ -44,7 +43,7 @@ class Post_Content {
 		$post_content   = get_the_content();
 		$post_type      = get_post_type();
 		if ( $post_type != 'ultp_builder' && $post_type != 'revision' && $post_type != 'premade' ) { // premade used for ultp.wpxpo.com
-			$post_content = apply_filters( 'the_content', $post_content );
+			$post_content = apply_filters( 'the_content', $post_content ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core hook.
 			$post_content = str_replace( ']]>', ']]&gt;', $post_content );
 		}
 		if ( $post_content ) {
@@ -63,10 +62,11 @@ class Post_Content {
 				)
 			);
 
-			$wrapper_before      .= '<div ' . ( $attr['advanceId'] ? 'id="' . $attr['advanceId'] . '" ' : '' ) . ' class="wp-block-ultimate-post-' . $block_name . ' ultp-block-' . $attr['blockId'] . ( $attr['className'] ? ' ' . $attr['className'] : '' ) . '' . ( $attr['align'] ? ' align' . $attr['align'] : '' ) . '">';
+			$wrapper_before      .= '<div ' . ( $attr['advanceId'] ? 'id="' . esc_attr( $attr['advanceId'] ) . '" ' : '' ) . ' class="wp-block-ultimate-post-' . esc_attr( $block_name ) . ' ultp-block-' . esc_attr( $attr['blockId'] ) . ( $attr['className'] ? ' ' . esc_attr( $attr['className'] ) : '' ) . '' . ( $attr['align'] ? ' align' . esc_attr( $attr['align'] ) : '' ) . '">';
 				$wrapper_before  .= '<div class="ultp-block-wrapper">';
-					$content     .= '<div class="ultp-builder-content" data-postid="' . $post_id . '">';
-						$content .= $post_content;
+					$content     .= '<div class="ultp-builder-content" data-postid="' . esc_attr( $post_id ) . '">';
+						// The post's rendered content (the_content), filtered by wp_kses().
+						$content .= wp_kses( $post_content, ultimate_post()->rendered_content_allowed_html() );
 					$content     .= '</div>';
 				$wrapper_after   .= '</div>';
 			$wrapper_after       .= '</div>';

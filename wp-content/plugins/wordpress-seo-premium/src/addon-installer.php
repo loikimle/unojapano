@@ -3,6 +3,14 @@
 namespace Yoast\WP\SEO\Premium;
 
 use Exception;
+use Plugin_Upgrader;
+use stdClass;
+use WP_Automatic_Updater;
+use WP_Error;
+use WP_Upgrader_Skin;
+use WPSEO_Capability_Manager_Factory;
+use WPSEO_Options;
+use WPSEO_Premium_Option;
 
 /**
  * Class responsible for performing the premium as an addon installer.
@@ -12,12 +20,51 @@ class Addon_Installer {
 	/**
 	 * The option key for tracking the status of the installer.
 	 */
-	const OPTION_KEY = 'yoast_premium_as_an_addon_installer';
+	public const OPTION_KEY = 'yoast_premium_as_an_addon_installer';
+
+	/**
+	 * The transient key used to prevent concurrent installs.
+	 */
+	private const LOCK_KEY = 'yoast_premium_addon_install_lock';
+
+	/**
+	 * The lock time-to-live in seconds.
+	 */
+	private const LOCK_TTL = 300; // 5 minutes.
+
+	/**
+	 * The transient key used to back off after a failed install attempt.
+	 */
+	private const COOLDOWN_KEY = 'yoast_premium_addon_install_cooldown';
+
+	/**
+	 * The cooldown time-to-live in seconds.
+	 */
+	private const COOLDOWN_TTL = 86_400; // 24 hours.
 
 	/**
 	 * The minimum Yoast SEO version required.
 	 */
-	const MINIMUM_YOAST_SEO_VERSION = '19.2';
+	public const MINIMUM_YOAST_SEO_VERSION = '29.1';
+
+	/**
+	 * The trunk download URL for Yoast SEO.
+	 */
+	public const TRUNK_URL = 'https://downloads.wordpress.org/plugin/wordpress-seo.zip';
+
+	/**
+	 * The filter callback for injecting the update transient.
+	 *
+	 * @var array<int, object|string>|null
+	 */
+	private $update_transient_filter = null;
+
+	/**
+	 * The URL to inject into the update transient filter.
+	 *
+	 * @var string|null
+	 */
+	private $update_transient_url = null;
 
 	/**
 	 * The base directory for the installer.
@@ -58,13 +105,12 @@ class Addon_Installer {
 
 	/**
 	 * Performs the installer if it hasn't been done yet.
-	 * Otherwise attempts to load Yoast SEO from the vendor directory.
 	 *
 	 * A notice will be shown in the admin if the installer failed.
 	 *
 	 * @return void
 	 */
-	public function install_or_load_yoast_seo_from_vendor_directory() {
+	public function install_yoast_seo_from_repository() {
 		\add_action( 'admin_notices', [ $this, 'show_install_yoast_seo_notification' ] );
 		\add_action( 'network_admin_notices', [ $this, 'show_install_yoast_seo_notification' ] );
 		\add_action( 'plugins_loaded', [ $this, 'validate_installation_status' ] );
@@ -72,7 +118,8 @@ class Addon_Installer {
 			try {
 				$this->install();
 			} catch ( Exception $e ) {
-				$this->load_yoast_seo_from_vendor_directory();
+				// Auto installation failed, the notice will be displayed.
+				return;
 			}
 		}
 		elseif ( $this->get_status() === 'started' ) {
@@ -81,10 +128,34 @@ class Addon_Installer {
 			if ( \is_plugin_active( $this->yoast_seo_file ) ) {
 				// Yoast SEO is active so mark installation as successful.
 				\update_option( self::OPTION_KEY, 'completed', true );
-				return;
+				// Enable tracking.
+				if ( \class_exists( WPSEO_Options::class ) ) {
+					WPSEO_Premium_Option::register_option();
+					if ( WPSEO_Options::get( 'toggled_tracking' ) !== true ) {
+						WPSEO_Options::set( 'tracking', true );
+					}
+					WPSEO_Options::set( 'should_redirect_after_install', true );
+				}
+
+				if ( \class_exists( WPSEO_Capability_Manager_Factory::class ) ) {
+					\do_action( 'wpseo_register_capabilities_premium' );
+					WPSEO_Capability_Manager_Factory::get( 'premium' )->add();
+				}
 			}
-			$this->load_yoast_seo_from_vendor_directory();
 		}
+	}
+
+	/**
+	 * Performs the installer if it hasn't been done yet.
+	 * Otherwise attempts to load Yoast SEO from the vendor directory.
+	 *
+	 * @deprecated 21.9
+	 * @codeCoverageIgnore
+	 *
+	 * @return void
+	 */
+	public function install_or_load_yoast_seo_from_vendor_directory() {
+		\_deprecated_function( __METHOD__, 'Yoast SEO Premium 21.9' );
 	}
 
 	/**
@@ -107,20 +178,29 @@ class Addon_Installer {
 		}
 
 		echo (
-			'<div class="error">'
-				. '<p>'
+			'<div class="error yoast-migrated-notice">'
+				. '<h4 class="yoast-notice-migrated-header">'
 					. \sprintf(
-						/* translators: %1$s: Yoast SEO, %2$s: The minimum Yoast SEO version required, %3$s: Yoast SEO Premium. */
-						\esc_html__( '%1$s %2$s must be installed and activated in order to use %3$s.', 'wordpress-seo-premium' ),
+						/* translators: %1$s: Yoast SEO */
+						\esc_html__( 'Install latest %1$s', 'wordpress-seo-premium' ),
 						'Yoast SEO',
-						\esc_html( self::MINIMUM_YOAST_SEO_VERSION ),
-						'Yoast SEO Premium'
 					)
-				. '</p>'
-				. '<p>'
-					// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output is escaped above.
-					. $action
-				. '</p>'
+				. '</h4>'
+				. '<div class="notice-yoast-content">'
+					. '<p>'
+						. \sprintf(
+							/* translators: %1$s: Yoast SEO, %2$s: The minimum Yoast SEO version required, %3$s: Yoast SEO Premium. */
+							\esc_html__( '%1$s %2$s must be installed and activated in order to use %3$s.', 'wordpress-seo-premium' ),
+							'Yoast SEO',
+							\esc_html( self::MINIMUM_YOAST_SEO_VERSION ),
+							'Yoast SEO Premium',
+						)
+					. '</p>'
+					. '<p>'
+						// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output is escaped above.
+						. $action
+					. '</p>'
+				. '</div>'
 			. '</div>'
 		);
 	}
@@ -128,7 +208,7 @@ class Addon_Installer {
 	/**
 	 * Returns the notification action to display.
 	 *
-	 * @return false|string The notification action or false if no action should be taken.
+	 * @return string|false The notification action or false if no action should be taken.
 	 */
 	protected function get_notification_action() {
 		$minimum_version_met = \version_compare( $this->yoast_seo_version, self::MINIMUM_YOAST_SEO_VERSION . '-RC0', '>=' );
@@ -179,7 +259,7 @@ class Addon_Installer {
 				\esc_html( $button_content ),
 				'Yoast SEO',
 				'<a class="button" href="' . \esc_url( $url ) . '">',
-				'</a>'
+				'</a>',
 			);
 		}
 
@@ -194,7 +274,7 @@ class Addon_Installer {
 		return \sprintf(
 			\esc_html( $message ),
 			'Yoast SEO',
-			\esc_html( self::MINIMUM_YOAST_SEO_VERSION )
+			\esc_html( self::MINIMUM_YOAST_SEO_VERSION ),
 		);
 	}
 
@@ -215,9 +295,6 @@ class Addon_Installer {
 	public function validate_installation_status() {
 		if ( ! self::is_yoast_seo_up_to_date() ) {
 			\delete_option( self::OPTION_KEY );
-			if ( ! \defined( 'WPSEO_VERSION' ) ) {
-				$this->load_yoast_seo_from_vendor_directory();
-			}
 		}
 	}
 
@@ -227,9 +304,9 @@ class Addon_Installer {
 	 * This uses a separate option from our options framework as it needs to be available
 	 * before Yoast SEO has been loaded.
 	 *
-	 * @return false|string false if the installer hasn't been started.
+	 * @return string|false false if the installer hasn't been started.
 	 *                      "started" if it has but hasn't completed.
-	 *                       "completed" if it has been completed.
+	 *                      "completed" if it has been completed.
 	 */
 	protected function get_status() {
 		return \get_option( self::OPTION_KEY );
@@ -246,39 +323,242 @@ class Addon_Installer {
 		if ( $this->get_status() ) {
 			return;
 		}
-		// Mark the installer as having been started but not completed.
-		\update_option( self::OPTION_KEY, 'started', true );
 
-		require_once \ABSPATH . 'wp-admin/includes/plugin.php';
-
-		$this->detect_yoast_seo();
-		// Either the plugin is not installed or is installed and too old.
-		if ( \version_compare( $this->yoast_seo_version, self::MINIMUM_YOAST_SEO_VERSION . '-RC0', '<' ) ) {
-			$this->ensure_vendor_directory_exists();
-			$this->clean_target_directory();
-			$this->move_vendor_directory();
-			// We just moved a new file to the plugins directory so clear the plugins cache.
-			\wp_cache_delete( 'plugins', 'plugins' );
-			// If for some weird reason the plugin file was previously renamed make sure we use the actual filename.
-			$this->yoast_seo_file = \dirname( $this->yoast_seo_file ) . '/wp-seo.php';
+		// Back off if a recent install attempt failed.
+		if ( \get_transient( self::COOLDOWN_KEY ) ) {
+			return;
 		}
 
-		$this->ensure_yoast_seo_is_activated();
-		$this->transfer_auto_update_settings();
-		// Mark the installer as having been completed.
-		\update_option( self::OPTION_KEY, 'completed', true );
+		// Acquire a lock to prevent concurrent installs.
+		if ( \get_transient( self::LOCK_KEY ) ) {
+			return;
+		}
+		\set_transient( self::LOCK_KEY, true, self::LOCK_TTL );
+
+		try {
+			require_once \ABSPATH . 'wp-admin/includes/plugin.php';
+
+			$this->detect_yoast_seo();
+
+			$free_is_installed = ( $this->yoast_seo_version !== '0' );
+			// Either the plugin is not installed or is installed and too old.
+			$needs_install = \version_compare( $this->yoast_seo_version, self::MINIMUM_YOAST_SEO_VERSION . '-RC0', '<' );
+
+			// Skip the automatic upgrade for a Yoast SEO copy under version control, e.g. a developer's local checkout.
+			if ( $needs_install && $free_is_installed && $this->is_version_controlled() ) {
+				\set_transient( self::COOLDOWN_KEY, true, self::COOLDOWN_TTL );
+				return;
+			}
+
+			// Mark the installer as having been started but not completed.
+			\update_option( self::OPTION_KEY, 'started', true );
+
+			if ( $needs_install ) {
+				include_once \ABSPATH . 'wp-includes/pluggable.php';
+				include_once \ABSPATH . 'wp-admin/includes/file.php';
+				include_once \ABSPATH . 'wp-admin/includes/misc.php';
+				require_once \ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
+
+				/**
+				 * Filters the trunk download URL used when the versioned Yoast SEO zip is not yet available.
+				 *
+				 * @param string $trunk_url The default trunk URL pointing to the latest Yoast SEO release on wordpress.org.
+				 */
+				$trunk_url = (string) \apply_filters( 'Yoast\WP\SEO\Premium\trunk_url', self::TRUNK_URL );
+
+				/**
+				 * Filters the versioned download URL for the minimum required Yoast SEO release.
+				 *
+				 * @param string $versioned_url The default versioned URL on wordpress.org.
+				 * @param string $version       The minimum required Yoast SEO version.
+				 */
+				$versioned_url       = (string) \apply_filters(
+					'Yoast\WP\SEO\Premium\versioned_url',
+					'https://downloads.wordpress.org/plugin/wordpress-seo.' . self::MINIMUM_YOAST_SEO_VERSION . '.zip',
+					self::MINIMUM_YOAST_SEO_VERSION,
+				);
+				$version_is_released = \wp_remote_retrieve_response_code( \wp_remote_head( $versioned_url, [ 'redirection' => 5 ] ) ) === 200;
+
+				if ( $free_is_installed ) {
+					// Upgrade via WP's update system; inject trunk URL if the version is not yet released.
+					$result = $this->perform_upgrade( ( $version_is_released ) ? null : $trunk_url );
+				}
+				else {
+					// Fresh install: use versioned URL if available, otherwise trunk.
+					$result = $this->perform_fresh_install( ( $version_is_released ) ? $versioned_url : $trunk_url );
+				}
+
+				if ( \is_wp_error( $result ) || ! $result ) {
+					\set_transient( self::COOLDOWN_KEY, true, self::COOLDOWN_TTL );
+					throw new Exception( 'Could not automatically install Yoast SEO' );
+				}
+
+				// Re-detect after install/upgrade since the plugin file path may have changed.
+				$this->detect_yoast_seo();
+			}
+
+			$this->ensure_yoast_seo_is_activated();
+			$this->transfer_auto_update_settings();
+			// Mark the installer as having been completed.
+			\update_option( self::OPTION_KEY, 'completed', true );
+		} finally {
+			\delete_transient( self::LOCK_KEY );
+		}
 	}
 
 	/**
-	 * Loads Yoast SEO from the vendor directory.
+	 * Determines whether the detected Yoast SEO copy is part of a version control checkout.
+	 *
+	 * Delegates to WordPress core's WP_Automatic_Updater::is_vcs_checkout(), the same check core
+	 * runs before it performs automatic updates.
+	 *
+	 * @return bool True when the Yoast SEO directory is under version control.
+	 */
+	protected function is_version_controlled() {
+		require_once \ABSPATH . 'wp-admin/includes/class-wp-automatic-updater.php';
+
+		$updater = new WP_Automatic_Updater();
+
+		return $updater->is_vcs_checkout( $this->yoast_seo_dir );
+	}
+
+	/**
+	 * Creates a silent upgrader skin that suppresses all output.
+	 *
+	 * The class is defined inline to avoid problems with the autoloader when extending a WP class.
+	 *
+	 * @return WP_Upgrader_Skin The silent skin instance.
+	 */
+	protected function create_silent_skin() {
+		return new class() extends WP_Upgrader_Skin {
+
+			/**
+			 * Suppresses the header.
+			 *
+			 * @return void
+			 */
+			public function header() {
+			}
+
+			/**
+			 * Suppresses the footer.
+			 *
+			 * @return void
+			 */
+			public function footer() {
+			}
+
+			/**
+			 * Suppresses the errors.
+			 *
+			 * @phpcs:disable VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable -- Flags unused params which are required via the interface. Invalid.
+			 *
+			 * @param string|WP_Error $errors Errors.
+			 *
+			 * @return void
+			 */
+			public function error( $errors ) {
+			}
+
+			/**
+			 * Suppresses the feedback.
+			 *
+			 * @phpcs:disable VariableAnalysis.CodeAnalysis.VariableAnalysis.UnusedVariable -- Flags unused params which are required via the interface. Invalid.
+			 *
+			 * @param string        $feedback Message data.
+			 * @param array<string> ...$args  Optional text replacements.
+			 *
+			 * @return void
+			 */
+			public function feedback( $feedback, ...$args ) {
+			}
+		};
+	}
+
+	/**
+	 * Performs a fresh install of Yoast SEO from the given URL.
+	 *
+	 * @param string $url The download URL.
+	 *
+	 * @return bool|WP_Error The install result.
+	 */
+	private function perform_fresh_install( string $url ) {
+		$skin     = $this->create_silent_skin();
+		$upgrader = new Plugin_Upgrader( $skin ); // nosemgrep audit.php.wp.security.arbitrary-plugin-install -- Used to pull and install Yoast SEO from the WordPress repository.
+		return $upgrader->install( $url );
+	}
+
+	/**
+	 * Performs an upgrade of an existing Yoast SEO installation.
+	 *
+	 * When a trunk URL is provided, a temporary filter is added to inject it
+	 * into the update_plugins transient so the upgrader can find the package.
+	 *
+	 * @param string|null $trunk_url Optional trunk URL for unreleased versions.
+	 *
+	 * @return bool|WP_Error The upgrade result.
+	 */
+	private function perform_upgrade( ?string $trunk_url = null ) {
+		if ( $trunk_url !== null ) {
+			$this->inject_update_transient( $trunk_url );
+		}
+
+		try {
+			$skin     = $this->create_silent_skin();
+			$upgrader = new Plugin_Upgrader( $skin ); // nosemgrep audit.php.wp.security.arbitrary-plugin-install -- Used to pull and upgrade Yoast SEO from the WordPress repository.
+			return $upgrader->upgrade( $this->yoast_seo_file );
+		} finally {
+			if ( $trunk_url !== null ) {
+				$this->remove_update_transient();
+			}
+		}
+	}
+
+	/**
+	 * Injects a download URL into the update_plugins transient via a filter.
+	 *
+	 * @param string $url The download URL to inject.
 	 *
 	 * @return void
 	 */
-	protected function load_yoast_seo_from_vendor_directory() {
-		if ( \file_exists( $this->base_dir . '/vendor/yoast/wordpress-seo/wp-seo.php' ) ) {
-			require_once $this->base_dir . '/vendor/yoast/wordpress-seo/wp-seo.php';
-			\register_activation_hook( \WPSEO_PREMIUM_FILE, 'wpseo_activate' );
-			\register_deactivation_hook( \WPSEO_PREMIUM_FILE, 'wpseo_deactivate' );
+	private function inject_update_transient( string $url ): void {
+		$this->update_transient_url    = $url;
+		$this->update_transient_filter = [ $this, 'filter_update_plugins_transient' ];
+		\add_filter( 'site_transient_update_plugins', $this->update_transient_filter );
+	}
+
+	/**
+	 * Filters the update_plugins transient to inject a download URL.
+	 *
+	 * @param object|false $transient The update_plugins transient value.
+	 *
+	 * @return object The modified transient.
+	 */
+	public function filter_update_plugins_transient( $transient ) {
+		if ( ! \is_object( $transient ) ) {
+			$transient = new stdClass();
+		}
+		if ( ! isset( $transient->response ) ) {
+			$transient->response = [];
+		}
+		$transient->response[ $this->yoast_seo_file ] = (object) [
+			'slug'    => 'wordpress-seo',
+			'plugin'  => $this->yoast_seo_file,
+			'package' => $this->update_transient_url,
+		];
+		return $transient;
+	}
+
+	/**
+	 * Removes the update_plugins transient filter if it was added.
+	 *
+	 * @return void
+	 */
+	private function remove_update_transient(): void {
+		if ( $this->update_transient_filter !== null ) {
+			\remove_filter( 'site_transient_update_plugins', $this->update_transient_filter );
+			$this->update_transient_filter = null;
+			$this->update_transient_url    = null;
 		}
 	}
 
@@ -296,83 +576,9 @@ class Addon_Installer {
 				&& isset( $plugin['Name'] ) && $plugin['Name'] === 'Yoast SEO'
 			) {
 				$this->yoast_seo_file    = $file;
-				$this->yoast_seo_version = isset( $plugin['Version'] ) ? $plugin['Version'] : '0';
+				$this->yoast_seo_version = ( $plugin['Version'] ?? '0' );
 				$this->yoast_seo_dir     = \WP_PLUGIN_DIR . '/' . \dirname( $file );
 			}
-		}
-	}
-
-	/**
-	 * Asserts the vendor directory exists.
-	 *
-	 * @return void
-	 *
-	 * @throws Exception If the required vendor directory does not exist.
-	 */
-	protected function ensure_vendor_directory_exists() {
-		// If Yoast SEO no longer exists in the vendor directory then abort.
-		if ( ! \file_exists( $this->base_dir . '/vendor/yoast/wordpress-seo/wp-seo.php' ) ) {
-			throw new Exception( 'Missing Yoast SEO in Yoast SEO Premium vendor.' );
-		}
-	}
-
-	/**
-	 * Cleans the target directory.
-	 *
-	 * @return void
-	 *
-	 * @throws Exception If the target directory could not be cleaned.
-	 */
-	protected function clean_target_directory() {
-		if ( \file_exists( \WP_PLUGIN_DIR . '/' . $this->yoast_seo_file ) ) {
-			if ( \file_exists( $this->yoast_seo_dir . '/.git' ) ) {
-				throw new Exception( 'Existing Yoast SEO installation has a .git directory, refusing to automatically install.' );
-			}
-			if ( ! $this->remove_directory( $this->yoast_seo_dir ) ) {
-				throw new Exception( 'Could not remove old Yoast SEO installation.' );
-			}
-		}
-	}
-
-	/**
-	 * Removes a directory and all it's contents.
-	 *
-	 * @param string $directory The full path to the directory.
-	 *
-	 * @return bool Whether or not the remove was succesfull.
-	 */
-	protected function remove_directory( $directory ) {
-		$items = \scandir( $directory );
-		foreach ( $items as $item ) {
-			if ( $item === '.' || $item === '..' ) {
-				continue;
-			}
-
-			$path = $directory . '/' . $item;
-			if ( \is_dir( $path ) ) {
-				if ( ! $this->remove_directory( $path ) ) {
-					return false;
-				}
-				continue;
-			}
-			if ( ! \unlink( $path ) ) {
-				return false;
-			}
-		}
-		return \rmdir( $directory );
-	}
-
-	/**
-	 * Moves the vendor directory to the target directory.
-	 *
-	 * @return void
-	 *
-	 * @throws Exception If the move failed.
-	 */
-	protected function move_vendor_directory() {
-		// phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Prevent a potential PHP warning on Windows.
-		if ( ! @\rename( $this->base_dir . '/vendor/yoast/wordpress-seo', $this->yoast_seo_dir ) ) {
-			throw new Exception( 'Could not automatically install Yoast SEO' );
 		}
 	}
 
@@ -394,7 +600,7 @@ class Addon_Installer {
 			// Activate Yoast SEO. If Yoast SEO Premium is network active then make sure Yoast SEO is as well.
 			$activation = \activate_plugin( $this->yoast_seo_file, '', $network_active );
 			if ( \is_wp_error( $activation ) ) {
-				throw new Exception( 'Could not activate Yoast SEO: ' . $activation->get_error_message() );
+				throw new Exception( \esc_html( 'Could not activate Yoast SEO: ' . $activation->get_error_message() ) );
 			}
 		}
 	}
@@ -434,11 +640,12 @@ class Addon_Installer {
 		 * though these action pages do show when upgrading themes or plugins.
 		 */
 		$actions = [ 'do-theme-upgrade', 'do-plugin-upgrade', 'do-core-upgrade', 'do-core-reinstall' ];
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Reason: We are not processing form information.
 		if ( isset( $_GET['action'] ) && \in_array( $_GET['action'], $actions, true ) ) {
 			return false;
 		}
 
-		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- Only a strpos is done in the input.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput -- Reason: We are not processing form information, only a strpos is done in the input.
 		if ( $pagenow === 'admin.php' && isset( $_GET['page'] ) && \strpos( $_GET['page'], 'wpseo' ) === 0 ) {
 			return true;
 		}

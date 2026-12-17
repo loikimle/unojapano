@@ -23,20 +23,65 @@ class TabsView extends BaseTabView
         'referrers',
         'search-engines',
         'campaigns',
-        'utm-performance'
+        'utm-performance',
+        'social-media',
+        'source-categories',
+        'google-search',
     ];
 
     public function __construct()
     {
+        parent::__construct();
+
+        $sourceChannel = Request::get('source_channel');
+
+        // Search Engines starts on free search only, so paid ads do not look like SEO growth.
+        if ($this->isTab('search-engines')) {
+            $sourceChannel = self::getSearchChannel($sourceChannel);
+        }
+
+        // Social Media too: free social first, so its total matches "Organic social" on the Overview.
+        if ($this->isTab('social-media')) {
+            $sourceChannel = self::getSocialChannel($sourceChannel);
+        }
+
         $args = [
             'referrer'       => Request::get('referrer'),
-            'source_channel' => Request::get('source_channel'),
+            'source_channel' => $sourceChannel,
             'order'          => Request::get('order', 'DESC'),
             'per_page'       => Admin_Template::$item_per_page,
             'page'           => Admin_Template::getCurrentPaged()
         ];
 
         $this->dataProvider = new ReferralsDataProvider($args);
+    }
+
+    /**
+     * Channel the Search Engines tab shows: free search by default, paid ads, or both ("all").
+     *
+     * @param string|null $requested The `source_channel` query value.
+     * @return string 'search', 'paid_search', or '' for both.
+     */
+    public static function getSearchChannel($requested)
+    {
+        if ($requested === 'paid_search') return 'paid_search';
+        if ($requested === 'all') return '';
+
+        return 'search';
+    }
+
+    /**
+     * Channel the Social Media tab shows: free social by default, paid ads, or both ("all").
+     *
+     * @param string|null $requested The `source_channel` query value.
+     * @return string 'social', 'paid_social', or '' for both.
+     */
+    public static function getSocialChannel($requested)
+    {
+        if ($requested === 'paid_social') return 'paid_social';
+        if ($requested === 'all') return '';
+
+        return 'social';
     }
 
     public function getOverviewData()
@@ -60,7 +105,11 @@ class TabsView extends BaseTabView
     {
         wp_localize_script(Admin_Assets::$prefix, 'Wp_Statistics_Referrals_Object', $this->dataProvider->getSearchEnginesChartsData());
 
-        return $this->dataProvider->getSearchEngineReferrals();
+        $data = $this->dataProvider->getSearchEngineReferrals();
+
+        $data['channel'] = self::getSearchChannel(Request::get('source_channel'));
+
+        return $data;
     }
 
     public function getSourceCategoriesData()
@@ -74,7 +123,11 @@ class TabsView extends BaseTabView
     {
         wp_localize_script(Admin_Assets::$prefix, 'Wp_Statistics_Referrals_Object', $this->dataProvider->getSocialMediaChartsData());
 
-        return $this->dataProvider->getSocialMediaReferrals();
+        $data = $this->dataProvider->getSocialMediaReferrals();
+
+        $data['channel'] = self::getSocialChannel(Request::get('source_channel'));
+
+        return $data;
     }
 
     public function render()
@@ -154,7 +207,7 @@ class TabsView extends BaseTabView
                         'title'        => esc_html__('Campaigns', 'wp-statistics'),
                         'class'        => $this->isTab('campaigns') ? 'current' : '',
                         'locked'       => true,
-                        'tooltip'      => esc_html__('To view this report, you need to have Marketing add-on.', 'wp-statistics'),
+                        'tooltip'      => esc_html__('This report needs the Marketing add-on.', 'wp-statistics'),
                         'lockedTarget' => 'wp-statistics-marketing',
                         'export'       => [ExportTypes::CSV_TABLE, ExportTypes::PDF_PAGE]
                     ],
@@ -164,7 +217,7 @@ class TabsView extends BaseTabView
                         'title'        => esc_html__('UTM Performance', 'wp-statistics'),
                         'class'        => $this->isTab('utm-performance') ? 'current' : '',
                         'locked'       => true,
-                        'tooltip'      => esc_html__('To view this report, you need to have Marketing add-on.', 'wp-statistics'),
+                        'tooltip'      => esc_html__('This report needs the Marketing add-on.', 'wp-statistics'),
                         'lockedTarget' => 'wp-statistics-marketing',
                         'export'       => [ExportTypes::CSV_TABLE, ExportTypes::PDF_PAGE]
                     ],
@@ -174,10 +227,10 @@ class TabsView extends BaseTabView
                         'title'              => esc_html__('Google Search', 'wp-statistics'),
                         'class'              => $this->isTab('google-search') ? 'current' : '',
                         'lastUpdated'        => true,
-                        'lastUpdatedTooltip' => esc_html__('We fetch data from Google Search Console once daily to keep things running smoothly without extra load. The numbers you see are based on the latest update at the time shown.', 'wp-statistics'),
+                        'lastUpdatedTooltip' => esc_html__('Search Console data updates once a day. Numbers are from the time shown.', 'wp-statistics'),
                         'locked'             => true,
                         'hidden'             => !Option::getByAddon('gsc_report', 'marketing', '1') && !Option::getByAddon('site', 'marketing'),
-                        'tooltip'            => esc_html__('To view this report, you need to have Marketing add-on.', 'wp-statistics'),
+                        'tooltip'            => esc_html__('This report needs the Marketing add-on.', 'wp-statistics'),
                         'lockedTarget'       => 'wp-statistics-marketing',
                         'export'             => [ExportTypes::PDF_PAGE]
                     ]
@@ -209,14 +262,14 @@ class TabsView extends BaseTabView
                 $args['filters'] = array_values(array_diff($args['filters'], ['source-channels']));
             }
 
-            // Add search channels filter if tab is search engines
+            // Search engines: the Free search / Paid ads / All switch above the chart replaces the channel filter
             if ($this->isTab('search-engines')) {
-                $args['filters'] = ['search-channels'];
+                $args['filters'] = [];
             }
 
-            // Add social channels filter if tab is it's social media tab
+            // Social media: the Free social / Paid ads / All switch above the chart replaces the channel filter
             if ($this->isTab('social-media')) {
-                $args['filters'] = ['social-channels'];
+                $args['filters'] = [];
             }
 
             Admin_Template::get_template(['layout/header', 'layout/tabbed-page-header'], $args);

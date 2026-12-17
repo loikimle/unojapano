@@ -1,9 +1,15 @@
 (function ($) {
 	("use strict");
-	handleTabBlock();
-	$(window).on("resize", function () {
+	const isFront = $("body.postx-admin-page").length == 0;
+
+	if (isFront && $(".wp-block-ultimate-post-tabs").length) {
 		handleTabBlock();
-	});
+		$(window).on("resize", function () {
+			if ($(".wp-block-ultimate-post-tabs").length) {
+				handleTabBlock();
+			}
+		});
+	}
 	// Tab Block Function
 	function handleTabBlock() {
 		const rootTabSelector = (element) =>
@@ -19,9 +25,13 @@
 				.first()
 				.children(".wp-block-ultimate-post-tab-item");
 
+			// Navigation at the top or bottom runs across; any other (left) runs down.
+			const isSideNav = function () {
+				return !$(this).is(".ultp-nav-top, .ultp-nav-bottom");
+			};
 			const isTabVertical =
-				tab.children().children(".ultp-nav-right").length > 0 ||
-				tab.children().children(".ultp-nav-left").length > 0;
+				tab.children().children(".ultp-tab-wrapper").filter(isSideNav)
+					.length > 0;
 
 			if (tab.parent(".wp-block-ultimate-post-tab-item").length > 0) {
 				tab.closest(".ultp-tab-content").css({ overflow: "hidden" });
@@ -36,7 +46,7 @@
 			if (
 				tab.width() < 600 &&
 				tab.data("responsive") == "accordion" &&
-				!tab.hasClass(".ultp-tab-accordion-active")
+				!tab.hasClass("ultp-tab-accordion-active")
 			) {
 				tab.addClass("ultp-tab-accordion-active");
 				tab.find(".ultp-tabs-nav-element").each(function (i) {
@@ -61,44 +71,50 @@
 					.css("display", "contents");
 			}
 
-			// initial active
-			tabContent.each(function (idx) {
-				if (
-					rootTabSelector($(this)).data("activetab") == $(this).data("tabindex")
-				) {
-					$(this).addClass("active");
-				}
-			});
+			// initial active - Clear all active states first
+			if (tabContent.filter(".active").length === 0) {
+				const activeTabIndex = tab.data("activetab");
+				tabContent.each(function () {
+					if ($(this).data("tabindex") == activeTabIndex) {
+						$(this).addClass("active");
+						tab.find(".ultp-tabs-nav-element").each(function () {
+							if ($(this).data("tabindex") == activeTabIndex) {
+								$(this).addClass("ultp-tab-active");
+							}
+						});
+					}
+				});
+			}
 
 			const tabNavContainer = tab.find(".ultp-tabs-nav-wrapper");
 			const leftArrow = tab.find(".ultp-tab-left-arrow").first();
 			const rightArrow = tab.find(".ultp-tab-right-arrow").first();
 
+			// "On Hover" tabs change on mouseenter, all others on click.
 			const tabevent =
-				tab.data("tabevent") == "autoplay" ? "click" : tab.data("tabevent");
+				tab.data("tabevent") == "mouseenter" ? "mouseenter" : "click";
 
 			let tabOverflow =
 				responsiveType == "slider" ||
-				tab.find(".ultp-tab-wrapper").hasClass("ultp-nav-left") ||
-				tab.find(".ultp-tab-wrapper").hasClass("ultp-nav-right");
+				tab.find(".ultp-tab-wrapper").filter(isSideNav).length > 0;
 
 			let navContainerSize = isTabVertical
 				? tabNavMain.height()
 				: tabNavMain.width();
 
-			let singleElementWidth = navContainerSize / tabNavMain?.children().length;
 			let navParenTContainer = isTabVertical
 				? tabNavContainer.height()
 				: tabNavContainer.width();
 
-			let shitValue = 0;
-			let SlideshitValue = singleElementWidth;
+			let shiftValue = 0;
+			// let SlideshitValue = singleElementWidth;
 
 			// on Click/Hover Element Show
-			$(".ultp-tabs-nav-element")
+			tab
+				.find(".ultp-tabs-nav-element")
 				.off(tabevent)
 				.on(tabevent, function (event) {
-					event.stopPropagation;
+					event.stopPropagation();
 
 					const navContent = $(this);
 
@@ -120,7 +136,6 @@
 						? tabNavMain.height()
 						: tabNavMain.width();
 
-					singleElementWidth = navContainerSize / tabNavMain?.children().length;
 
 					navParenTContainer = isTabVertical
 						? tabNavContainer.height()
@@ -137,7 +152,7 @@
 
 			// Left Right Arrow Slide
 			function handleTabArrowControl() {
-				if (shitValue == 0) {
+				if (shiftValue == 0) {
 					rightArrow.addClass("ultp-arrow-active");
 				}
 				rightArrow.off("click").on("click", function (event) {
@@ -156,26 +171,26 @@
 						size / $(this).siblings().find(".ultp-tabs-nav")?.children().length;
 
 					if (
-						shiftValueLimit > shitValue &&
-						shiftValueLimit - shitValue > singleWidth
+						shiftValueLimit > shiftValue &&
+						shiftValueLimit - shiftValue > singleWidth
 					) {
-						shitValue = shitValue + singleWidth;
+						shiftValue = shiftValue + singleWidth;
 					}
 
-					if (shiftValueLimit - shitValue < singleWidth + 1) {
-						shitValue = shitValue + (shiftValueLimit - shitValue);
+					if (shiftValueLimit - shiftValue < singleWidth + 1) {
+						shiftValue = shiftValue + (shiftValueLimit - shiftValue);
 						$(this).removeClass("ultp-arrow-active");
 					}
 
-					if (shitValue > 0) {
+					if (shiftValue > 0) {
 						$(this)
 							.siblings(".ultp-tab-left-arrow")
 							.addClass("ultp-arrow-active");
 					}
 
 					let transformStyle = isTabVertical
-						? `translate(0px, -${shitValue}px)`
-						: `translate(-${shitValue}px, 0px)`;
+						? `translate(0px, -${shiftValue}px)`
+						: `translate(-${shiftValue}px, 0px)`;
 
 					$(this)
 						.siblings()
@@ -183,7 +198,7 @@
 						.css({ transform: transformStyle });
 				});
 
-				leftArrow.off("click").on("click", function (event) {
+				leftArrow.off("click").on("click", function () {
 					const size = isTabVertical
 						? $(this).siblings().find(".ultp-tabs-nav").height()
 						: $(this).siblings().find(".ultp-tabs-nav").width();
@@ -191,13 +206,13 @@
 					const singleWidth =
 						size / $(this).siblings().find(".ultp-tabs-nav")?.children().length;
 
-					if (shitValue > singleWidth) {
-						shitValue = shitValue - singleWidth;
+					if (shiftValue > singleWidth) {
+						shiftValue = shiftValue - singleWidth;
 					} else {
-						shitValue = 0;
+						shiftValue = 0;
 					}
 
-					if (shitValue > 0) {
+					if (shiftValue > 0) {
 						$(this)
 							.siblings(".ultp-tab-right-arrow")
 							.addClass("ultp-arrow-active");
@@ -206,8 +221,8 @@
 					}
 
 					let transformStyle = isTabVertical
-						? `translate(0px, -${shitValue}px)`
-						: `translate(-${shitValue}px, 0px)`;
+						? `translate(0px, -${shiftValue}px)`
+						: `translate(-${shiftValue}px, 0px)`;
 
 					$(this)
 						.siblings()
@@ -216,104 +231,22 @@
 				});
 			}
 
-			// Auto Play function
-			function handleTabSlider(tab, tabContent, tabNavMain) {
-				const parentBlock =
-					tab.parent(".wp-block-ultimate-post-tab-item").length > 0
-						? tab.parent(".wp-block-ultimate-post-tab-item").hasClass("active")
-						: true;
-				if (parentBlock) {
-					navContainerSize = isTabVertical
-						? tabNavMain.height()
-						: tabNavMain.width();
-
-					singleElementWidth = navContainerSize / tabNavMain?.children().length;
-
-					navParenTContainer = isTabVertical
-						? tabNavContainer.height()
-						: tabNavContainer.width();
-					const navContent = tabNavMain.find(".ultp-tabs-nav-element");
-					SlideshitValue = SlideshitValue + singleElementWidth;
-
-					if (slideIndex * singleElementWidth < navParenTContainer) {
-						tabNavMain.css({ transform: `translate(0px, 0px)` });
-						if (responsiveType == "slider") {
-							rightArrow.addClass("ultp-arrow-active");
-							leftArrow.removeClass("ultp-arrow-active");
-						}
-					}
-
-					if (slideIndex * singleElementWidth > navParenTContainer) {
-						if (tabOverflow) {
-							leftArrow.addClass("ultp-arrow-active");
-							rightArrow.addClass("ultp-arrow-active");
-						}
-						let transformStyle = isTabVertical
-							? `translate(0px, ${
-									navParenTContainer - slideIndex * singleElementWidth
-							  }px)`
-							: `translate(${
-									navParenTContainer - slideIndex * singleElementWidth
-							  }px, 0px)`;
-						tabNavMain.css({ transform: transformStyle });
-					}
-
-					const totalElementCount = navContent.parent().children().length;
-
-					navContent.each(function (idx) {
-						if (progressbarEnable) {
-							$(this).removeClass("tab-progressbar-active");
-						}
-						if (idx + 1 == slideIndex) {
-							$(this).addClass("ultp-tab-active");
-							if (progressbarEnable) {
-								$(this).addClass("tab-progressbar-active");
-							}
-						} else {
-							$(this).removeClass("ultp-tab-active");
-						}
-					});
-
-					tabContent.each(function (idx) {
-						$(this).each(function () {
-							if (idx + 1 == slideIndex) {
-								$(this).addClass("active");
-							} else {
-								$(this).removeClass("active");
-							}
-						});
-					});
-
-					if (totalElementCount == slideIndex) {
-						rightArrow.removeClass("ultp-arrow-active");
-						slideIndex = 0;
-					}
-					slideIndex++;
-				}
-			}
-
-			// Auto Play
-			const progressbarEnable = tab.data("progressbar");
-			const duration = $(this).data("duration") * 1000;
-
-			let slideIndex = rootTabSelector($(this)).data("activetab") - 1 || 1;
-			if ($(this).data("tabevent") == "autoplay") {
-				let tabSlider = setInterval(
-					() => handleTabSlider(tab, tabContent, tabNavMain),
-					duration
-				);
-
-				tab.on("mouseleave", function () {
-					tabSlider = setInterval(
-						() => handleTabSlider(tab, tabContent, tabNavMain),
-						duration
-					);
-				});
-
-				tab.on("mouseenter", function () {
-					clearInterval(tabSlider);
-				});
-			}
+			// The block is set up (again after each resize). An add-on that changes tabs on its own
+			// gets the pieces it needs from this event; the same object stays on the block as
+			// `ultpTabBlock` for a script that loads after this one.
+			const tabBlock = {
+				tab: tab,
+				tabContent: tabContent,
+				tabNavMain: tabNavMain,
+				tabNavContainer: tabNavContainer,
+				leftArrow: leftArrow,
+				rightArrow: rightArrow,
+				isTabVertical: isTabVertical,
+				tabOverflow: tabOverflow,
+				responsiveType: responsiveType,
+			};
+			tab.data("ultpTabBlock", tabBlock);
+			$(document).trigger("ultp_tab_block_ready", [tabBlock]);
 		});
 	}
 })(jQuery);

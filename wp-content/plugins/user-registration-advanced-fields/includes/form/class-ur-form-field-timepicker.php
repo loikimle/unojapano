@@ -90,7 +90,60 @@ class UR_Form_Field_Timepicker extends UR_Form_Field {
 	 * @param int   $form_id Form id.
 	 */
 	public function validation( $single_form_field, $form_data, $filter_hook, $form_id ) {
-		// TODO: Implement validation() method.
+
+		$field_label = $single_form_field->general_setting->label;
+		$value       = strtotime( $form_data->value );
+
+		if ( ! empty( $form_data->value ) && empty( $value ) ) {
+			add_filter(
+				$filter_hook,
+				function ( $msg ) use ( $field_label ) {
+					/* translators: %1$s - Field Label */
+					return sprintf( __( 'Please choose a valid time for %1$s field.', 'user-registration' ), "<strong>$field_label</strong>" );
+				}
+			);
+			return;
+		}
+
+		if ( ! empty( $single_form_field->advance_setting->time_min ) ) {
+			$min           = $single_form_field->advance_setting->time_min;
+			$min_timestamp = strtotime( $min );
+
+			if ( $value < $min_timestamp ) {
+				add_filter(
+					$filter_hook,
+					function ( $msg ) use ( $min, $field_label ) {
+						return sprintf(
+							/* translators: %1$s - Field Label */
+							__( 'Please choose a time later than %1$s for %2$s.', 'user-registration' ),
+							$min,
+							"<strong>$field_label</strong>"
+						);
+					}
+				);
+				return;
+			}
+		}
+
+		if ( ! empty( $single_form_field->advance_setting->time_max ) ) {
+			$max           = $single_form_field->advance_setting->time_max;
+			$max_timestamp = strtotime( $max );
+
+			if ( $value > $max_timestamp ) {
+				add_filter(
+					$filter_hook,
+					function ( $msg ) use ( $max, $field_label ) {
+						return sprintf(
+							/* translators: %1$s - Field Label */
+							__( 'Please choose a time before %1$s for %2$s.', 'user-registration' ),
+							$max,
+							"<strong>$field_label</strong>"
+						);
+					}
+				);
+				return;
+			}
+		}
 	}
 }
 

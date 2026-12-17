@@ -78,35 +78,44 @@ if ( ! class_exists( 'User_Registration_Customize_My_Account' ) ) :
 		 * @since 1.0.0
 		 */
 		private function __construct() {
-			// Checks if user registration plugin is installed.
-			if ( defined( 'UR_VERSION' ) && version_compare( UR_VERSION, '1.7.5', '>=' ) ) {
-				// register custom endpoints.
-				add_action( 'init', array( $this, 'add_custom_endpoints' ), 21 );
+			// Checks if user registration pro plugin is installed.
+			$ur_pro_plugins_path = WP_PLUGIN_DIR . URCMA_DS . 'user-registration-pro' . URCMA_DS . 'user-registration.php';
+			if ( file_exists( $ur_pro_plugins_path ) ) {
+				$ur_pro_plugin_file_path = 'user-registration-pro/user-registration.php';
+				include_once ABSPATH . 'wp-admin/includes/plugin.php';
 
-				$this->includes();
-				$this->configs();
+				if ( is_plugin_active( $ur_pro_plugin_file_path ) ) {
 
-				// add actions and filters.
-				add_filter( 'user_registration_get_settings_pages', array( $this, 'add_customize_my_account_setting' ), 10, 1 );
+					if ( defined( 'UR_VERSION' ) && version_compare( UR_VERSION, '4.0.0', '>=' ) ) {
 
-				add_action( 'user_registration_init', array( $this, 'plugin_updater' ) );
-				add_filter( 'plugin_action_links_' . plugin_basename( UR_CUSTOMIZE_MY_ACCOUNT_PLUGIN_FILE ), array( $this, 'plugin_action_links' ) );
+						$ur_urcma_path = 'user-registration-customize-my-account/user-registration-customize-my-account.php';
 
-				add_action( 'init', array( $this, 'init_items' ), 20 );
-				// rewrite rules.
-				add_action( 'init', array( $this, 'rewrite_rules' ), 22 );
+						if ( is_plugin_active( $ur_urcma_path ) ) {
+							// register custom endpoints.
+							add_action( 'init', array( $this, 'add_custom_endpoints' ), 21 );
 
+							$this->includes();
+							$this->configs();
+
+							// add actions and filters.
+							add_filter( 'user_registration_get_settings_pages', array( $this, 'add_customize_my_account_setting' ), 10, 1 );
+
+							add_filter( 'plugin_action_links_' . plugin_basename( UR_CUSTOMIZE_MY_ACCOUNT_PLUGIN_FILE ), array( $this, 'plugin_action_links' ) );
+
+							add_action( 'init', array( $this, 'init_items' ), 20 );
+							// rewrite rules.
+							add_action( 'init', array( $this, 'rewrite_rules' ), 22 );
+						}
+					} else {
+						add_action( 'admin_notices', array( $this, 'user_registration_missing_notice' ) );
+					}
+				} else {
+
+					add_action( 'admin_notices', array( $this, 'user_registration_missing_notice' ) );
+				}
 			} else {
 				add_action( 'admin_notices', array( $this, 'user_registration_missing_notice' ) );
-			}
-		}
 
-		/**
-		 * Plugin Updater.
-		 */
-		public function plugin_updater() {
-			if ( function_exists( 'ur_addon_updater' ) ) {
-				ur_addon_updater( UR_CUSTOMIZE_MY_ACCOUNT_PLUGIN_FILE, 46648, self::VERSION );
 			}
 		}
 
@@ -147,26 +156,25 @@ if ( ! class_exists( 'User_Registration_Customize_My_Account' ) ) :
 		/**
 		 * Configs
 		 */
-
 		private function configs() {
 
 			// require file.
-			require_once dirname( __FILE__ ) . '/admin/Customizer/Customizer.php';
+			require_once __DIR__ . '/admin/Customizer/Customizer.php';
 
 			// configs
-			require_once dirname( __FILE__ ) . '/admin/Customizer/Config/Wrapper.php';
-			require_once dirname( __FILE__ ) . '/admin/Customizer/Config/Color.php';
-			require_once dirname( __FILE__ ) . '/admin/Customizer/Config/Navigation.php';
-			require_once dirname( __FILE__ ) . '/admin/Customizer/Config/Form.php';
-			require_once dirname( __FILE__ ) . '/admin/Customizer/Config/Buttons.php';
+			require_once __DIR__ . '/admin/Customizer/Config/Wrapper.php';
+			require_once __DIR__ . '/admin/Customizer/Config/Color.php';
+			require_once __DIR__ . '/admin/Customizer/Config/Navigation.php';
+			require_once __DIR__ . '/admin/Customizer/Config/Form.php';
+			require_once __DIR__ . '/admin/Customizer/Config/Buttons.php';
 		}
 
 		/**
-		 * User Registration fallback notice.
+		 * User Registration fallback notice .
 		 */
 		public function user_registration_missing_notice() {
 			/* translators: %s: user-registration plugin link */
-			echo '<div class="error notice is-dismissible"><p>' . sprintf( esc_html__( 'User Registration Customize My Account requires %s version 1.7.5 or greater to work!', 'user-registration-customize-my-account' ), '<a href="https://wpeverest.com/wordpress-plugins/user-registration/" target="_blank">' . esc_html__( 'User Registration', 'user-registration-customize-my-account' ) . '</a>' ) . '</p></div>';
+			echo '<div class="error notice is-dismissible"><p>' . sprintf( esc_html__( 'User Registration Customize My Account requires %s version 4.0.0 or greater to work!', 'user-registration-customize-my-account' ), '<a href="https://wpuserregistration.com/" target="_blank">' . esc_html__( 'User Registration Pro', 'user-registration-customize-my-account' ) . '</a>' ) . '</p></div>';
 		}
 
 		/**
@@ -204,7 +212,7 @@ if ( ! class_exists( 'User_Registration_Customize_My_Account' ) ) :
 		 */
 		public function add_customize_my_account_setting( $settings ) {
 			if ( class_exists( 'UR_Settings_Page' ) ) {
-				$settings[] = include_once dirname( __FILE__ ) . '/admin/settings/class-urcma-settings-customize-my-account.php';
+				$settings[] = include_once __DIR__ . '/admin/settings/class-urcma-settings-customize-my-account.php';
 			}
 
 			return $settings;

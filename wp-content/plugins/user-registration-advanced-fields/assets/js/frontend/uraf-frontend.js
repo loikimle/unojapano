@@ -228,38 +228,39 @@ jQuery(function ($) {
 			 *
 			 * @param {Function} $node Executes once the picture upload triggers an event.
 			 */
-			send_file: function ($node) {
+			send_file: function ($node, img) {
 				var url =
 					user_registration_advanced_fields_params.ajax_url +
 					"?action=uraf_profile_picture_upload_method_upload&security=" +
 					user_registration_advanced_fields_params.uraf_profile_picture_upload_nonce;
 				var formData = new FormData();
 
-				// Get cropped img data
-				var img = $("#crop_container").attr("src");
+				if ($("#ur-profile-pic").data("crop-picture")) {
+					// Get cropped img data
+					img = $("#crop_container").attr("src");
+
+					// Appends the dimensions of cropped image
+					formData.append(
+						"cropped_image",
+						$(".cropped_image_size").val()
+					);
+				}
 
 				if ($node[0].files[0]) {
 					formData.append("file", $node[0].files[0]);
 				} else {
 					// Converts base64/URLEncoded data component to blob using link above and appends to the input type file.
-					var blob = URAF_Frontend.dataURItoBlob(img);
-					var fileOfBlob = new File([blob], "snapshot.jpg");
-					formData.append("file", fileOfBlob);
+					if ("" !== img) {
+						var blob = URAF_Frontend.dataURItoBlob(img);
+						var fileOfBlob = new File([blob], "snapshot.jpg");
+						formData.append("file", fileOfBlob);
+						formData.append("is_snapshot", true);
+					}
 				}
-				// Appends the dimensions of cropped image
-				formData.append(
-					"cropped_image",
-					$(".cropped_image_size").val()
-				);
 
 				formData.append(
-					"valid_extension",
-					$('input[name="profile-pic"]').attr("accept")
-				);
-
-				formData.append(
-					"max_uploaded_size",
-					$('input[name="profile-pic"]').attr("size")
+					"form_id",
+					$(".ur-frontend-form form").data("form-id")
 				);
 
 				var upload_node = $node
@@ -277,11 +278,19 @@ jQuery(function ($) {
 						upload_node.text(
 							user_registration_advanced_fields_params.uraf_profile_picture_uploading
 						);
+						upload_node
+							.closest(".ur-frontend-form")
+							.find(".ur-submit-button")
+							.prop("disabled", true);
 					},
 					complete: function (ajax_response) {
 						var message = "";
 						var attachment_id = 0;
 						var profile_pic_url = "";
+						upload_node
+							.closest(".ur-frontend-form")
+							.find(".ur-submit-button")
+							.prop("disabled", false);
 
 						$node
 							.parent()
@@ -338,6 +347,10 @@ jQuery(function ($) {
 						$node
 							.closest(".uraf-profile-picture-upload")
 							.find(".uraf-profile-picture-remove")
+							.attr(
+								"data-attachment-id",
+								response_obj.data.attachment_id
+							)
 							.removeAttr("style");
 						$node
 							.closest(".uraf-profile-picture-upload")
@@ -369,7 +382,7 @@ jQuery(function ($) {
 							$node
 								.closest(".uraf-profile-picture-upload")
 								.find(".uraf-profile-picture-input")
-								.val(profile_pic_url);
+								.val(response_obj.data.upload_files);
 						}
 						upload_node.text(upload_node_value);
 					},
@@ -384,9 +397,17 @@ jQuery(function ($) {
 			 *
 			 */
 			crop_image: function (file_instance) {
+				if ($(document.body).hasClass("theme-twentytwentytwo")) {
+					var width_height = [{ width: "400px", heigth: "400px" }];
+					$("#crop_container,.jcrop-holder, .jcrop-tracker").css(
+						width_height[0]
+					);
+				}
 				var size;
 				$("#crop_container").Jcrop({
 					aspectRatio: 1,
+					boxWidth: 400, //Maximum width you want for your bigger images
+					boxHeight: 400, //Maximum Height for your bigger images
 					onSelect: function (c) {
 						size = { x: c.x, y: c.y, w: c.w, h: c.h };
 					},
@@ -405,8 +426,92 @@ jQuery(function ($) {
 					$(".cropped_image_size").val(
 						JSON.stringify(cropped_image_size)
 					);
-					URAF_Frontend.send_file(file_instance);
+					URAF_Frontend.send_file(file_instance, "");
 				});
+			},
+			remove_avatar: function ($node) {
+				var remove_node_value = $node.text();
+				var attachment_id = $node.data("attachment-id");
+				if (
+					$node
+						.closest(".uraf-profile-picture-upload")
+						.find(".ur_removed_profile_pic").length <= 0
+				) {
+					var ur_removed_profile_pic =
+						document.createElement("input");
+					ur_removed_profile_pic.setAttribute("type", "hidden");
+					ur_removed_profile_pic.setAttribute(
+						"class",
+						"ur_removed_profile_pic"
+					);
+					ur_removed_profile_pic.setAttribute(
+						"name",
+						"ur_removed_profile_pic"
+					);
+					ur_removed_profile_pic.setAttribute("value", "");
+					$node
+						.closest(".uraf-profile-picture-upload")
+						.append(ur_removed_profile_pic);
+				}
+
+				var el_value = $node
+					.closest(".uraf-profile-picture-upload")
+					.find(".ur_removed_profile_pic")
+					.val();
+				var ur_removed_pic = new Set(
+					!!el_value ? JSON.parse(el_value) : []
+				);
+				ur_removed_pic.add(attachment_id);
+				$node
+					.closest(".uraf-profile-picture-upload")
+					.find(".ur_removed_profile_pic")
+					.val(JSON.stringify(Array.from(ur_removed_pic)));
+
+				$node.text(
+					user_registration_advanced_fields_params.uraf_profile_picture_removing
+				);
+				$node
+					.closest(".uraf-profile-picture-upload")
+					.find("#ur-profile-pic")
+					.val("");
+				$node
+					.closest(".uraf-profile-picture-upload")
+					.find(".uraf-profile-picture-input")
+					.val("");
+				$node
+					.closest(".uraf-profile-picture-upload")
+					.find(".uraf-profile-picture-file-error")
+					.remove();
+				$(".profile-preview").attr(
+					"src",
+					"https://secure.gravatar.com/avatar/?s=96&d=mm&r=g"
+				);
+
+				$node
+					.closest(".uraf-profile-picture-upload")
+					.find(".uraf-profile-picture-remove")
+					.data("attachment-id", "");
+				$node
+					.closest(".uraf-profile-picture-upload")
+					.find(".uraf-profile-picture-remove")
+					.attr("style", "display:none");
+				$node
+					.closest(".uraf-profile-picture-upload")
+					.find(".wp_uraf_take_snapshot ")
+					.removeAttr("style");
+				$node
+					.closest(".uraf-profile-picture-upload")
+					.find(".wp_uraf_profile_picture_upload ")
+					.removeAttr("style");
+				$node
+					.closest(".uraf-profile-picture-upload")
+					.find(".uraf_profile_pic_file")
+					.remove();
+				$node
+					.closest(".uraf-profile-picture-upload")
+					.find('input[type="file"]')
+					.off("click");
+				$node.text(remove_node_value);
 			},
 			init_event: function () {
 				URAF_Frontend.handle_profile_picture_upload();
@@ -418,6 +523,26 @@ jQuery(function ($) {
 					'.uraf-profile-picture-upload-node input[type="file"]',
 					function () {
 						if (this.files && this.files[0]) {
+							var blob = this.files[0];
+
+							if (
+								user_registration_advanced_fields_params.uraf_default_profile_picture_valid_file_types
+									.split(",")
+									.indexOf(blob.type) === -1
+							) {
+								$(this)
+									.closest(".uraf-profile-picture-upload")
+									.find(".uraf-profile-picture-error")
+									.remove();
+								$(this)
+									.closest(".uraf-profile-picture-upload")
+									.append(
+										'<p class="uraf-profile-picture-error user-registration-error">' +
+											user_registration_advanced_fields_params.uraf_profile_picture_invalid_file_type_error_text +
+											"</p>"
+									);
+								return;
+							}
 							var reader = new FileReader();
 
 							reader.onload = function (e) {
@@ -425,30 +550,35 @@ jQuery(function ($) {
 							};
 
 							reader.readAsDataURL(this.files[0]);
-							var message_body =
-								'<img id="crop_container" src="#" alt="your image" class="img"/><input type="hidden" name="cropped_image" class="cropped_image_size"/>';
 
-							Swal.fire({
-								title: user_registration_advanced_fields_params.uraf_profile_picture_crop_picture_title,
-								html: message_body,
-								confirmButtonText:
-									user_registration_advanced_fields_params.uraf_profile_picture_crop_picture_button,
-								allowOutsideClick: false,
-								showCancelButton: true,
-								cancelButtonText:
-									user_registration_advanced_fields_params.uraf_profile_picture_cancel_button,
-								customClass: {
-									container:
-										"user-registration-swal2-container",
-								},
-							});
+							if ($("#ur-profile-pic").data("crop-picture")) {
+								var message_body =
+									'<img id="crop_container" src="#" alt="your image" class="img"/><input type="hidden" name="cropped_image" class="cropped_image_size"/>';
 
-							$(".swal2-cancel ").on("click", function () {
-								$(".uraf-profile-picture-upload")
-									.find("#ur-profile-pic")
-									.val("");
-							});
-							URAF_Frontend.crop_image($(this));
+								Swal.fire({
+									title: user_registration_advanced_fields_params.uraf_profile_picture_crop_picture_title,
+									html: message_body,
+									confirmButtonText:
+										user_registration_advanced_fields_params.uraf_profile_picture_crop_picture_button,
+									allowOutsideClick: false,
+									showCancelButton: true,
+									cancelButtonText:
+										user_registration_advanced_fields_params.uraf_profile_picture_cancel_button,
+									customClass: {
+										container:
+											"user-registration-swal2-container",
+									},
+								});
+
+								$(".swal2-cancel ").on("click", function () {
+									$(".uraf-profile-picture-upload")
+										.find("#ur-profile-pic")
+										.val("");
+								});
+								URAF_Frontend.crop_image($(this));
+							} else {
+								URAF_Frontend.send_file($(this), "");
+							}
 						}
 					}
 				);
@@ -548,32 +678,47 @@ jQuery(function ($) {
 						$(".swal2-confirm").on("click", function () {
 							// take snapshot and get image data
 							Webcam.snap(function (data_uri) {
-								// display results in page
-								var messages =
-									'<img id="crop_container" src="#" alt="your image" class="img"/><input type="hidden" name="cropped_image" class="cropped_image_size"/>';
+								if ($("#ur-profile-pic").data("crop-picture")) {
+									// display results in page
+									var messages =
+										'<img id="crop_container" src="#" alt="your image" class="img"/><input type="hidden" name="cropped_image" class="cropped_image_size"/>';
 
-								Swal.fire({
-									title: user_registration_advanced_fields_params.uraf_profile_picture_crop_picture_title,
-									html: messages,
-									confirmButtonText:
-										user_registration_advanced_fields_params.uraf_profile_picture_crop_picture_button,
-									allowOutsideClick: false,
-									showCancelButton: true,
-									cancelButtonText:
-										user_registration_advanced_fields_params.uraf_profile_picture_cancel_button,
-									customClass: {
-										container:
-											"user-registration-swal2-container",
-									},
-								});
-								$("#crop_container").attr("src", data_uri);
-								URAF_Frontend.crop_image(
-									$this
-										.closest(".uraf-profile-picture-upload")
-										.find(
-											'.uraf-profile-picture-upload-node input[type="file"]'
-										)
-								);
+									Swal.fire({
+										title: user_registration_advanced_fields_params.uraf_profile_picture_crop_picture_title,
+										html: messages,
+										confirmButtonText:
+											user_registration_advanced_fields_params.uraf_profile_picture_crop_picture_button,
+										allowOutsideClick: false,
+										showCancelButton: true,
+										cancelButtonText:
+											user_registration_advanced_fields_params.uraf_profile_picture_cancel_button,
+										customClass: {
+											container:
+												"user-registration-swal2-container",
+										},
+									});
+									$("#crop_container").attr("src", data_uri);
+									URAF_Frontend.crop_image(
+										$this
+											.closest(
+												".uraf-profile-picture-upload"
+											)
+											.find(
+												'.uraf-profile-picture-upload-node input[type="file"]'
+											)
+									);
+								} else {
+									URAF_Frontend.send_file(
+										$this
+											.closest(
+												".uraf-profile-picture-upload"
+											)
+											.find(
+												'.uraf-profile-picture-upload-node input[type="file"]'
+											),
+										data_uri
+									);
+								}
 							});
 							Webcam.reset();
 						});
@@ -588,38 +733,7 @@ jQuery(function ($) {
 					"click",
 					".uraf-profile-picture-remove",
 					function () {
-						$(this)
-							.closest(".uraf-profile-picture-upload")
-							.find("#ur-profile-pic")
-							.val("");
-						$(this)
-							.closest(".uraf-profile-picture-upload")
-							.find(".uraf-profile-picture-input")
-							.val("");
-						$(this)
-							.closest(".uraf-profile-picture-upload")
-							.find(".uraf-profile-picture-file-error")
-							.remove();
-						$(".profile-preview").attr(
-							"src",
-							"https://secure.gravatar.com/avatar/?s=96&d=mm&r=g"
-						);
-						$(this)
-							.closest(".uraf-profile-picture-upload")
-							.find(".uraf-profile-picture-remove")
-							.attr("style", "display:none");
-						$(this)
-							.closest(".uraf-profile-picture-upload")
-							.find(".wp_uraf_take_snapshot ")
-							.removeAttr("style");
-						$(this)
-							.closest(".uraf-profile-picture-upload")
-							.find(".wp_uraf_profile_picture_upload ")
-							.removeAttr("style");
-						$(this)
-							.closest(".uraf-profile-picture-upload")
-							.find('input[type="file"]')
-							.off("click");
+						URAF_Frontend.remove_avatar($(this));
 					}
 				);
 			},
@@ -701,6 +815,31 @@ jQuery(function ($) {
 					// Fake a change to position bubble at page load
 					.trigger("change");
 			},
+			/**
+			 * Reset profile picture field after ajax complete.
+			 *
+			 * @since 1.6.4
+			 */
+			profile_picture_field_reset_after_ajax: function (form) {
+				form.find("#ur-profile-pic").val("");
+				$(".profile-preview").attr(
+					"src",
+					"https://secure.gravatar.com/avatar/?s=96&d=mm&r=g"
+				);
+				form.find(".uraf-profile-picture-remove").data(
+					"attachment-id",
+					""
+				);
+				form.find(".uraf-profile-picture-remove").attr(
+					"style",
+					"display:none"
+				);
+				form.find(".wp_uraf_take_snapshot ").removeAttr("style");
+				form.find(".wp_uraf_profile_picture_upload ").removeAttr(
+					"style"
+				);
+				form.find('input[type="file"]').off("click");
+			},
 		};
 		URAF_Frontend.init(jQuery);
 
@@ -725,7 +864,7 @@ jQuery(function ($) {
 				});
 
 				//Set the current time
-				if (currentTime == "yes") {
+				if (currentTime) {
 					$this.timepicker("setTime", new Date());
 				}
 			});
@@ -772,10 +911,14 @@ jQuery(function ($) {
 						var self = this,
 							$rendered = decorated.call(this);
 						$selectAll = $(
-							'<a class="button-check-all" >Select All</a>'
+							'<a class="button-check-all" >' +
+								user_registration_advanced_fields_params.uraf_select_all +
+								"</a>"
 						);
 						$unselectAll = $(
-							'<a class="button-check-all">Unselect All</a>'
+							'<a class="button-check-all">' +
+								user_registration_advanced_fields_params.uraf_unselect_all +
+								"</a>"
 						);
 						$btnContainer = $("<div>")
 							.append($selectAll)
@@ -809,7 +952,7 @@ jQuery(function ($) {
 				}
 			);
 
-			$("select[data-check-all=yes]").select2({
+			$("select[data-check-all=1]").select2({
 				placeholder: "",
 				dropdownAdapter: $.fn.select2.amd.require(
 					"select2/selectAllAdapter"
@@ -817,28 +960,33 @@ jQuery(function ($) {
 			});
 		});
 
+		/**
+		 * Reset profile picture field after registration ajax complete.
+		 *
+		 * @since 1.6.4
+		 */
 		$(document).on(
 			"user_registration_frontend_after_ajax_complete",
 			function (event, response, status, form) {
 				if (status === "message") {
-					form.find("#ur-profile-pic").val("");
-					form.find(".uraf-profile-picture-file-error").remove();
-					$(".profile-preview").attr(
-						"src",
-						"https://secure.gravatar.com/avatar/?s=96&d=mm&r=g"
-					);
-					form.find(".uraf-profile-picture-remove").attr(
-						"style",
-						"display:none"
-					);
-					form.find(".wp_uraf_take_snapshot ").removeAttr("style");
-					form.find(".wp_uraf_profile_picture_upload ").removeAttr(
-						"style"
-					);
-					form.find('input[type="file"]').off("click");
+					URAF_Frontend.profile_picture_field_reset_after_ajax(form);
 				}
 			}
 		);
+
+		// /**
+		//  * Reset profile picture field after edit profile ajax complete.
+		//  *
+		//  * @since 1.6.4
+		//  */
+		// $(document).on(
+		// 	"user_registration_edit_profile_after_ajax_complete",
+		// 	function (event, response, form) {
+		// 		if (response.responseJSON.success) {
+		// 			URAF_Frontend.profile_picture_field_reset_after_ajax(form);
+		// 		}
+		// 	}
+		// );
 	};
 
 	user_registration_advanced_fields_init(jQuery);
@@ -861,5 +1009,21 @@ jQuery(function ($) {
 		if (readonly === "readonly") {
 			uraf_wysiwyg.find(".wp-core-ui").css("pointer-events", "none");
 		}
+	});
+
+	/**
+	 * Remove uploaded profile pic if user doesnot submit the form.
+	 *
+	 * @since 1.5.3
+	 */
+	$(window).bind("beforeunload", function (e) {
+		$(".ur-frontend-form ").each(function () {
+			if (
+				$(this).find(".edit-profile").length === 0 &&
+				$(this).find(".uraf-profile-picture-upload").length > 0
+			) {
+				$(this).find(".uraf-profile-picture-remove").trigger("click");
+			}
+		});
 	});
 });

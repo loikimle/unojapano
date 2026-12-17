@@ -50,10 +50,10 @@ if ( ! class_exists( 'Gutentor_Duplex_P6_T2' ) ) {
 		/**
 		 * Get Featured Single item data
 		 *
-		 * @param {string} $data
-		 * @param {array}  $post
-		 * @param {array}  $attributes
-		 * @return {mix}
+		 * @param object $post
+		 * @param array $attributes
+		 * @param int $index
+		 * @return string
 		 */
 		public function p6_template2_featured_single_article( $post, $attributes, $index ) {
 			$output                = '';
@@ -167,10 +167,10 @@ if ( ! class_exists( 'Gutentor_Duplex_P6_T2' ) ) {
 		/**
 		 * Get Featured Woo Single item data
 		 *
-		 * @param {string} $data
-		 * @param {array}  $post
-		 * @param {array}  $attributes
-		 * @return {mix}
+		 * @param object $post
+		 * @param array $attributes
+		 * @param int $index
+		 * @return string
 		 */
 		public function p6_template2_fp_woo_single_article( $post, $attributes, $index ) {
 			$output = '';
@@ -179,6 +179,9 @@ if ( ! class_exists( 'Gutentor_Duplex_P6_T2' ) ) {
 			}
 
 			$product               = wc_get_product( $post->ID );
+			if ( ! $product ) {
+				return $output;
+			}
 			$rating                = $product->get_average_rating();
 			$count                 = $product->get_rating_count();
 			$rating_html           = wc_get_rating_html( $rating, $count );
@@ -326,16 +329,19 @@ if ( ! class_exists( 'Gutentor_Duplex_P6_T2' ) ) {
 		/**
 		 * Get Featured Edd Single item data
 		 *
-		 * @param {string} $data
-		 * @param {array}  $post
-		 * @param {array}  $attributes
-		 * @return {mix}
+		 * @param object $post
+		 * @param array $attributes
+		 * @param int $index
+		 * @return string
 		 */
 		public function p6_template2_fp_edd_single_article( $post, $attributes, $index ) {
 			if ( ! gutentor_is_edd_active() ) {
 				return '';
 			}
 			$download = edd_get_download( $post->ID );
+			if ( ! $download ) {
+				return '';
+			}
 
 			$output                = '';
 			$enable_avatar         = isset( $attributes['pFPOnAvatar'] ) && $attributes['pFPOnAvatar'];
@@ -443,11 +449,11 @@ if ( ! class_exists( 'Gutentor_Duplex_P6_T2' ) ) {
 		/**
 		 * Content On Image Template 1
 		 *
-		 * @param {string} $data
-		 * @param {array}  $post
-		 * @param {array}  $attributes
-		 * @param {array}  $content
-		 * @return {mix}
+		 * @param string $output
+		 * @param WP_Query $the_query
+		 * @param array $attributes
+		 * @param string $content
+		 * @return string
 		 */
 		public function template_data( $output, $the_query, $attributes, $content ) {
 			$template    = $attributes['p6Temp'] ? $attributes['p6Temp'] : '';
