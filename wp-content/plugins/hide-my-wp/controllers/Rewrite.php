@@ -34,12 +34,61 @@ class HMWP_Controllers_Rewrite extends HMWP_Classes_FrontController {
             return;
         }
 
+		// Disable XML-RPC Access works on its own, whatever the path settings and server rules
+		$this->initXmlrpcBlock();
+
 		// Init the main hooks
 		// Start HMWP path process
 		$this->initHooks();
 
 		// Start Tweaks Hooks
 		$this->initTweaks();
+	}
+
+	/**
+	 * Block XML-RPC when "Disable XML-RPC Access" is on
+	 *
+	 * @return void
+	 */
+	public function initXmlrpcBlock() {
+		if ( ! HMWP_Classes_Tools::getOption( 'hmwp_disable_xmlrpc' ) ) {
+			return;
+		}
+
+		// No pingback header on the pages
+		add_filter( 'wp_headers', function ( $headers ) {
+			unset( $headers['X-Pingback'] );
+
+			return $headers;
+		}, PHP_INT_MAX );
+
+		if ( defined( 'XMLRPC_REQUEST' ) && XMLRPC_REQUEST ) {
+			add_action( 'plugins_loaded', array( $this, 'blockXmlrpcRequest' ), 1 );
+		}
+	}
+
+	/**
+	 * Refuse the XML-RPC endpoint, except for the Safe URL and whitelisted IPs
+	 *
+	 * @return void
+	 * @throws Exception
+	 */
+	public function blockXmlrpcRequest() {
+		if ( HMWP_Classes_Tools::calledSafeUrl() ) {
+			return;
+		}
+
+		/** @var HMWP_Models_Firewall_Server $server */
+		$server = HMWP_Classes_ObjController::getClass( 'HMWP_Models_Firewall_Server' );
+		if ( ! $server->isUnknownIp() && HMWP_Classes_ObjController::getClass( 'HMWP_Models_Firewall_Rules' )->isWhitelistedIP( $server->getIp() ) ) {
+			return;
+		}
+
+		// No XML-RPC methods, even if something stops the 404 below
+		add_filter( 'xmlrpc_enabled', '__return_false', PHP_INT_MAX );
+		add_filter( 'xmlrpc_methods', '__return_empty_array', PHP_INT_MAX );
+
+		$this->model->getNotFound( HMWP_Classes_Tools::getRequestPath() );
 	}
 
 	/**
@@ -105,6 +154,10 @@ class HMWP_Controllers_Rewrite extends HMWP_Classes_FrontController {
 			return;
 		}
 
+		// The REST prefix is URL generation, not output rewriting. Register it before
+		// the process check so rest_url() is right in cron too.
+		add_filter( 'rest_url_prefix', array( $this->model, 'replace_rest_api' ), 1 );
+
 		// Check if the custom paths ar set to be processed
 		if ( ! apply_filters( 'hmwp_process_init', true ) ) {
 			return;
@@ -117,6 +170,11 @@ class HMWP_Controllers_Rewrite extends HMWP_Classes_FrontController {
 		add_filter( 'query_vars', array( $this->model, 'addParams' ), 1, 1 );
 		add_filter( 'login_redirect', array( $this->model, 'sanitize_login_redirect' ), 9, 3 );
 		add_filter( 'wp_redirect', array( $this->model, 'sanitize_redirect' ), PHP_INT_MAX, 2 );
+
+		// Comments are visitor text: note the ones that name the old admin or login path
+		foreach ( array( 'get_comment_text', 'comment_text', 'get_comment_excerpt', 'comment_text_rss', 'get_comment_author', 'get_comment_author_url' ) as $hook ) {
+			add_filter( $hook, array( $this->model, 'checkVisitorText' ), PHP_INT_MAX, 1 );
+		}
 		add_filter( 'x_redirect_by', '__return_false', PHP_INT_MAX, 1 );
 
 		// Redirect based on the current user role
@@ -156,8 +214,6 @@ class HMWP_Controllers_Rewrite extends HMWP_Classes_FrontController {
 		add_filter( 'plugins_url', array( $this->model, 'plugin_url' ), PHP_INT_MAX, 3 );
 
 		add_filter( 'wp_php_error_message', array( $this->model, 'replace_error_message' ), PHP_INT_MAX, 2 );
-		// Change the rest api if needed
-		add_filter( 'rest_url_prefix', array( $this->model, 'replace_rest_api' ), 1 );
 
 		// Check and set the cookies for the modified urls
 		HMWP_Classes_ObjController::getClass( 'HMWP_Models_Cookies' );
@@ -237,6 +293,19 @@ class HMWP_Controllers_Rewrite extends HMWP_Classes_FrontController {
 				add_filter( 'wp_sitemaps_users_pre_url_list', '__return_false', 99, 0 );
 			}
 
+			// Disable Embeds also covers the oEmbed route on REST requests
+			if ( HMWP_Classes_Tools::getOption( 'hmwp_disable_embeds' ) ) {
+				add_filter( 'rest_endpoints', array( $this->model, 'disableEmbedRoute' ) );
+			}
+
+			// An author asked by user ID stays hidden wherever the ID sits in the request
+			if ( HMWP_Classes_Tools::getOption( 'hmwp_hide_authors' ) ) {
+				add_action( 'template_redirect', array( $this->model, 'hideAuthorId' ), 1 );
+			}
+
+			// WordPress builds robots.txt from the admin URL: the custom admin and ajax paths stay out of it
+			add_filter( 'robots_txt', array( $this->model, 'hideRobotsPaths' ), PHP_INT_MAX );
+
 			// Robots.txt compatibility with other plugins
 			if ( isset($_SERVER['REQUEST_URI']) ){
 				$banlist = HMWP_Classes_Tools::getOption('banlist_user_agent');
@@ -258,6 +327,9 @@ class HMWP_Controllers_Rewrite extends HMWP_Classes_FrontController {
 			add_action( 'init', array( $this, 'hookChangePaths' ) );
 
 		}
+
+		// Login, error, redirect, REST and ajax answers carry the PHP version header too
+		add_action( 'plugins_loaded', array( $this->model, 'hidePoweredBy' ), 0 );
 
 		// Hide the URLs from admin and login
 		// Load the hook on plugins_loaded to prevent any wp redirect
@@ -368,6 +440,11 @@ class HMWP_Controllers_Rewrite extends HMWP_Classes_FrontController {
 				$this->model->disableEmbeds();
 			}
 
+			// Show a 404 for the random post address of WordPress 7.2
+			if ( HMWP_Classes_Tools::getOption( 'hmwp_disable_random' ) ) {
+				add_action( 'template_redirect', array( $this->model, 'disableRandomPost' ), 0 );
+			}
+
 			// Disable the admin bar whe users are hidden in admin
 			// Only if the config file is working correctly
 			if ( empty( (array) HMWP_Classes_Tools::getOption( 'file_mappings' ) ) || HMWP_Classes_Tools::isLoggedInUser() ) {
@@ -377,7 +454,8 @@ class HMWP_Controllers_Rewrite extends HMWP_Classes_FrontController {
 
 				$selected_roles = (array) HMWP_Classes_Tools::getOption( 'hmwp_hide_admin_toolbar_roles' );
 
-				if ( in_array( $role, $selected_roles ) ) {
+				// Hide the toolbar only when the Hide Admin Toolbar option is on.
+				if ( HMWP_Classes_Tools::getOption( 'hmwp_hide_admin_toolbar' ) && in_array( $role, $selected_roles ) ) {
 					add_filter( 'show_admin_bar', '__return_false' ); //phpcs:ignore
 				}
 
@@ -531,6 +609,11 @@ class HMWP_Controllers_Rewrite extends HMWP_Classes_FrontController {
 
 		// Show the menu for admins only
 		HMWP_Classes_ObjController::getClass( 'HMWP_Controllers_Menu' )->hookInit();
+
+		// Review request on the plugin pages
+		if ( is_admin() ) {
+			HMWP_Classes_ObjController::getClass( 'HMWP_Controllers_Review' );
+		}
 
 	}
 

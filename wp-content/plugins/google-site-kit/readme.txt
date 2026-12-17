@@ -2,9 +2,9 @@
 
 Contributors:      google
 Requires at least: 5.2
-Tested up to:      7.0
+Tested up to:      7.2
 Requires PHP:      7.4
-Stable tag:        1.178.0
+Stable tag:        1.194.0
 License:           Apache License 2.0
 License URI:       https://www.apache.org/licenses/LICENSE-2.0
 Tags:              google, search-console, analytics, adsense, pagespeed-insights
@@ -112,27 +112,52 @@ Please create a new topic on our [WordPress.org support forum](https://wordpress
 
 == Changelog ==
 
-= 1.178.0 =
+= 1.194.0 =
+
+**Added**
+
+* Add metadata to prerelease zips when testing. See [#14335](https://github.com/google/site-kit-wp/issues/14335).
 
 **Enhanced**
 
-* Improve copy in enhanced conversions notifications for Ads. See [#12535](https://github.com/google/site-kit-wp/issues/12535).
-* Improve copy in enhanced conversions notifications for Analytics. See [#12534](https://github.com/google/site-kit-wp/issues/12534).
-* Add the `pdfGeneration` feature flag for the upcoming feature. See [#12506](https://github.com/google/site-kit-wp/issues/12506).
-* Fix the browser back button on the Key Metrics setup screen, which does not navigate back to the Analytics setup screen. See [#12503](https://github.com/google/site-kit-wp/issues/12503).
-* Update the dashboard's Welcome modal for mobile viewports. See [#12462](https://github.com/google/site-kit-wp/issues/12462).
-* Add the new Site Goals section. See [#12423](https://github.com/google/site-kit-wp/issues/12423).
-* Improve enhanced conversion tracking for Easy Digital Downloads to include additional details. See [#11743](https://github.com/google/site-kit-wp/issues/11743).
-* Update "Customize settings" link after Sign in with Google setup. See [#11666](https://github.com/google/site-kit-wp/issues/11666).
-* Remove Ads Conversion ID entirely from Analytics module. See [#11303](https://github.com/google/site-kit-wp/issues/11303).
-
-**Changed**
-
-* Upgrade WordPress packages and TypeScript versions. See [#12058](https://github.com/google/site-kit-wp/issues/12058).
+* Launch the Feature Discovery Hub by force-enabling the feature flag in the plugin. See [#14408](https://github.com/google/site-kit-wp/issues/14408).
+* Update the "Learn more" link on the auto-updates banner. See [#14256](https://github.com/google/site-kit-wp/issues/14256).
+* Disable the setup CTA and show a warning in a feature card when its setup activates a module that fails its requirements. See [#14249](https://github.com/google/site-kit-wp/issues/14249).
+* Add the Tag Manager feature to the Feature Discovery Hub. See [#14247](https://github.com/google/site-kit-wp/issues/14247).
+* Remove the "Setup seems complex" option from the feature card's dismiss menu. See [#14165](https://github.com/google/site-kit-wp/issues/14165).
+* Update the Ads setup checklist in the Feature Discovery Hub. See [#14067](https://github.com/google/site-kit-wp/issues/14067).
+* Add thumbs up and down feedback, with reasons, to the AI insight on the Site Goals widgets. See [#14057](https://github.com/google/site-kit-wp/issues/14057).
+* Add checks that decide when Site Kit may send a server-side Analytics event. See [#14037](https://github.com/google/site-kit-wp/issues/14037).
+* Add a collector that sends server-side events to Google Analytics through the Measurement Protocol. See [#14035](https://github.com/google/site-kit-wp/issues/14035).
+* Add a daily check that keeps the Measurement Protocol secret in sync with Google Analytics. See [#14034](https://github.com/google/site-kit-wp/issues/14034).
+* Add REST endpoints for Analytics Measurement Protocol Secrets. See [#14030](https://github.com/google/site-kit-wp/issues/14030).
+* Add the AI insight notice in the Site Goals widgets and tabs. See [#14027](https://github.com/google/site-kit-wp/issues/14027).
+* Align the source link to the right in all widget footers. See [#14009](https://github.com/google/site-kit-wp/issues/14009).
+* Add feedback elements to the performance benchmarking insights. See [#13950](https://github.com/google/site-kit-wp/issues/13950).
+* Show feedback buttons on the key factor cards. See [#13801](https://github.com/google/site-kit-wp/issues/13801).
+* Show the in-progress state for a feature in its detail panel on the Feature Discovery Hub. See [#13787](https://github.com/google/site-kit-wp/issues/13787).
+* Resume the newsletter sign-up form setup when clicking the "Complete setup" CTA on its feature card in the Feature Discovery Hub. See [#13786](https://github.com/google/site-kit-wp/issues/13786).
+* Show the newsletter sign-up form's in-progress state on its feature card in the Feature Discovery Hub. See [#13785](https://github.com/google/site-kit-wp/issues/13785).
+* Require a nonce to disconnect from the user menu, and only remove a user's token on the "revoked" splash screen when Google refuses to refresh it. See [#13773](https://github.com/google/site-kit-wp/issues/13773).
+* Add the survey CTA step to the Reader Revenue Manager survey setup. See [#13742](https://github.com/google/site-kit-wp/issues/13742).
+* Add a draft survey CTA that saves the selected questions in the Reader Revenue Manager survey setup. See [#13741](https://github.com/google/site-kit-wp/issues/13741).
+* Add the survey questions step to the Reader Revenue Manager survey setup. See [#13740](https://github.com/google/site-kit-wp/issues/13740).
+* Add a datapoint and action for updating a Reader Revenue Manager publication's CTA. See [#13738](https://github.com/google/site-kit-wp/issues/13738).
+* Add necessary infrastructure to retrieve a specific Reader Revenue Manager publication. See [#13737](https://github.com/google/site-kit-wp/issues/13737).
+* Add necessary infrastructure to retrieve catalog of Reader Revenue Manager survey questions. See [#13736](https://github.com/google/site-kit-wp/issues/13736).
+* Update the RRM newsletter feature's release version to the correct value. See [#13558](https://github.com/google/site-kit-wp/issues/13558).
+* Add a "Help us improve" menu with feedback reasons to the thumbs feedback in the Site Goals widgets and selection panel. See [#13447](https://github.com/google/site-kit-wp/issues/13447).
 
 **Fixed**
 
-* Prevent overlay notifications from appearing when the dashboard tour is active. See [#12478](https://github.com/google/site-kit-wp/issues/12478).
-* Fix Welcome Modal reappearing after dismissing and resubmitting Key Metrics answers. Props anishesg. See [#12477](https://github.com/google/site-kit-wp/issues/12477).
+* Fix the layout of the Ads conversion tracking screen so its content sits on a white panel, like other Site Kit setup screens. See [#14396](https://github.com/google/site-kit-wp/issues/14396).
+* Update Google Tag Container Destination IDs when Analytics sources change. See [#14334](https://github.com/google/site-kit-wp/issues/14334).
+* Fix typos and align with the style guide for grammar and punctuation in copy for features on the Feature Discovery Hub. See [#14218](https://github.com/google/site-kit-wp/issues/14218).
+* Fix inconsistent locales in Google support article links. See [#14217](https://github.com/google/site-kit-wp/issues/14217).
+* Fix the "Show me" button on PageSpeed Insights and visitor groups success notices. See [#14216](https://github.com/google/site-kit-wp/issues/14216).
+* Ensure the Reader Revenue Manager newsletter sign-up feature's card remains present on the "What's new?" tab when its setup is interrupted. See [#14215](https://github.com/google/site-kit-wp/issues/14215).
+* Add an info icon with a tooltip to the “Visitor breakdown” tile in the latest post performance section of the Recent activity tab. See [#14111](https://github.com/google/site-kit-wp/issues/14111).
+* Ensure WooCommerce purchase events with discounts reflect actual price paid in event tracking. See [#14095](https://github.com/google/site-kit-wp/issues/14095).
+* Fix the Key action rate in Site Goals, the Sales rate and Form completion rate Key Metrics tiles, the dashboard PDF, and the email report showing values above 100%. See [#14010](https://github.com/google/site-kit-wp/issues/14010).
 
 [See changelog for all versions](https://raw.githubusercontent.com/google/site-kit-wp/main/changelog.txt).

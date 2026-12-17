@@ -45,6 +45,7 @@ class UR_Frontend {
 		add_filter( 'user_registration_my_account_shortcode', array( $this, 'user_registration_my_account_layout' ) );
 		add_filter( 'user_registration_before_save_profile_details', array( $this, 'user_registration_before_save_profile_details' ), 10, 3 );
 		add_filter( 'user_registration_login_redirect', array( $this, 'login_redirect' ), 10, 2 );
+		add_filter( 'allowed_redirect_hosts', array( $this, 'allow_custom_redirect_host' ) );
 		add_filter( 'user_registration_redirect_after_logout', array( $this, 'logout_redirect' ), 10, 1 );
 		add_action( 'init', array( $this, 'ur_register_payment_tab_if_eligible' ) );
 	}
@@ -81,22 +82,21 @@ class UR_Frontend {
 			return $profile;
 		}
 
-		if ( ! ur_option_checked( 'user_registration_ajax_form_submission_on_edit_profile', false ) ) {
-			if ( isset( $_POST['profile_pic_url'] ) || isset( $_POST['profile-pic-url'] ) ) {
-				$value = isset( $_POST['profile_pic_url'] ) ? sanitize_text_field( wp_unslash( $_POST['profile_pic_url'] ) ) : ( isset( $_POST['profile-pic-url'] ) ? sanitize_text_field( wp_unslash( $_POST['profile-pic-url'] ) ) : '' );
-				if ( ! is_array( $value ) && ! ur_is_valid_url( $value ) ) {
-					$valid_form_data['profile_pic_url']        = new stdClass();
-					$valid_form_data['profile_pic_url']->value = $value;
-				}
+		if ( isset( $_POST['profile_pic_url'] ) || isset( $_POST['profile-pic-url'] ) ) {
+			$value = isset( $_POST['profile_pic_url'] ) ? sanitize_text_field( wp_unslash( $_POST['profile_pic_url'] ) ) : ( isset( $_POST['profile-pic-url'] ) ? sanitize_text_field( wp_unslash( $_POST['profile-pic-url'] ) ) : '' );
+			if ( ! is_array( $value ) && ! ur_is_valid_url( $value ) ) {
+				$valid_form_data['profile_pic_url']        = new stdClass();
+				$valid_form_data['profile_pic_url']->value = $value;
 			}
 		} elseif ( isset( $_POST['form_data'] ) ) {
 				$form_data = json_decode( wp_unslash( $_POST['form_data'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 
 			foreach ( $form_data as $data ) {
-				if ( isset( $data->field_name ) && 'user_registration_profile_pic_url' === $data->field_name ) {
+				// Unrendered fields send field_name only - require value too, or this wipes the picture.
+				if ( isset( $data->field_name, $data->value ) && 'user_registration_profile_pic_url' === $data->field_name ) {
 					if ( ! is_array( $data->value ) && ! ur_is_valid_url( $data->value ) ) {
 						$valid_form_data['profile_pic_url']        = new stdClass();
-						$valid_form_data['profile_pic_url']->value = isset( $data->value ) ? $data->value : '';
+						$valid_form_data['profile_pic_url']->value = $data->value;
 					}
 				}
 			}
@@ -109,13 +109,20 @@ class UR_Frontend {
 				(array) json_decode( sanitize_text_field( wp_unslash( $_POST['ur_removed_profile_pic'] ) ) ) :
 				array();
 
-			if ( ! empty( $previous_attachment_id ) && ! empty( $removed_attachment_id ) && ! empty( $previous_attachment_id[0] ) ) {
-				if ( in_array( $previous_attachment_id[0], $removed_attachment_id ) ) {
-					unlink( get_attached_file( $previous_attachment_id[0] ) );
-					wp_delete_attachment( $previous_attachment_id[0], true );
+			$remove_previous_attachment = ! empty( $previous_attachment_id ) && ! empty( $removed_attachment_id ) && ! empty( $previous_attachment_id[0] ) && in_array( $previous_attachment_id[0], $removed_attachment_id );
+
+			if ( $remove_previous_attachment ) {
+				// Verify the attachment belongs to this user before deleting.
+				if ( (int) get_post_field( 'post_author', $previous_attachment_id[0] ) !== (int) $user_id ) {
+					return $profile;
 				}
 			}
-			ur_upload_profile_pic( $valid_form_data, $user_id );
+
+			// Only delete the previous picture once the new one is confirmed saved, so a failed upload never leaves the meta pointing at a deleted file.
+			if ( ur_upload_profile_pic( $valid_form_data, $user_id ) && $remove_previous_attachment ) {
+				unlink( get_attached_file( $previous_attachment_id[0] ) );
+				wp_delete_attachment( $previous_attachment_id[0], true );
+			}
 		}
 		if ( isset( $profile['user_registration_profile_pic_url'] ) ) {
 			unset( $profile['user_registration_profile_pic_url'] );
@@ -217,17 +224,60 @@ class UR_Frontend {
 		} elseif ( 'internal-page' === $redirect_option ) {
 			$page_id = get_option( 'user_registration_login_options_after_login_redirect_page', 0 );
 			if ( 0 !== absint( $page_id ) ) {
-				$redirect = get_permalink( $page_id );
+				$redirect = get_permalink( ur_get_translated_page_id( $page_id ) );
 			} else {
 				ur_get_logger()->info( sprintf( 'Invalid page ID %s set for after login redirection.', $page_id ), array( 'source' => 'user-registration' ) );
 			}
 		} elseif ( 'previous-page' === $redirect_option ) {
-			if ( wp_get_referer() ) {
-				$redirect = wp_get_referer();
+			$referer = ! empty( $_REQUEST['previous_page'] ) ? esc_url_raw( wp_unslash( $_REQUEST['previous_page'] ) ) : wp_get_referer();
+			$referer = $referer ? wp_validate_redirect( $referer, '' ) : '';
+
+			if ( $referer ) {
+				$login_page_id = absint( get_option( 'user_registration_login_page_id' ) );
+				if ( $login_page_id && $login_page_id === url_to_postid( $referer ) ) {
+					$redirect = ur_get_my_account_url();
+				} else {
+					$redirect = $referer;
+				}
 			}
 		}
 		return apply_filters( 'user_registration_login_redirect_url', $redirect, $user, $redirect_option );
 	}
+	/**
+	 * Allow the admin-configured external login redirect host through wp_validate_redirect().
+	 *
+	 * The after-login redirect is validated against the allowed hosts, so the External URL set
+	 * in Login Options has to be listed or that setting would fall back to the home page.
+	 *
+	 * @since 5.2.8
+	 *
+	 * @param string[] $hosts Allowed redirect host names.
+	 * @return string[] Allowed redirect host names.
+	 */
+	public function allow_custom_redirect_host( $hosts ) {
+		if ( ! ur_string_to_bool( get_option( 'user_registration_login_options_enable_custom_redirect', false ) ) ) {
+			return $hosts;
+		}
+
+		if ( 'external-url' !== get_option( 'user_registration_login_options_redirect_after_login', 'no-redirection' ) ) {
+			return $hosts;
+		}
+
+		$external_url = get_option( 'user_registration_login_options_after_login_redirect_external_url', '' );
+
+		if ( empty( $external_url ) || ! ur_is_valid_url( $external_url ) ) {
+			return $hosts;
+		}
+
+		$host = wp_parse_url( $external_url, PHP_URL_HOST );
+
+		if ( ! empty( $host ) && ! in_array( $host, $hosts, true ) ) {
+			$hosts[] = $host;
+		}
+
+		return $hosts;
+	}
+
 	public function logout_redirect( $redirect ) {
 		if ( ! ur_string_to_bool( get_option( 'user_registration_login_options_enable_custom_redirect', false ) ) ) {
 			return $redirect;
@@ -248,7 +298,7 @@ class UR_Frontend {
 		} elseif ( 'internal-page' === $redirect_option ) {
 			$page_id = get_option( 'user_registration_login_options_after_logout_redirect_page', 0 );
 			if ( 0 !== absint( $page_id ) ) {
-				$redirect = get_permalink( $page_id );
+				$redirect = get_permalink( ur_get_translated_page_id( $page_id ) );
 			} else {
 				ur_get_logger()->info( sprintf( 'Invalid page ID %s set for after logout redirection.', $page_id ), array( 'source' => 'user-registration' ) );
 			}
@@ -357,6 +407,10 @@ class UR_Frontend {
 	 * Check if can add payment tabs.
 	 */
 	public function ur_register_payment_tab_if_eligible() {
+		// Rewrite rules are global, so the endpoints are always registered regardless of the current user.
+		$this->ur_add_payments_tab_endpoint();
+		$this->ur_add_membership_tab_endpoint();
+
 		$user_id = get_current_user_id();
 
 		$payment_method = get_user_meta( $user_id, 'ur_payment_method', true );
@@ -365,8 +419,11 @@ class UR_Frontend {
 
 		$ur_payment_subscription = get_user_meta( $user_id, 'ur_payment_subscription', true );
 
-		if ( 'membership' === $user_source || $payment_method ) {
-			add_action( 'wp_loaded', array( $this, 'ur_add_payments_tab_endpoint' ) );
+		$user = wp_get_current_user();
+
+		$is_admin = in_array( 'administrator', (array) $user->roles, true );
+
+		if ( 'membership' === $user_source || $payment_method || $is_admin ) {
 			add_filter( 'user_registration_account_menu_items', array( $this, 'urm_payment_history_tab' ), 10, 1 );
 			add_action(
 				'user_registration_account_urm-payments_endpoint',
@@ -378,7 +435,6 @@ class UR_Frontend {
 		}
 
 		if ( 'membership' === $user_source || ( ! empty( $payment_method ) && ( ! empty( $ur_payment_subscription ) || 'paypal_standard' === $payment_method ) ) ) {
-			add_action( 'wp_loaded', array( $this, 'ur_add_membership_tab_endpoint' ) );
 			add_filter( 'user_registration_account_menu_items', array( $this, 'ur_membership_tab' ), 10, 1 );
 			add_action(
 				'user_registration_account_ur-membership_endpoint',
@@ -399,9 +455,6 @@ class UR_Frontend {
 		$new_items                 = array();
 		$new_items['urm-payments'] = __( 'Payments', 'user-registration' );
 		$items                     = array_merge( $items, $new_items );
-
-		$mask = Ur()->query->get_endpoints_mask();
-		add_rewrite_endpoint( 'ur-membership', $mask );
 
 		return $this->insert_after_helper( $items, $new_items, 'edit-profile' );
 	}
@@ -436,6 +489,16 @@ class UR_Frontend {
 	 * Membership tab content.
 	 */
 	public function user_registration_urm_payments_tab_endpoint_content() {
+
+		$user = wp_get_current_user();
+
+		$is_admin = in_array( 'administrator', (array) $user->roles, true );
+
+		if ( $is_admin ) {
+			esc_html_e( 'You do not have any payment records', 'user-registration' );
+			return;
+		}
+
 		do_action( 'user_registration_before_payments_tab_contents' );
 
 		$layout = get_option( 'user_registration_my_account_layout', 'vertical' );
@@ -490,7 +553,7 @@ class UR_Frontend {
 		$meta_value = get_user_meta( $user_id, 'ur_payment_invoices', true );
 		if ( 'membership' !== $user_source ) {
 			if ( ! empty( $meta_value ) && is_array( $meta_value ) ) {
-				foreach ( $meta_value as $values ) {
+				foreach ( ur_get_valid_payment_invoices( $meta_value ) as $values ) {
 					$total_items[] = array(
 						'user_id'        => $user_id,
 						'transaction_id' => $values['invoice_no'] ?? '',
@@ -546,7 +609,7 @@ class UR_Frontend {
 		$mask = Ur()->query->get_endpoints_mask();
 
 		add_rewrite_endpoint( 'urm-payments', $mask );
-		flush_rewrite_rules();
+		ur_maybe_flush_rewrite_rules( 'urm-payments' );
 	}
 
 	/**
@@ -556,7 +619,7 @@ class UR_Frontend {
 		$mask = Ur()->query->get_endpoints_mask();
 
 		add_rewrite_endpoint( 'ur-membership', $mask );
-		flush_rewrite_rules();
+		ur_maybe_flush_rewrite_rules( 'ur-membership' );
 	}
 
 	/**
@@ -618,7 +681,7 @@ class UR_Frontend {
 					$membership['active_gateways'] = $active_gateways;
 					$membership_process            = urm_get_membership_process( $user_id );
 
-					$is_upgrading = ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $membership['post_id'] ] );
+					$is_upgrading           = ! empty( $membership_process['upgrade'] ) && isset( $membership_process['upgrade'][ $membership['post_id'] ] );
 					$is_purchasing_multiple = ! empty( $membership_process['multiple'] ) && in_array( $membership['post_id'], $membership_process['multiple'] );
 					$is_renewing            = ! empty( $membership_process['renew'] ) && in_array( $membership['post_id'], $membership_process['renew'] );
 
@@ -636,13 +699,13 @@ class UR_Frontend {
 					$subscription_data = $members_subscription_repository->get_subscription_data_by_subscription_id( $membership['subscription_id'] );
 
 					$data = array(
-						'membership'        => $membership,
-						'is_upgrading'      => $is_upgrading,
-						'is_purchasing_multiple'      => $is_purchasing_multiple,
-						'is_renewing'      => $is_renewing,
-						'bank_data'         => $bank_data,
-						'renewal_behaviour' => get_option( 'user_registration_renewal_behaviour', 'automatic' ),
-						'subscription_data' => $subscription_data,
+						'membership'             => $membership,
+						'is_upgrading'           => $is_upgrading,
+						'is_purchasing_multiple' => $is_purchasing_multiple,
+						'is_renewing'            => $is_renewing,
+						'bank_data'              => $bank_data,
+						'renewal_behaviour'      => get_option( 'user_registration_renewal_behaviour', 'automatic' ),
+						'subscription_data'      => $subscription_data,
 					);
 
 					if ( ! empty( $last_order ) ) {
@@ -658,6 +721,44 @@ class UR_Frontend {
 					$currency   = empty( $currency ) ? get_option( 'user_registration_payment_currency', 'USD' ) : $currency;
 
 					$amount = $membership['billing_amount'] ?? '';
+					if ( isset( $membership['post_content']['type'] ) && 'subscription' === $membership['post_content']['type'] && isset( $membership['post_content']['amount'] ) ) {
+						$amount = (float) $membership['post_content']['amount'];
+
+						$subscription_last_order = $orders_repository->get_order_by_subscription( $membership['subscription_id'] );
+						if ( ! empty( $subscription_last_order['ID'] ) ) {
+							$tax_order_meta = $orders_repository->get_order_meta_by_order_id_and_meta_key( $subscription_last_order['ID'], 'tax_data' );
+							$tax_data       = ! empty( $tax_order_meta['meta_value'] ) ? json_decode( $tax_order_meta['meta_value'], true ) : array();
+							$tax_rate       = ! empty( $tax_data['tax_rate'] ) ? (float) $tax_data['tax_rate'] : 0;
+							$is_exclusive   = ! empty( $tax_data['tax_calculation_method'] );
+
+							if ( $tax_rate > 0 && $is_exclusive ) {
+								$amount += round( $amount * $tax_rate / 100, 2 );
+							}
+						}
+
+						$amount = number_format( $amount, 2, '.', '' );
+					}
+
+					if ( isset( $membership['post_content']['type'] ) && 'subscription' === $membership['post_content']['type'] ) {
+
+						if ( isset( $membership['post_content']['amount'] ) ) {
+							$amount = (float) $membership['post_content']['amount'];
+						}
+
+						$subscription_last_order = $orders_repository->get_order_by_subscription( $membership['subscription_id'] );
+						if ( ! empty( $subscription_last_order['ID'] ) && 'authorize' !== $subscription_last_order['payment_method'] ) {
+							$tax_order_meta = $orders_repository->get_order_meta_by_order_id_and_meta_key( $subscription_last_order['ID'], 'tax_data' );
+							$tax_data       = ! empty( $tax_order_meta['meta_value'] ) ? json_decode( $tax_order_meta['meta_value'], true ) : array();
+							$tax_rate       = ! empty( $tax_data['tax_rate'] ) ? (float) $tax_data['tax_rate'] : 0;
+							$is_exclusive   = ! empty( $tax_data['tax_calculation_method'] );
+
+							if ( $tax_rate > 0 && $is_exclusive ) {
+								$amount += round( $amount * $tax_rate / 100, 2 );
+							}
+						}
+
+						$amount = number_format( $amount, 2, '.', '' );
+					}
 
 					if ( isset( $currencies[ $currency ]['symbol_pos'] ) && 'right' === $currencies[ $currency ]['symbol_pos'] ) {
 						$amount = $amount . '' . $currencies[ $currency ]['symbol'];
@@ -673,9 +774,42 @@ class UR_Frontend {
 						} else {
 							$duration_val = $duration;
 						}
-						$data['period'] = 'subscription' === $membership['post_content']['type'] ? $amount . ' every ' . $duration_val . ' ' . ucfirst($membership['billing_cycle']) : $amount;
+						$data['period'] = 'subscription' === $membership['post_content']['type'] ? $amount . ' every ' . $duration_val . ' ' . ucfirst( $membership['billing_cycle'] ) : $amount;
 					} else {
 						$data['period'] = $amount;
+					}
+
+					// UR-4386: Local Currency terms show the full recurring price via the stored converted
+					// amount, not total_amount (a coupon discounts the first order, e.g. 100% => 0).
+					if ( 'free' !== ( $membership['post_content']['type'] ?? '' ) ) {
+						$period_order = $orders_repository->get_order_by_subscription( $membership['subscription_id'] );
+
+						if ( ! empty( $period_order['ID'] ) ) {
+							$local_currency_meta = $orders_repository->get_order_meta_by_order_id_and_meta_key( $period_order['ID'], 'local_currency' );
+							$lc_full_meta        = $orders_repository->get_order_meta_by_order_id_and_meta_key( $period_order['ID'], 'local_currency_converted_amount' );
+
+							if ( ! empty( $local_currency_meta['meta_value'] ) && ! empty( $lc_full_meta['meta_value'] ) ) {
+								$recurring_amount = (float) $lc_full_meta['meta_value'];
+
+								// Re-apply exclusive tax (converted amount is pre-tax).
+								$tax_order_meta = $orders_repository->get_order_meta_by_order_id_and_meta_key( $period_order['ID'], 'tax_data' );
+								$tax_data       = ! empty( $tax_order_meta['meta_value'] ) ? json_decode( $tax_order_meta['meta_value'], true ) : array();
+								if ( ! empty( $tax_data['tax_rate'] ) && ! empty( $tax_data['tax_calculation_method'] ) ) {
+									$recurring_amount += round( $recurring_amount * (float) $tax_data['tax_rate'] / 100, 2 );
+								}
+
+								$order_symbol         = ur_get_currency_symbol( $local_currency_meta['meta_value'] );
+								$order_amount_display = $order_symbol . number_format( $recurring_amount, 2 );
+
+								$duration_suffix = '';
+								$every_pos       = strpos( $data['period'], ' every ' );
+								if ( false !== $every_pos ) {
+									$duration_suffix = substr( $data['period'], $every_pos );
+								}
+
+								$data['period'] = $order_amount_display . $duration_suffix;
+							}
+						}
 					}
 
 					$subscription_last_order = $orders_repository->get_order_by_subscription( $membership['subscription_id'] );
@@ -711,12 +845,22 @@ class UR_Frontend {
 				'type'   => 'subscription',
 				'status' => 'active' === $ur_payment_subscription_status,
 			);
-			$payment_details['membership']['status']             = $ur_payment_subscription_status;
-			$payment_details['membership']['expiry_date']        = get_user_meta( $user_id, 'ur_payment_subscription_expiry', true );
-			$payment_details['subscription_data']['expiry_date'] = get_user_meta( $user_id, 'ur_payment_subscription_expiry', true );
+			$payment_details['membership']['status'] = $ur_payment_subscription_status;
+
+			$subscription_expiry = get_user_meta( $user_id, 'ur_payment_subscription_expiry', true );
+			$next_billing_date   = get_user_meta( $user_id, 'ur_payment_next_billing_date', true );
+			$is_renewing         = 'active' === $ur_payment_subscription_status && empty( $payment_details['membership']['cancel_sub'] );
+
+			// The period end is only the next billing date while the subscription still renews.
+			if ( $is_renewing && empty( $next_billing_date ) && ! empty( $subscription_expiry ) ) {
+				$next_billing_date = $subscription_expiry;
+			}
+
+			$payment_details['membership']['expiry_date']        = $subscription_expiry;
+			$payment_details['subscription_data']['expiry_date'] = $subscription_expiry;
 			$payment_details['membership']['start_date']         = $user->user_registered;
 			$payment_details['subscription_data']['start_date']  = $user->user_registered;
-			$payment_details['membership']['next_billing_date']  = get_user_meta( $user_id, 'ur_payment_next_billing_date', true );
+			$payment_details['membership']['next_billing_date']  = $next_billing_date;
 
 			if ( 'paypal_standard' === $payment_method ) {
 				$payment_details['membership']['billing_amount'] = get_user_meta( $user_id, 'ur_payment_total_amount', true );

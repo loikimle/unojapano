@@ -16,8 +16,12 @@ import * as URIcon from "../../components/Icon/Icon";
 // Import new components
 import {
 	DefaultFormMissing,
+	DisabledEmails,
+	LegacyPaymentFields,
 	MembershipField,
+	MigrateExistingUsers,
 	PaymentSetup,
+	RegistrationDisabled,
 	RequiredPagesMissing,
 	SendTestEmail,
 	SpamProtection
@@ -31,16 +35,28 @@ const submitReviewUrl =
 	"https://wordpress.org/support/plugin/user-registration/reviews/?rate=5#new-post";
 const ticketUrl =
 	"https://wordpress.org/support/plugin/user-registration/#new-topic-0";
+// Long enough for the last step's 5s result toast to be read before leaving the page.
+const SETUP_COMPLETE_REDIRECT_DELAY_MS = 5000;
 
 const SiteAssistant = () => {
 	const [open, setOpen] = useState({
+		registrationDisabled: false,
 		defaultForm: false,
 		requiredPages: false,
+		migrateUsers: false,
 		paymentSetup: false,
+		disabledEmails: false,
 		sendTestEmail: false,
 		spamProtection: false,
-		membershipField: false
+		membershipField: false,
+		legacyPaymentFields: false
 	});
+
+	// Check if the WordPress "Anyone can register" option allows registration
+	const usersCanRegister =
+		typeof _UR_DASHBOARD_ !== "undefined" &&
+		_UR_DASHBOARD_.site_assistant_data &&
+		_UR_DASHBOARD_.site_assistant_data.users_can_register;
 
 	// Check if default form exists
 	const hasDefaultForm =
@@ -55,6 +71,17 @@ const SiteAssistant = () => {
 		_UR_DASHBOARD_.site_assistant_data.missing_pages
 			? _UR_DASHBOARD_.site_assistant_data.missing_pages
 			: [];
+
+	// Check if the disabled emails notice is already handled (enabled or skipped)
+	const initialDisabledEmailsHandled =
+		typeof _UR_DASHBOARD_ === "undefined" ||
+		!_UR_DASHBOARD_.site_assistant_data ||
+		_UR_DASHBOARD_.site_assistant_data.disabled_emails_handled !== false;
+
+	// State to track if the disabled emails notice was handled during this session
+	const [disabledEmailsHandled, setDisabledEmailsHandled] = useState(
+		initialDisabledEmailsHandled
+	);
 
 	// Check if test email was already sent successfully
 	const initialTestEmailSent =
@@ -100,6 +127,16 @@ const SiteAssistant = () => {
 		initialPaymentSetupHandled
 	);
 
+	// Check if the legacy payment fields notice was already handled (no forms use them, or dismissed)
+	const initialLegacyPaymentFieldsHandled =
+		typeof _UR_DASHBOARD_ === "undefined" ||
+		!_UR_DASHBOARD_.site_assistant_data ||
+		_UR_DASHBOARD_.site_assistant_data.legacy_payment_fields_handled !==
+			false;
+
+	// State to track if the legacy payment fields notice was handled during this session
+	const [legacyPaymentFieldsHandled, setLegacyPaymentFieldsHandled] =
+		useState(initialLegacyPaymentFieldsHandled);
 
 	const membershipEnabled =
 		typeof _UR_DASHBOARD_ !== "undefined" &&
@@ -128,14 +165,49 @@ const SiteAssistant = () => {
 		hasMembershipPlans &&
 		!membershipFieldHandled;
 
+	const unlinkedUsersCount =
+		(typeof _UR_DASHBOARD_ !== "undefined" &&
+			_UR_DASHBOARD_.site_assistant_data &&
+			_UR_DASHBOARD_.site_assistant_data.unlinked_users_count) ||
+		0;
+
+	const initialUsersMigrationHandled =
+		typeof _UR_DASHBOARD_ === "undefined" ||
+		!_UR_DASHBOARD_.site_assistant_data ||
+		_UR_DASHBOARD_.site_assistant_data.unlinked_users_handled !== false;
+
+	const [usersMigrationHandled, setUsersMigrationHandled] = useState(
+		initialUsersMigrationHandled
+	);
+
+	const registrationForms =
+		(typeof _UR_DASHBOARD_ !== "undefined" &&
+			_UR_DASHBOARD_.site_assistant_data &&
+			_UR_DASHBOARD_.site_assistant_data.registration_forms) ||
+		[];
+
+	const shouldShowUsersMigration =
+		unlinkedUsersCount > 0 &&
+		registrationForms.length > 0 &&
+		!usersMigrationHandled;
+
 	// State to track if all components are completed
 	const [allCompleted, setAllCompleted] = useState(false);
+
+	// Callback to handle when existing users are linked
+	const handleUsersMigrationHandled = useCallback(() => {
+		setUsersMigrationHandled(true);
+	}, []);
+
+	// Callback to handle when emails are enabled or the notice is skipped
+	const handleDisabledEmailsHandled = useCallback(() => {
+		setDisabledEmailsHandled(true);
+	}, []);
 
 	// Callback to handle when test email is sent successfully
 	const handleTestEmailSent = useCallback(() => {
 		setTestEmailSent(true);
 	}, []);
-
 
 	// Callback to handle when spam protection is handled (skipped)
 	const handleSpamProtectionHandled = useCallback(() => {
@@ -147,30 +219,41 @@ const SiteAssistant = () => {
 		setPaymentSetupHandled(true);
 	}, []);
 
-
 	const handleMembershipFieldHandled = useCallback(() => {
 		setMembershipFieldHandled(true);
+	}, []);
+
+	const handleLegacyPaymentFieldsHandled = useCallback(() => {
+		setLegacyPaymentFieldsHandled(true);
 	}, []);
 
 	const toggleOpen = useCallback(
 		(id) => {
 			if (typeof id === "undefined") {
 				const site_config_array = [
+					usersCanRegister,
 					hasDefaultForm,
 					missingPagesData.length === 0,
+					!shouldShowUsersMigration,
 					!shouldShowMembershipField,
 					paymentSetupHandled,
+					disabledEmailsHandled,
 					testEmailSent,
-					spamProtectionHandled
+					spamProtectionHandled,
+					legacyPaymentFieldsHandled
 				];
 
 				const openKeys = [
+					"registrationDisabled",
 					"defaultForm",
 					"requiredPages",
+					"migrateUsers",
 					"membershipField",
 					"paymentSetup",
+					"disabledEmails",
 					"sendTestEmail",
-					"spamProtection"
+					"spamProtection",
+					"legacyPaymentFields"
 				];
 
 				const firstFalseIndex = site_config_array.findIndex(
@@ -191,12 +274,16 @@ const SiteAssistant = () => {
 			});
 		},
 		[
+			usersCanRegister,
 			hasDefaultForm,
 			missingPagesData.length,
+			shouldShowUsersMigration,
 			shouldShowMembershipField,
 			paymentSetupHandled,
+			disabledEmailsHandled,
 			testEmailSent,
-			spamProtectionHandled
+			spamProtectionHandled,
+			legacyPaymentFieldsHandled
 		]
 	);
 
@@ -204,12 +291,16 @@ const SiteAssistant = () => {
 	useEffect(() => {
 		// Check if all components are handled
 		const allComponentsHandled =
+			usersCanRegister &&
 			hasDefaultForm &&
 			missingPagesData.length === 0 &&
+			!shouldShowUsersMigration &&
 			!shouldShowMembershipField &&
+			disabledEmailsHandled &&
 			testEmailSent &&
 			spamProtectionHandled &&
-			paymentSetupHandled;
+			paymentSetupHandled &&
+			legacyPaymentFieldsHandled;
 
 		// If all components are handled, show completion message and redirect
 		if (allComponentsHandled && !allCompleted) {
@@ -219,16 +310,20 @@ const SiteAssistant = () => {
 				window.location.href =
 					window._UR_DASHBOARD_?.adminURL +
 					"admin.php?page=user-registration";
-			}, 2000);
+			}, SETUP_COMPLETE_REDIRECT_DELAY_MS);
 		}
 
 		const site_config_array = [
+			usersCanRegister,
 			hasDefaultForm,
 			missingPagesData.length === 0,
+			!shouldShowUsersMigration,
 			!shouldShowMembershipField,
+			disabledEmailsHandled,
 			testEmailSent,
 			spamProtectionHandled,
-			paymentSetupHandled
+			paymentSetupHandled,
+			legacyPaymentFieldsHandled
 		];
 
 		const site_config_count =
@@ -263,12 +358,16 @@ const SiteAssistant = () => {
 
 		toggleOpen();
 	}, [
+		usersCanRegister,
 		hasDefaultForm,
 		missingPagesData.length,
+		shouldShowUsersMigration,
 		shouldShowMembershipField,
+		disabledEmailsHandled,
 		testEmailSent,
 		spamProtectionHandled,
 		paymentSetupHandled,
+		legacyPaymentFieldsHandled,
 		allCompleted
 	]);
 
@@ -314,6 +413,17 @@ const SiteAssistant = () => {
 				)}
 				{!allCompleted && (
 					<Stack gap="5">
+						{/* Registration Disabled - only show if WordPress "Anyone can register" is off */}
+						{!usersCanRegister && (
+							<RegistrationDisabled
+								isOpen={open.registrationDisabled}
+								onToggle={() =>
+									toggleOpen("registrationDisabled")
+								}
+								numbering={++config_number}
+							/>
+						)}
+
 						{/* Default Form Missing - only show if no default form exists */}
 						{!hasDefaultForm && (
 							<DefaultFormMissing
@@ -333,6 +443,15 @@ const SiteAssistant = () => {
 							/>
 						)}
 
+						{/* Migrate Existing Users - only show if there are unlinked users created outside UR */}
+						{shouldShowUsersMigration && (
+							<MigrateExistingUsers
+								isOpen={open.migrateUsers}
+								onToggle={() => toggleOpen("migrateUsers")}
+								onMigrated={handleUsersMigrationHandled}
+								numbering={++config_number}
+							/>
+						)}
 
 						{shouldShowMembershipField && (
 							<MembershipField
@@ -349,6 +468,28 @@ const SiteAssistant = () => {
 								isOpen={open.paymentSetup}
 								onToggle={() => toggleOpen("paymentSetup")}
 								onSkipped={handlePaymentSetupHandled}
+								numbering={++config_number}
+							/>
+						)}
+
+						{/* Legacy Payment Fields - only show while a form still uses one and it hasn't been dismissed */}
+						{!legacyPaymentFieldsHandled && (
+							<LegacyPaymentFields
+								isOpen={open.legacyPaymentFields}
+								onToggle={() =>
+									toggleOpen("legacyPaymentFields")
+								}
+								onSkipped={handleLegacyPaymentFieldsHandled}
+								numbering={++config_number}
+							/>
+						)}
+
+						{/* Emails Disabled - only show while the master disable setting is on */}
+						{!disabledEmailsHandled && (
+							<DisabledEmails
+								isOpen={open.disabledEmails}
+								onToggle={() => toggleOpen("disabledEmails")}
+								onHandled={handleDisabledEmailsHandled}
 								numbering={++config_number}
 							/>
 						)}

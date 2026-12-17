@@ -13,7 +13,7 @@
 @import "animation";
 
 // Components
-@import "components/button", "components/modal";
+@import "components/button", "components/modal", "components/wp7-compat";
 
 // loader
 .lds-dual-ring {
@@ -176,6 +176,29 @@
 	color: #222;
 }
 
+.user-registration-membership-notice__container.urm-notice-error {
+	background-color: #fdf3f2;
+	border-left-color: #e2401c;
+}
+
+.urm-spinner.is-active {
+	display: inline-block;
+	width: 14px;
+	height: 14px;
+	margin-left: 6px;
+	border: 2px solid rgba(0, 0, 0, 0.2);
+	border-top-color: currentColor;
+	border-radius: 50%;
+	vertical-align: middle;
+	animation: urm-spin 0.6s linear infinite;
+}
+
+@keyframes urm-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
 .user-registration-membership-notice__red {
 	padding: 10px;
 }
@@ -185,10 +208,15 @@
 }
 
 .user-registration-membership__close_notice {
+	background: none;
+	border: 0;
 	color: red;
 	cursor: pointer;
+	font-family: inherit;
+	font-size: inherit;
 	font-weight: bold;
-	padding-left: 16px;
+	line-height: inherit;
+	padding: 0 0 0 16px;
 }
 
 input.ur-input-border-green:not([type="range"]),
@@ -657,7 +685,7 @@ textarea.ur-input-border-red {
 				.required {
 					text-decoration: none;
 					border: none;
-					color: $red;
+					color: $required-red;
 				}
 
 				&.ur-label {
@@ -730,6 +758,7 @@ textarea.ur-input-border-red {
 		display: flex;
 		margin-top: 10px;
 		padding: 0 10px;
+		width: max-content;
 
 		.ur-submit-button {
 			margin-left: auto;
@@ -749,7 +778,7 @@ textarea.ur-input-border-red {
 		abbr.required {
 			text-decoration: none;
 			border: none;
-			color: $red;
+			color: $required-red;
 		}
 	}
 
@@ -1129,10 +1158,6 @@ textarea.ur-input-border-red {
 				.button-group {
 					margin-bottom: 10px;
 				}
-
-				.profile-pic-remove {
-					margin-right: 10px;
-				}
 			}
 
 			.user-registration-nick-name {
@@ -1201,15 +1226,15 @@ textarea.ur-input-border-red {
 }
 
 .ur-front-spinner {
-	background: url("../images/wpspin_light-2x.gif") no-repeat;
-	background-size: 16px 16px;
-	display: block;
-	opacity: 0.7;
-	filter: alpha(opacity=70);
+	display: inline-block;
 	width: 16px;
 	height: 16px;
-	margin-left: -40px;
-	float: left;
+	margin-left: -10px;
+	margin-right: 8px;
+	vertical-align: middle;
+	background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='none' stroke='%23ffffff' stroke-width='2.2' stroke-linecap='round' stroke-dasharray='24 100'/%3E%3C/svg%3E") no-repeat center;
+	background-size: 16px 16px;
+	animation: lds-dual-ring 0.8s linear infinite;
 }
 
 .user-registration-form-login {
@@ -1640,7 +1665,7 @@ span.ur-shortcode-form-embed-dot {
 // Spinner moved inside login and register button.
 .user-registration-Button,
 .ur-submit-button {
-	width: 100%;
+	// width: 100%;
 	background: var(--ur-primary-color, $primary_color);
 	border-radius: $border_radius_4;
 	border: 1px solid var(--ur-primary-color, $primary_color);
@@ -2102,7 +2127,8 @@ body {
 	}
 
 	&.user-registration-page,
-	&.user-registration-membership_page_user-registration-login-forms {
+	&.user-registration-membership_page_user-registration-login-forms,
+	.wp-block-user-registration-login-form {
 		.user-registration {
 			&.ur-frontend-form {
 				&:has(.ur-grid-2),
@@ -2372,6 +2398,7 @@ body {
 								.ur-submit-button {
 									margin-right: 0;
 									color: $white;
+									width: 100%;
 								}
 							}
 						}
@@ -2482,7 +2509,7 @@ body {
 								min-height: 38px;
 								max-height: 38px;
 								margin-bottom: 0;
-								padding: 0 14px 0 0;
+								padding: 0 14px;
 
 								&:focus {
 									border-color: var(
@@ -3943,6 +3970,29 @@ body.user-registration-page {
 
 	.user-registration-img-container {
 		width: 100px;
+
+		&.ur-profile-pic-uploading {
+			position: relative;
+
+			.profile-preview {
+				opacity: 0.4;
+			}
+
+			&::after {
+				content: "";
+				position: absolute;
+				box-sizing: border-box;
+				top: 50%;
+				left: 50%;
+				width: 24px;
+				height: 24px;
+				margin: -12px 0 0 -12px;
+				border: 3px solid rgba(0, 0, 0, 0.2);
+				border-top-color: #475bb2;
+				border-radius: 50%;
+				animation: lds-dual-ring 0.8s linear infinite;
+			}
+		}
 	}
 
 	h3 {
@@ -3956,13 +4006,48 @@ body.user-registration-page {
 		.button-group {
 			margin-bottom: 10px;
 		}
-
-		.profile-pic-remove {
-			margin-right: 10px;
-		}
 	}
 
 	.user-registration-nick-name {
 		color: $color_gray_two;
+	}
+}
+
+// WCAG 2.4.7: !important beats the per-form `outline: none` resets above.
+.ur-frontend-form {
+	// Buttons have no primary border on focus — outline is the sole indicator.
+	button:focus-visible,
+	input[type="submit"]:focus-visible,
+	input[type="button"]:focus-visible,
+	input[type="reset"]:focus-visible {
+		outline: 2px solid var(--ur-primary-color, $primary_color) !important;
+		outline-offset: 2px;
+	}
+
+	// Text fields already get a primary border on :focus. Do not stack a second
+	// outline ring (offset 0 still reads as a thicker/darker double border).
+	input:not([type="radio"]):not([type="checkbox"]):not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="file"]):not([type="range"]):not([type="color"]):not([type="image"]):focus-visible,
+	textarea:focus-visible,
+	select:focus-visible {
+		outline: none !important;
+		outline-offset: 0;
+	}
+
+	input[type="radio"]:focus-visible,
+	input[type="checkbox"]:focus-visible {
+		outline: 2px solid var(--ur-primary-color, $primary_color) !important;
+		outline-offset: 2px;
+		outline-style: auto !important;
+	}
+}
+
+// Each template's select border is more specific than select:focus; restate the focus colour at that specificity (no !important, so the Style Customizer's #form-id rules still win).
+$ur-select-focus-templates: default, bordered, flat, rounded;
+
+body.user-registration-page .user-registration {
+	@each $template in $ur-select-focus-templates {
+		&.ur-frontend-form--#{$template}:not(.login) form .ur-form-row .ur-form-grid select:not([type="radio"]):focus {
+			border-color: var(--ur-primary-color, $primary_color);
+		}
 	}
 }

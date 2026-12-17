@@ -27,7 +27,7 @@ $header_logo_align = 'left';
 $header_bg_color   = '#FFFFFF';
 
 $is_preview  = isset( $_GET['ur_email_preview'] ) && 'email_template_option' === sanitize_text_field( wp_unslash( $_GET['ur_email_preview'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-$email_width = $is_preview ? '600px' : '50%';
+$email_width = $is_preview ? '600px' : '100%';
 $max_width   = '600px';
 
 if ( empty( $footer_content ) ) {

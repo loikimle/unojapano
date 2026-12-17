@@ -1,8 +1,8 @@
 <?php
 
-$bank_data         = ( isset( $_GET['info'] ) && ! empty( $_GET['info'] ) ) ? wp_kses_post( $_GET['info'] ) : '';
+$bank_data         = ( isset( $_GET['info'] ) && ! empty( $_GET['info'] ) ) ? ur_escape_shortcodes( wp_kses_post( $_GET['info'] ) ) : '';
 $show_bank_data    = ( 'Free' === $bank_data || empty( $bank_data ) ) ? false : true;
-$transaction_id    = ( isset( $_GET['transaction_id'] ) && ! empty( $_GET['transaction_id'] ) ) ? wp_kses_post( $_GET['transaction_id'] ) : '';
+$transaction_id    = ( isset( $_GET['transaction_id'] ) && ! empty( $_GET['transaction_id'] ) ) ? sanitize_text_field( wp_unslash( $_GET['transaction_id'] ) ) : '';
 $username          = ( isset( $_GET['username'] ) && ! empty( $_GET['username'] ) ) ? wp_kses_post( $_GET['username'] ) : '';
 $main_content      = ! empty( $attributes['header'] ) ? wp_kses_post( $attributes['header'] ) : sprintf(
 	__( 'Thank You! Your registration was completed successfully.', 'user-registration' ),
@@ -47,13 +47,15 @@ $redirect_btn_url  = ! empty( $attributes['redirect_page_id'] )
 
 		<div class="ur-message">
 			<p>
-				<?php
-				$username = isset( $_GET['username'] ) ? $_GET['username'] : '';
-
+			<?php
 				$values = array();
 
-				if ( ! empty( $username ) ) {
-					$user                = get_user_by( 'login', sanitize_text_field( $username ) );
+				// Smart tags resolve only for the logged-in visitor's own account; a requested
+				// username is never trusted, so one member cannot read another's details here.
+			if ( is_user_logged_in() ) {
+				$user = wp_get_current_user();
+
+				if ( $user && $user->exists() ) {
 					$values['member_id'] = $user->ID;
 					$values['email']     = $user->user_email;
 					$values['context']   = 'thank_you_page';
@@ -63,14 +65,15 @@ $redirect_btn_url  = ! empty( $attributes['redirect_page_id'] )
 
 					$main_content = apply_filters( 'user_registration_process_smart_tags', $main_content, $values );
 				}
-				echo $main_content;
-				?>
+			}
+				echo wp_kses_post( $main_content );
+			?>
 			</p>
 
 			<?php if ( $show_bank_data && $show_bank_details ) : ?>
 				<div class="ur-bank-details">
-					<p class="ur-bank-details-title" ><?php echo __( 'Bank Details :' ); ?></p>
-					<?php echo $bank_data; ?>
+					<p class="ur-bank-details-title" ><?php echo __( 'Bank Details :', 'user-registration' ); ?></p>
+					<?php echo wp_kses_post( $bank_data ); ?>
 				</div>
 			<?php endif; ?>
 		</div>

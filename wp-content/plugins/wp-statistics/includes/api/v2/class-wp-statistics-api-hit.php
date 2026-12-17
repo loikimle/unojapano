@@ -2,6 +2,8 @@
 
 namespace WP_STATISTICS\Api\v2;
 
+if (!defined('ABSPATH')) exit; // Exit if accessed directly
+
 use Exception;
 use WP_STATISTICS\Helper;
 use WP_STATISTICS\Hits;
@@ -79,7 +81,13 @@ class Hit extends \WP_STATISTICS\RestAPI
 
         try {
             Helper::validateHitRequest();
-            Hits::record();
+
+            // A Tracker Debugger test hit is checked like a real visit but not recorded.
+            if (Hits::isDebuggerTestHit()) {
+                $responseData['test'] = true;
+            } else {
+                Hits::record();
+            }
 
             $responseData['status'] = true;
 

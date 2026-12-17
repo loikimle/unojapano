@@ -35,7 +35,7 @@ class AllInOneSEOPack implements Subscriber_Interface {
 		}
 
 		return [
-			'rocket_sitemap_preload_list' => 'add_all_in_one_seo_sitemap',
+			'rocket_sitemap_preload_list' => [ 'add_all_in_one_seo_sitemap', 15 ],
 		];
 	}
 
@@ -57,7 +57,9 @@ class AllInOneSEOPack implements Subscriber_Interface {
 		}
 
 		if (
-			( ! $aioseo_v4 && ! $sitemap_enabled ) ||
+			( ! $aioseo_v4 && ! $sitemap_enabled )
+			||
+			// @phpstan-ignore-next-line
 			( $aioseo_v4 && ! aioseo()->options->sitemap->general->enable )
 		) {
 			return $sitemaps;

@@ -462,7 +462,8 @@ if ( ! function_exists( 'ur_membership_install_required_pages' ) ) {
 			'option'  => '',
 		);
 		$pages['membership_thankyou'] = array(
-			'name'    => _x( 'membership-thankyou', 'Page slug', 'user-registration' ),
+			// Same slug the setup wizard uses, so the thank-you URL does not depend on which flow created the page.
+			'name'    => _x( 'thankyou', 'Page slug', 'user-registration' ),
 			'title'   => _x( 'Membership ThankYou', 'Page title', 'user-registration' ),
 			'content' => '[user_registration_membership_thank_you]',
 			'option'  => 'user_registration_thank_you_page_id',
@@ -534,6 +535,42 @@ if ( ! function_exists( 'check_membership_field_in_form' ) ) {
 	}
 }
 
+if ( ! function_exists( 'urm_get_renewal_behaviour' ) ) {
+	/**
+	 * Get the renewal behaviour a subscription was created or last renewed under.
+	 *
+	 * The gateway subscription is set up once with the behaviour of that moment (for example a Stripe
+	 * `cancel_at` for manual renewal), so reminder emails follow it instead of the current setting.
+	 * A subscription without a saved value falls back to the current setting.
+	 *
+	 * @param int $member_id       Member user ID.
+	 * @param int $subscription_id Local subscription ID.
+	 * @return string `automatic` or `manual`.
+	 */
+	function urm_get_renewal_behaviour( $member_id, $subscription_id = 0 ) {
+		$stored = $subscription_id ? get_user_meta( absint( $member_id ), 'urm_renewal_behaviour_' . absint( $subscription_id ), true ) : '';
+
+		return in_array( $stored, array( 'automatic', 'manual' ), true ) ? $stored : get_option( 'user_registration_renewal_behaviour', 'automatic' );
+	}
+}
+
+if ( ! function_exists( 'urm_save_renewal_behaviour' ) ) {
+	/**
+	 * Save the current renewal behaviour on a subscription.
+	 *
+	 * @param int $member_id       Member user ID.
+	 * @param int $subscription_id Local subscription ID.
+	 * @return void
+	 */
+	function urm_save_renewal_behaviour( $member_id, $subscription_id ) {
+		if ( ! $member_id || ! $subscription_id ) {
+			return;
+		}
+
+		update_user_meta( absint( $member_id ), 'urm_renewal_behaviour_' . absint( $subscription_id ), 'manual' === get_option( 'user_registration_renewal_behaviour', 'automatic' ) ? 'manual' : 'automatic' );
+	}
+}
+
 if ( ! function_exists( 'urm_get_membership_process' ) ) {
 	/**
 	 * Get or initialize the membership process structure for a user.
@@ -582,11 +619,15 @@ if ( ! function_exists( 'urm_check_user_membership_has_access' ) ) {
 	 * @param array $allowed_memberships Allowed memberships for access.
 	 */
 	function urm_check_user_membership_has_access( $allowed_memberships ) {
-		$members_subscription = new \WPEverest\URMembership\Admin\Repositories\MembersSubscriptionRepository();
+		if ( is_super_admin() ) {
+			return true;
+		}
 
 		if ( ! is_user_logged_in() ) {
 			return false;
 		}
+
+		$members_subscription = new \WPEverest\URMembership\Admin\Repositories\MembersSubscriptionRepository();
 
 		$user_memberships = $members_subscription->get_member_subscription( wp_get_current_user()->ID );
 
@@ -618,9 +659,13 @@ if ( ! function_exists( 'urm_get_form_user_payments' ) ) {
 	 * @param array $args Arguments.
 	 */
 	function urm_get_form_user_payments( $args ) {
-		$args['meta_key']               = 'ur_payment_status';
-		$args['meta_compare']           = 'EXISTS';
-		$args['meta_query']['relation'] = 'AND';
+		if ( ! isset( $args['meta_query'] ) ) {
+			$args['meta_query'] = array( 'relation' => 'AND' );
+		}
+		$args['meta_query'][] = array(
+			'key'     => 'ur_payment_status',
+			'compare' => 'EXISTS',
+		);
 
 		$user_query = new \WP_User_Query( $args );
 		$users      = $user_query->get_results();
@@ -762,7 +807,7 @@ if ( ! function_exists( 'urwc_handle_shop_restriction' ) ) {
 		remove_all_actions( 'woocommerce_after_shop_loop' );
 
 		add_action( 'woocommerce_no_products_found', 'ob_start', 0 );
-		add_action( 'woocommerce_no_products_found', 'ob_end_clean', PHP_INT_MAX );
+		add_action( 'woocommerce_no_products_found', 'ob_end_clean', PHP_INT_MAX, 0 );
 
 		add_action(
 			'wp_head',
@@ -808,6 +853,26 @@ if ( ! function_exists( 'urwc_handle_shop_restriction' ) ) {
 		);
 
 		return true;
+	}
+}
+
+if ( ! function_exists( 'ur_membership_parse_display_date' ) ) {
+	/**
+	 * Parse a membership date string that SubscriptionService formats as 'Y, F d'
+	 * (e.g. "2027, July 02") back into a timestamp.
+	 *
+	 * strtotime() can't reliably parse that format — it silently drops the year —
+	 * so this tries the exact format first and falls back to strtotime() for any
+	 * other date string shape.
+	 *
+	 * @param string $date_string Date string to parse.
+	 *
+	 * @return int|false Timestamp on success, false on failure.
+	 */
+	function ur_membership_parse_display_date( $date_string ) {
+		$parsed = DateTime::createFromFormat( 'Y, F d', $date_string );
+
+		return $parsed ? $parsed->getTimestamp() : strtotime( $date_string );
 	}
 }
 

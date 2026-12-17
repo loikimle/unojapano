@@ -51,6 +51,9 @@ class HMWP_Controllers_SecurityCheck extends HMWP_Classes_FrontController {
 		// Initiate security
 		$this->initSecurity();
 
+		// Warn when the selected Server Type does not fit the server that answers
+		HMWP_Classes_Tools::showServerMismatch();
+
 		// Add the Menu Tabs in variable
 		if ( is_rtl() ) {
 			HMWP_Classes_ObjController::getClass( 'HMWP_Classes_DisplayController' )->loadMedia( 'bootstrap.rtl' );
@@ -62,6 +65,15 @@ class HMWP_Controllers_SecurityCheck extends HMWP_Classes_FrontController {
 		HMWP_Classes_ObjController::getClass( 'HMWP_Classes_DisplayController' )->loadMedia( 'font-awesome' );
 		HMWP_Classes_ObjController::getClass( 'HMWP_Classes_DisplayController' )->loadMedia( 'settings' );
 		HMWP_Classes_ObjController::getClass( 'HMWP_Classes_DisplayController' )->loadMedia( 'alert' );
+		// The toggle styles live in switchery.css. Without it the switches on this
+		// page render as bare text.
+		HMWP_Classes_ObjController::getClass( 'HMWP_Classes_DisplayController' )->loadMedia( 'switchery' );
+
+		// The panels on this screen are WordPress postboxes, so they need the core
+		// scripts that make the collapse arrows work and remember their state.
+		wp_enqueue_script( 'postbox' );
+		wp_enqueue_script( 'common' );
+		wp_enqueue_script( 'wp-lists' );
 
 		if ( HMWP_Classes_Tools::getOption( 'hmwp_security_alert' ) ) {
 			if ( $this->securitycheck_time = get_option( HMWP_SECURITY_CHECK_TIME ) ) {
@@ -76,12 +88,15 @@ class HMWP_Controllers_SecurityCheck extends HMWP_Classes_FrontController {
 			HMWP_Classes_Error::setNotification( '<pre>' . htmlentities( $this->getSourceCode() ) . '</pre>' );
 		}
 
-		// Show connect for activation
-		if ( ! HMWP_Classes_Tools::getOption( 'hmwp_token' ) ) {
+		// Activation is a banner now; the full page opens only when asked
+		HMWP_Classes_ObjController::getClass( 'HMWP_Controllers_Connect' );
+		HMWP_Controllers_Connect::ensureLocalToken();
+		if ( HMWP_Controllers_Connect::showActivation() ) {
 			$this->show( 'Connect' );
 
 			return;
 		}
+		HMWP_Controllers_Connect::activationBanner();
 
 		$this->risktasks  = $this->getRiskTasks();
 		$this->riskreport = $this->getRiskReport();
@@ -139,6 +154,7 @@ class HMWP_Controllers_SecurityCheck extends HMWP_Classes_FrontController {
 	public function getRiskTasks() {
 		return array(
 			'checkPHP',
+			'checkPHP2Shell',
 			'checkXmlrpc',
 			'checkOldPlugins',
 			'checkFilePermissions',
@@ -212,6 +228,15 @@ class HMWP_Controllers_SecurityCheck extends HMWP_Classes_FrontController {
 				/* translators: 1: Required PHP version number. */
 				'message'  => wp_kses_post( sprintf( __( 'Your server is running an outdated version of PHP. Older PHP versions no longer receive security patches, leaving your site exposed to known vulnerabilities and reducing overall performance. <br /><br />Your website requires <strong>PHP %1$s</strong> or higher.', 'hide-my-wp' ), esc_html( '8.3' ) ) ),
 				'solution' => esc_html__( "Contact your hosting provider and request an upgrade to a supported PHP version, or migrate to a host that offers current PHP releases.", 'hide-my-wp' ),
+			),
+			'checkPHP2Shell'        => array(
+				'name'     => esc_html__( 'PHP2Shell vulnerability in PHP', 'hide-my-wp' ),
+				'value'    => false,
+				'valid'    => false,
+				'warning'  => false,
+				/* translators: 1: Plugin name. */
+				'message'  => wp_kses_post( sprintf( __( 'PHP2Shell (CVE-2026-109618 and CVE-2026-109619) is a critical flaw in PHP itself. Crafted requests can let an attacker run code on the server. The attack runs before WordPress loads, so no WordPress plugin can block it, %1$s included. <br /><br />PHP fixed it on 21 October 2026 in <strong>PHP 8.5.12, 8.4.27, 8.3.36 and 8.2.35</strong>. PHP 8.1 and older get no official update. <br /><br />Some hosts install the fix and keep the old version number. If your host confirms the fix is installed, ignore this task.', 'hide-my-wp' ), esc_html( HMWP_Classes_Tools::getOption( 'hmwp_plugin_name' ) ) ) ),
+				'solution' => wp_kses_post( __( 'Ask your hosting provider to update PHP to 8.5.12, 8.4.27, 8.3.36 or 8.2.35 and restart PHP. Until then, ask them to set <code>session.upload_progress.enabled = 0</code> in php.ini or in the PHP-FPM pool.', 'hide-my-wp' ) ),
 			),
 			'checkMysql'            => array(
 				'name'     => esc_html__( 'MySQL Version', 'hide-my-wp' ),
@@ -450,14 +475,14 @@ class HMWP_Controllers_SecurityCheck extends HMWP_Classes_FrontController {
 				'javascript' => "pro",
 			),
 			'checkFirewall'  => array(
-				'name'       => esc_html__( "7G/8G Firewall Not Loaded", 'hide-my-wp' ),
+				'name'       => esc_html__( "Firewall Not Loaded", 'hide-my-wp' ),
 				'value'      => false,
 				'valid'      => false,
 				'warning'    => false,
-				'message'    => __( "The 7G/8G Firewall is not currently active. Without these rulesets, malicious requests — including SQL injection attempts, script injections, and exploit probes — are not filtered at the server level before they reach your site.", 'hide-my-wp' ),
+				'message'    => __( "The firewall is not active. Without these rulesets, malicious requests, including SQL injection attempts, script injections and exploit probes, reach your site without being filtered.", 'hide-my-wp' ),
 				/* translators: 1: Opening <a> tag to Firewall settings URL, 2: Plugin menu name, 3: Closing </a> tag. */
-				'solution'   => wp_kses_post( sprintf( __( 'Switch on the 7G or 8G Firewall from %1$s%2$s > Firewall & Headers%3$s', 'hide-my-wp' ), '<a href="' . esc_url( HMWP_Classes_Tools::getSettingsUrl( 'hmwp_firewall' ) ) . '" >', esc_html( HMWP_Classes_Tools::getOption( 'hmwp_plugin_menu' ) ), '</a>' ) ),
-				'javascript' => "jQuery(this).hmwp_fixSettings('hmwp_sqlinjection,hmwp_sqlinjection_level','1,4');",
+				'solution'   => wp_kses_post( sprintf( __( 'Switch on the 2026 Ghost Firewall from %1$s%2$s > Firewall & Headers%3$s', 'hide-my-wp' ), '<a href="' . esc_url( HMWP_Classes_Tools::getSettingsUrl( 'hmwp_firewall' ) ) . '" >', esc_html( HMWP_Classes_Tools::getOption( 'hmwp_plugin_menu' ) ), '</a>' ) ),
+				'javascript' => "jQuery(this).hmwp_fixSettings('hmwp_sqlinjection,hmwp_sqlinjection_level','1,5');",
 			),
 			'checkFirewallAutomation' => array(
 				'name'       => esc_html__( "Automated IP Blocking Not Active", 'hide-my-wp' ),
@@ -494,6 +519,14 @@ class HMWP_Controllers_SecurityCheck extends HMWP_Classes_FrontController {
 				'warning'  => false,
 				'message'  => esc_html__( "Your server is broadcasting its PHP version in HTTP response headers. This information helps attackers identify which PHP vulnerabilities may apply to your server.", 'hide-my-wp' ),
 				'solution' => wp_kses_post( __( "Set <code>expose_php = off</code> in php.ini, or contact your hosting provider to disable it.", 'hide-my-wp' ) ),
+			),
+			'checkSecurityHeaders'  => array(
+				'name'     => esc_html__( "Security Headers are not delivered", 'hide-my-wp' ),
+				'value'    => false,
+				'valid'    => false,
+				'warning'  => false,
+				'message'  => esc_html__( "Security Headers are switched on, but your home page response doesn't include them. Browsers only apply these headers when the server sends them.", 'hide-my-wp' ),
+				'solution' => wp_kses_post( __( "On Apache, ask your hosting provider to enable <code>mod_headers</code>. If a proxy or CDN sits in front of the site, check that it passes these headers. Then start the scan again.", 'hide-my-wp' ) ),
 			),
 			'checkPHPSafe'          => array(
 				'name'     => esc_html__( "PHP safe_mode is on", 'hide-my-wp' ),
@@ -635,6 +668,523 @@ class HMWP_Controllers_SecurityCheck extends HMWP_Classes_FrontController {
 
 
 	/**
+	 * Build a single, readable Frontend Check result row.
+	 *
+	 * Renders a status badge, a short label and the URL on its own line so long
+	 * URLs wrap cleanly instead of breaking the centered layout.
+	 *
+	 * @param string $label Short description of the issue (may be empty).
+	 * @param string $url   The tested URL.
+	 * @param string $badge Short status text shown in the badge (e.g. "404").
+	 *
+	 * @return string
+	 */
+	private function frontendError( $label, $url, $badge ) {
+		// Show a clean URL without the internal preview parameter
+		$display = remove_query_arg( 'hmwp_preview', $url );
+
+		return '<div style="display:flex;align-items:flex-start;gap:10px;text-align:left;margin:6px 0;padding:8px 12px;background:#fff;border-radius:6px;border-left:4px solid #FFA500;box-shadow:0 1px 2px rgba(0,0,0,0.06);">'
+			. '<span style="flex:0 0 auto;display:inline-block;min-width:40px;text-align:center;padding:2px 6px;font-size:11px;font-weight:700;line-height:1.4;color:#fff;background:#1d2327;border-radius:4px;">' . esc_html( $badge ) . '</span>'
+			. '<span style="flex:1 1 auto;min-width:0;">'
+			. ( $label !== '' ? '<span style="display:block;font-weight:600;font-size:12px;color:#1d2327;margin-bottom:2px;">' . esc_html( $label ) . '</span>' : '' )
+			. '<a href="' . esc_url( $url ) . '" target="_blank" rel="noopener" style="display:block;font-family:Menlo,Consolas,monospace;font-size:12px;line-height:1.5;word-break:break-all;color:#2271b1;text-decoration:none;">' . esc_html( $display ) . '</a>'
+			. '</span>'
+			. '</div>';
+	}
+
+
+	/**
+	 * Everything that needs the user's attention, worst first, in one list.
+	 *
+	 * The Security Check screen shows a table of every task, passed and failed
+	 * together. That is the evidence, not the answer. This builds the answer: only
+	 * what is still wrong, ranked so the first row is the one to do first.
+	 *
+	 * Two sources are merged here. Failing website checks come first, because a
+	 * site that is not serving its own paths is broken for visitors right now.
+	 * Failed security tasks follow, split by whether they are counted as a real
+	 * risk or as hardening.
+	 *
+	 * @return array
+	 */
+	public function getActionItems() {
+
+		$items     = array();
+		$risktasks = $this->getRiskTasks();
+
+		// The website is not serving its own paths, so visitors see a broken site.
+		// Guarded because Ghost Doctor is a separate model; the row appears on its
+		// own once that model is present rather than needing this method changed.
+		if ( file_exists( _HMWP_MODEL_DIR_ . 'Ghostdoctor.php' ) ) {
+
+			/** @var HMWP_Models_Ghostdoctor $gdmodel */
+			$gdmodel  = HMWP_Classes_ObjController::getClass( 'HMWP_Models_Ghostdoctor' );
+			$gdreport = $gdmodel->getReport();
+
+			if ( ! empty( $gdreport['time'] ) && empty( $gdreport['success'] ) ) {
+				$items[] = array(
+					'id'       => 'paths',
+					'severity' => 'critical',
+					'source'   => 'paths',
+					'title'    => sprintf(
+					/* translators: 1: Number of checks that are failing. */
+						esc_html( _n( '%1$s website check is failing', '%1$s website checks are failing', (int) $gdreport['remaining'], 'hide-my-wp' ) ),
+						(int) $gdreport['remaining']
+					),
+					'why'      => esc_html__( 'Parts of your website are not loading correctly. Ghost Doctor can repair most of these for you.', 'hide-my-wp' ),
+					// Relative on purpose. admin_url() returns the renamed admin path,
+					// and this row only exists because the renamed paths are not being
+					// served, so that link would 404. The relative form resolves against
+					// whichever admin URL the browser is already on, which by definition
+					// works.
+					'link'     => HMWP_Classes_Tools::getSettingsUrl( 'hmwp_permalinks', true ),
+				);
+			}
+		}
+
+		// Failed security tasks. The ones counted in the score come first.
+		if ( ! empty( $this->report ) ) {
+			foreach ( $this->report as $function => $row ) {
+
+				if ( ! isset( $row['name'] ) || ! empty( $row['valid'] ) ) {
+					continue;
+				}
+
+				$items[] = array(
+					'id'         => 'task:' . $function,
+					'severity'   => ( $function == 'checkPHP2Shell' ? 'critical' : ( in_array( $function, $risktasks ) ? 'important' : 'suggested' ) ),
+					'source'     => 'task',
+					'title'      => wp_strip_all_tags( $row['name'] ),
+					'why'        => ( isset( $row['solution'] ) ? wp_kses_post( $row['solution'] ) : '' ),
+					'javascript' => ( isset( $row['javascript'] ) ? $row['javascript'] : '' ),
+					'anchor'     => 'hmwp_tasks_widget',
+				);
+			}
+		}
+
+		// Replace the built in wording with the explanation written for this site,
+		// where there is one. The built in string stays as the fallback, so a row
+		// is never blank when the account server cannot be reached.
+		$items = $this->mergeAiExplanations( $items );
+
+		// Worst first
+		$order = array( 'critical' => 0, 'important' => 1, 'suggested' => 2 );
+		usort( $items, function ( $a, $b ) use ( $order ) {
+			if ( $order[ $a['severity'] ] === $order[ $b['severity'] ] ) {
+				return 0;
+			}
+
+			return ( $order[ $a['severity'] ] < $order[ $b['severity'] ] ) ? - 1 : 1;
+		} );
+
+		return $items;
+	}
+
+	/**
+	 * Signature of a set of findings.
+	 *
+	 * The summary describes the whole website at once, so it is only valid while
+	 * the website has the same set of problems. Hashing the sorted ids gives a
+	 * value that changes the moment a finding appears or is fixed, which is what
+	 * decides whether the stored summary may still be shown.
+	 *
+	 * @param array $items The findings.
+	 *
+	 * @return string
+	 */
+	public function getFindingsSignature( $items ) {
+
+		$ids = array();
+
+		foreach ( (array) $items as $item ) {
+			if ( isset( $item['id'] ) ) {
+				$ids[] = $item['id'];
+			}
+		}
+
+		sort( $ids );
+
+		return md5( implode( ',', $ids ) );
+	}
+
+	/**
+	 * Overlay the stored AI explanations onto the findings.
+	 *
+	 * Matching is by id, so an explanation only shows next to the finding it was
+	 * written for. A finding that has been fixed since simply stops appearing, and
+	 * a new one that appeared after the explanation was requested keeps the built
+	 * in wording until the next request.
+	 *
+	 * The severity the model returned is used as well. It judges urgency against
+	 * this site's configuration, which the static rules cannot do.
+	 *
+	 * @param array $items The findings.
+	 *
+	 * @return array
+	 */
+	protected function mergeAiExplanations( $items ) {
+
+		$stored = get_option( HMWP_AI_EXPLAIN );
+
+		if ( ! is_array( $stored ) || empty( $stored['findings'] ) ) {
+			return $items;
+		}
+
+		$levels = array( 'critical', 'important', 'suggested' );
+
+		foreach ( $items as &$item ) {
+
+			if ( ! isset( $item['id'] ) || ! isset( $stored['findings'][ $item['id'] ] ) ) {
+				continue;
+			}
+
+			$ai = $stored['findings'][ $item['id'] ];
+
+			if ( ! empty( $ai['headline'] ) ) {
+				$item['title'] = $ai['headline'];
+			}
+
+			// Kept apart on purpose. The action is the one line shown in the list,
+			// the explanation is what opens underneath when someone wants the
+			// reasoning. Merging them was what turned every row into a paragraph.
+			if ( ! empty( $ai['explanation'] ) ) {
+				// Hold on to the built in advice. It carries the links to the
+				// settings screens and the guides, which the model's prose does
+				// not, so both belong in the panel that opens.
+				$item['detail'] = $item['why'];
+				$item['why']    = $ai['explanation'];
+			}
+
+			if ( ! empty( $ai['action'] ) ) {
+				$item['action_text'] = $ai['action'];
+			}
+
+			// Only accept a level we know about
+			if ( ! empty( $ai['severity'] ) && in_array( $ai['severity'], $levels ) ) {
+				$item['severity'] = $ai['severity'];
+			}
+
+			$item['explained'] = true;
+		}
+		unset( $item );
+
+		return $items;
+	}
+
+
+	/**
+	 * How many findings sit at each severity.
+	 *
+	 * @param array $items The findings.
+	 *
+	 * @return array
+	 */
+	public function countBySeverity( $items ) {
+
+		$counts = array( 'critical' => 0, 'important' => 0, 'suggested' => 0 );
+
+		foreach ( (array) $items as $item ) {
+			if ( isset( $item['severity'], $counts[ $item['severity'] ] ) ) {
+				$counts[ $item['severity'] ] ++;
+			}
+		}
+
+		return $counts;
+	}
+
+
+	/**
+	 * Probe the website paths and assets to see if the config rules are active.
+	 *
+	 * Read-only on purpose: it performs the HTTP calls and returns what it found,
+	 * it never saves an option. That makes it safe to call repeatedly, which is what
+	 * an automated check-fix-recheck flow needs.
+	 *
+	 * @return array {
+	 *     @type bool  $success       True when every probe passed.
+	 *     @type array $errors        Failed probes. Each: role, label, url, badge.
+	 *     @type array $checks        Every probe performed. Each: role, url, code, ok, and missing
+	 *                                for an asset that failed because the file is not on the server.
+	 *     @type array $file_mappings Files recorded as loading through WordPress.
+	 *     @type bool  $home_rendered True when the homepage returned a complete HTML document.
+	 * }
+	 */
+	public function runFrontendProbe() {
+
+		$errors     = $checks = $targets = array();
+		$home_body  = '';
+		$filesystem = HMWP_Classes_Tools::initFilesystem();
+		$disable_name = HMWP_Classes_Tools::getOption( 'hmwp_disable_name' );
+
+		//set hmwp_preview and not load the broken paths with WordPress rules
+		$custom_logo_id = get_theme_mod( 'custom_logo' );
+		if ( (int) $custom_logo_id > 0 ) {
+			if ( $logo = wp_get_attachment_image_src( $custom_logo_id, 'full' ) ) {
+				$image = $logo[0];
+
+				if ( $filesystem->exists( str_replace( home_url( '/' ), ABSPATH, $image ) ) ) {
+					$url       = $image . '?hmwp_preview=' . $disable_name;
+					$url       = HMWP_Classes_ObjController::getClass( 'HMWP_Models_Rewrite' )->find_replace_url( $url );
+					$targets[] = array( 'role' => 'logo', 'url' => $url );
+				}
+			}
+		}
+
+		if ( empty( $targets ) ) {
+
+			$image = _HMWP_ASSETS_URL_ . 'img/logo.svg';
+			if ( $filesystem->exists( str_replace( home_url( '/' ), ABSPATH, $image ) ) ) {
+				$url       = _HMWP_ASSETS_URL_ . 'img/logo.svg?hmwp_preview=' . $disable_name;
+				$url       = HMWP_Classes_ObjController::getClass( 'HMWP_Models_Rewrite' )->find_replace_url( $url );
+				$targets[] = array( 'role' => 'logo', 'url' => $url );
+			}
+
+		}
+
+		$url       = home_url( '/' ) . '?hmwp_preview=' . $disable_name;
+		$url       = HMWP_Classes_ObjController::getClass( 'HMWP_Models_Rewrite' )->find_replace_url( $url );
+		$targets[] = array( 'role' => 'home', 'url' => $url );
+
+		if ( HMWP_Classes_Tools::getOption( 'hmwp_hideajax_admin' ) ) {
+			$url = home_url( HMWP_Classes_Tools::getOption( 'hmwp_admin-ajax_url' ) ) . '?hmwp_preview=' . $disable_name;
+		} else {
+			$url = admin_url( HMWP_Classes_Tools::getOption( 'hmwp_admin-ajax_url' ) ) . '?hmwp_preview=' . $disable_name;
+		}
+		$url       = HMWP_Classes_ObjController::getClass( 'HMWP_Models_Rewrite' )->find_replace_url( $url );
+		$targets[] = array( 'role' => 'ajax', 'url' => $url );
+
+
+		// Disable REST API Access turns /wp-json away for visitors who are not
+		// logged in, and this probe is a loopback call with cookies off, so it is
+		// exactly the visitor that setting exists to refuse. A 404 here is the
+		// setting working, not the site being broken, so the REST target expects a
+		// block once the matching option is on.
+		//
+		// The preview token is deliberately not used. It does not lift the URL
+		// blocking, and models/compatibility/Others.php empties $_COOKIE when it is
+		// present, which would only make the request more anonymous than it already
+		// is. The target is still probed either way, so a renamed wp-json that has
+		// no working rewrite is still reported.
+		if ( ! HMWP_Classes_Tools::isPHPPermalink() ) {
+			// The renamed REST path only resolves with the trailing slash
+			$url         = home_url() . '/' . trailingslashit( HMWP_Classes_Tools::getOption( 'hmwp_wp-json' ) );
+			$rest_closed = (bool) HMWP_Classes_Tools::getOption( 'hmwp_disable_rest_api' );
+		} else {
+			$url         = home_url() . '/index.php?rest_route=/';
+			$rest_closed = (bool) HMWP_Classes_Tools::getOption( 'hmwp_disable_rest_api_param' );
+		}
+		$targets[] = array( 'role' => 'rest', 'url' => $url, 'block_is_ok' => $rest_closed );
+
+		// Text Mapping renames classes/IDs/JS variables in the output and can break a
+		// theme that uses a renamed label as a style hook. When an active mapping exists,
+		// also validate that the homepage actually renders, not just that it returns 200.
+		$text_mapping     = json_decode( HMWP_Classes_Tools::getOption( 'hmwp_text_mapping' ), true );
+		$has_text_mapping = ! empty( $text_mapping['from'] );
+
+		foreach ( $targets as $target ) {
+
+			$role = $target['role'];
+			$url  = $target['url'];
+
+			if ( is_ssl() ) {
+				$url = str_replace( 'http://', 'https://', $url );
+			}
+
+			$response = HMWP_Classes_Tools::hmwp_localcall( $url, array(
+				'redirection' => 1,
+				'cookies'     => false
+			) );
+
+			$code = is_wp_error( $response ) ? 0 : (int) wp_remote_retrieve_response_code( $response );
+			$failed = ( ! is_wp_error( $response ) && in_array( $code, array( 404, 302, 301 ) ) );
+
+			// With REST closed to visitors, both answers are correct and which one
+			// this probe gets depends on the host. The call is a loopback, and WP
+			// Ghost whitelists the site's own address, so on many servers it comes
+			// back 200 because the probe was never treated as a visitor. On hosts
+			// where the loopback arrives from a public address or through a proxy
+			// it is treated as a visitor and correctly refused. Neither means the
+			// site is broken, so only a real error is counted as a failure.
+			if ( ! empty( $target['block_is_ok'] ) && in_array( $code, array( 401, 403, 404 ), true ) ) {
+				$failed = false;
+			}
+
+			$checks[] = array( 'role' => $role, 'url' => $url, 'code' => $code, 'ok' => ! $failed );
+
+			if ( $failed ) {
+				$errors[] = array(
+					'role'  => $role,
+					'label' => wp_remote_retrieve_response_message( $response ),
+					'url'   => $url,
+					'badge' => $code
+				);
+			} elseif ( $role === 'home' && ! is_wp_error( $response ) && $code === 200 ) {
+				// Keep the homepage HTML to validate the render and to probe theme assets below
+				$home_body = wp_remote_retrieve_body( $response );
+
+				// Text Mapping renames classes/IDs and can break a theme that styles a renamed label.
+				// Broken render heuristic: empty body or truncated HTML (no closing tag)
+				if ( $has_text_mapping && ( $home_body === '' || stripos( $home_body, '</html>' ) === false ) ) {
+					$errors[] = array(
+						'role'  => 'render',
+						'label' => esc_html__( 'The page did not render correctly. A renamed Text Mapping label may be used by your theme.', 'hide-my-wp' ),
+						'url'   => $url,
+						'badge' => esc_html__( 'Layout', 'hide-my-wp' )
+					);
+				}
+			}
+		}
+
+		//Test new admin path. Send all cookies to admin path
+		if ( HMWP_Classes_Tools::getDefault( 'hmwp_admin_url' ) <> HMWP_Classes_Tools::getOption( 'hmwp_admin_url' ) ) {
+
+			$url = admin_url( 'admin.php' );
+			$url = HMWP_Classes_ObjController::getClass( 'HMWP_Models_Rewrite' )->find_replace_url( $url );
+
+			if ( is_ssl() ) {
+				$url = str_replace( 'http://', 'https://', $url );
+			}
+
+			$response = HMWP_Classes_Tools::hmwp_localcall( $url, array(
+				'redirection' => 1,
+				'cookies'     => $_COOKIE
+			) );
+
+			$code   = is_wp_error( $response ) ? 0 : (int) wp_remote_retrieve_response_code( $response );
+			$failed = ( ! is_wp_error( $response ) && in_array( $code, array( 404, 302, 301 ) ) );
+
+			$checks[] = array( 'role' => 'admin', 'url' => $url, 'code' => $code, 'ok' => ! $failed );
+
+			if ( $failed ) {
+				$errors[] = array(
+					'role'  => 'admin',
+					'label' => wp_remote_retrieve_response_message( $response ),
+					'url'   => $url,
+					'badge' => $code
+				);
+			}
+		}
+
+		// Probe a sample of the theme's CSS/JS assets referenced by the homepage. This catches a
+		// broken layout where the page returns 200 but its stylesheets/scripts don't load because
+		// the renamed wp-content/wp-includes paths are not served by the config rules.
+		if ( $home_body !== '' && preg_match_all( '/<(?:link[^>]+href|script[^>]+src)=["\']([^"\']+\.(?:css|js)(?:\?[^"\']*)?)["\']/i', $home_body, $matches ) ) {
+
+			$host   = wp_parse_url( home_url(), PHP_URL_HOST );
+			$assets = array();
+
+			foreach ( $matches[1] as $asset ) {
+				// Normalize protocol-relative URLs
+				if ( strpos( $asset, '//' ) === 0 ) {
+					$asset = ( is_ssl() ? 'https:' : 'http:' ) . $asset;
+				}
+
+				// Only test same-host static assets and skip duplicates
+				if ( wp_parse_url( $asset, PHP_URL_HOST ) === $host && ! in_array( $asset, $assets ) ) {
+					$assets[] = $asset;
+				}
+
+				// Keep the check fast: test up to 4 assets
+				if ( count( $assets ) >= 4 ) {
+					break;
+				}
+			}
+
+			// When the text mapping in CSS and JS files is on, the server rules send the
+			// CSS and JS to WordPress on purpose, so those files are expected to be
+			// served by the plugin and must not be probed with the fallback disabled
+			$dynamicfiles = ( ( defined( 'HMW_DYNAMIC_FILES' ) && HMW_DYNAMIC_FILES ) ||
+			                  ( HMWP_Classes_Tools::getOption( 'hmwp_mapping_text_show' ) && HMWP_Classes_Tools::getOption( 'hmwp_mapping_file' ) ) );
+
+			foreach ( $assets as $asset ) {
+
+				$extension = strtolower( (string) pathinfo( (string) wp_parse_url( $asset, PHP_URL_PATH ), PATHINFO_EXTENSION ) );
+
+				// Bypass the WordPress fallback handler (showFile) so only the server config
+				// rules serve the file. Otherwise a broken rewrite is masked by a 200 response.
+				$test = add_query_arg( 'hmwp_preview', $disable_name, $asset );
+
+				if ( is_ssl() ) {
+					$test = str_replace( 'http://', 'https://', $test );
+				}
+
+				$response = HMWP_Classes_Tools::hmwp_localcall( $test, array(
+					'redirection' => 0,
+					'cookies'     => false
+				) );
+
+				$code   = is_wp_error( $response ) ? 0 : (int) wp_remote_retrieve_response_code( $response );
+				$failed = ( ! is_wp_error( $response ) && in_array( $code, array( 404, 302, 301 ) ) );
+
+				// The CSS and JS are sent to WordPress on purpose when the text mapping in
+				// files is on, so ask for the file the way a visitor does before calling it
+				// broken. An asset that answers to a normal request is not broken.
+				if ( $failed && $dynamicfiles && in_array( $extension, array( 'js', 'css', 'scss' ), true ) ) {
+
+					$plain = ( is_ssl() ? str_replace( 'http://', 'https://', $asset ) : $asset );
+
+					$response = HMWP_Classes_Tools::hmwp_localcall( $plain, array(
+						'redirection' => 0,
+						'cookies'     => false
+					) );
+
+					$code   = is_wp_error( $response ) ? 0 : (int) wp_remote_retrieve_response_code( $response );
+					$failed = ( ! is_wp_error( $response ) && in_array( $code, array( 404, 302, 301 ) ) );
+				}
+
+				// A file that is not on the server fails at any path, so it is not a rewrite
+				// problem (e.g. a stale Elementor local font). Don't report it as broken.
+				if ( $failed ) {
+					/** @var HMWP_Models_Files $files */
+					$files = HMWP_Classes_ObjController::getClass( 'HMWP_Models_Files' );
+
+					if ( ! $files->getOriginalPath( $files->getOriginalUrl( $asset ) ) ) {
+						$checks[] = array( 'role' => 'asset', 'url' => $asset, 'code' => $code, 'ok' => false, 'missing' => true );
+						continue;
+					}
+				}
+
+				$checks[] = array( 'role' => 'asset', 'url' => $asset, 'code' => $code, 'ok' => ! $failed );
+
+				if ( $failed ) {
+					$errors[] = array(
+						'role'  => 'asset',
+						'label' => esc_html__( 'Theme asset not loading', 'hide-my-wp' ),
+						'url'   => $asset,
+						'badge' => $code
+					);
+				}
+			}
+		}
+
+		// Runtime fallback state: when assets were auto-detected loading through WordPress instead of
+		// the config rules, the plugin temporarily disabled path hiding (prevent_slow_loading).
+		$file_mappings = (array) HMWP_Classes_Tools::getOption( 'file_mappings' );
+
+		// If the paths/assets failed and the safe-fallback already recorded offending files,
+		// list them as context so the user sees exactly which files load through WordPress.
+		if ( ! empty( $errors ) && ! empty( $file_mappings ) ) {
+			foreach ( $file_mappings as $mapping ) {
+				$errors[] = array(
+					'role'  => 'bypass',
+					'label' => esc_html__( 'Loaded through WordPress instead of the config rules', 'hide-my-wp' ),
+					'url'   => $mapping,
+					'badge' => esc_html__( 'Bypass', 'hide-my-wp' )
+				);
+			}
+		}
+
+		return array(
+			'success'       => empty( $errors ),
+			'errors'        => $errors,
+			'checks'        => $checks,
+			'file_mappings' => $file_mappings,
+			'home_rendered' => ( $home_body !== '' && stripos( $home_body, '</html>' ) !== false )
+		);
+	}
+
+
+	/**
 	 * Run the actions on submit
 	 *
 	 * @throws Exception
@@ -660,131 +1210,56 @@ class HMWP_Controllers_SecurityCheck extends HMWP_Classes_FrontController {
 
 			case 'hmwp_frontendcheck':
 
-				$urls       = $error = array();
-				$filesystem = HMWP_Classes_Tools::initFilesystem();
-				$disable_name        = HMWP_Classes_Tools::getOption( 'hmwp_disable_name' );
+				// Probe the paths and assets through the shared method. The same code
+				// now answers the Frontend Test and Ghost Doctor, so the two can no
+				// longer disagree about whether the site is serving correctly.
+				$probe         = $this->runFrontendProbe();
+				$file_mappings = $probe['file_mappings'];
 
-				//set hmwp_preview and not load the broken paths with WordPress rules
-				$custom_logo_id = get_theme_mod( 'custom_logo' );
-				if ( (int) $custom_logo_id > 0 ) {
-					if ( $logo = wp_get_attachment_image_src( $custom_logo_id, 'full' ) ) {
-						$image = $logo[0];
-
-						if ( $filesystem->exists( str_replace( home_url( '/' ), ABSPATH, $image ) ) ) {
-							$url    = $image . '?hmwp_preview=' . $disable_name;
-							$url    = HMWP_Classes_ObjController::getClass( 'HMWP_Models_Rewrite' )->find_replace_url( $url );
-							$urls[] = $url;
-						}
-					}
-				}
-
-				if ( empty( $urls ) ) {
-
-					$image = _HMWP_ROOT_DIR_ . '/view/assets/img/logo.svg';
-					if ( $filesystem->exists( str_replace( home_url( '/' ), ABSPATH, $image ) ) ) {
-						$url    = _HMWP_URL_ . '/view/assets/img/logo.svg?hmwp_preview=' . $disable_name;
-						$url    = HMWP_Classes_ObjController::getClass( 'HMWP_Models_Rewrite' )->find_replace_url( $url );
-						$urls[] = $url;
-					}
-
-				}
-
-				$url    = home_url( '/' ) . '?hmwp_preview=' . $disable_name;
-				$url    = HMWP_Classes_ObjController::getClass( 'HMWP_Models_Rewrite' )->find_replace_url( $url );
-				$urls[] = $url;
-
-				if ( HMWP_Classes_Tools::getOption( 'hmwp_hideajax_admin' ) ) {
-					$url = home_url( HMWP_Classes_Tools::getOption( 'hmwp_admin-ajax_url' ) ) . '?hmwp_preview=' . $disable_name;
-				} else {
-					$url = admin_url( HMWP_Classes_Tools::getOption( 'hmwp_admin-ajax_url' ) ) . '?hmwp_preview=' . $disable_name;
-				}
-				$url    = HMWP_Classes_ObjController::getClass( 'HMWP_Models_Rewrite' )->find_replace_url( $url );
-				$urls[] = $url;
-
-
-				if ( ! HMWP_Classes_Tools::isPHPPermalink() ) {
-					$url    = home_url() . '/' . HMWP_Classes_Tools::getOption( 'hmwp_wp-json' );
-					$urls[] = $url;
-				}else{
-					$url    = home_url() . '/index.php?rest_route=/';
-					$urls[] = $url;
-				}
-
-				foreach ( $urls as $url ) {
-
-					if ( is_ssl() ) {
-						$url = str_replace( 'http://', 'https://', $url );
-					}
-
-					$response = HMWP_Classes_Tools::hmwp_localcall( $url, array(
-						'redirection' => 1,
-						'cookies'     => false
-					) );
-
-					if ( ! is_wp_error( $response ) && in_array( wp_remote_retrieve_response_code( $response ), array( 404, 302, 301 ) ) ) {
-						$error[] = '<a href="' . $url . '" target="_blank" style="word-break: break-word;">' . str_replace( '?hmwp_preview=' . $disable_name, '', $url ) . '</a> (' . wp_remote_retrieve_response_code( $response ) . ' ' . wp_remote_retrieve_response_message( $response ) . ')';
-					}
-				}
-
-				//Test new admin path. Send all cookies to admin path
-				if ( HMWP_Classes_Tools::getDefault( 'hmwp_admin_url' ) <> HMWP_Classes_Tools::getOption( 'hmwp_admin_url' ) ) {
-
-					$url = admin_url( 'admin.php' );
-					$url = HMWP_Classes_ObjController::getClass( 'HMWP_Models_Rewrite' )->find_replace_url( $url );
-
-					if ( is_ssl() ) {
-						$url = str_replace( 'http://', 'https://', $url );
-					}
-
-					$response = HMWP_Classes_Tools::hmwp_localcall( $url, array(
-						'redirection' => 1,
-						'cookies'     => $_COOKIE
-					) );
-
-					if ( ! is_wp_error( $response ) && in_array( wp_remote_retrieve_response_code( $response ), array(
-							404,
-							302,
-							301
-						) ) ) {
-						$error[] = '<a href="' . $url . '" target="_blank" style="word-break: break-word;">' . str_replace( '?hmwp_preview=' . $disable_name, '', $url ) . '</a> (' . wp_remote_retrieve_response_code( $response ) . ' ' . wp_remote_retrieve_response_message( $response ) . ')';
-
-					}
-				}
-
-				if ( ! empty( $error ) && HMWP_Classes_Tools::isNginx() ) {
-					$error[] = '<a href="' . esc_url( HMWP_Classes_Tools::getOption( 'hmwp_plugin_website' ) . '/kb/setup-wp-ghost-on-nginx-server/' ) . '" target="_blank" style="word-break: break-word;line-height: 35px;font-weight: 700;">' . esc_html__( "Don't forget to reload the Nginx service.", 'hide-my-wp' ) . '</a>';
+				// runFrontendProbe returns structured rows; this screen renders HTML.
+				$error = array();
+				foreach ( $probe['errors'] as $row ) {
+					$error[] = $this->frontendError( $row['label'], $row['url'], $row['badge'] );
 				}
 
 				if ( HMWP_Classes_Tools::isAjax() ) {
 					if ( empty( $error ) ) {
 						$message   = array();
-						$message[] = esc_html__( 'Great! The new paths are loading correctly.', 'hide-my-wp' );
+
+						// Recovery: paths and assets load correctly now, so lift the temporary
+						// safe-fallback (prevent_slow_loading) by clearing the recorded mappings.
+						if ( ! empty( $file_mappings ) ) {
+							HMWP_Classes_Tools::saveOptions( 'file_mappings', array() );
+							$message[] = '<div style="margin-bottom:6px;">' . esc_html__( 'The website assets are now loading correctly through the config rules. The temporary safe mode has been lifted.', 'hide-my-wp' ) . '</div>';
+						}
+
+						$message[] = '<div style="font-weight:600;margin-bottom:6px;">' . esc_html__( 'Great! The new paths are loading correctly.', 'hide-my-wp' ) . '</div>';
 						if ( HMWP_Classes_Tools::getOption( 'prevent_slow_loading' ) ) {
-							$message[] = '<form id="hmwp_fixsettings_form" method="POST">
-                                         ' . wp_nonce_field( 'hmwp_fixsettings', 'hmwp_nonce', false, false ) . '
-                                         <input type="hidden" name="action" value="hmwp_fixsettings"/>
-                                         
-                                         <div class="col-sm-12 p-0 my-2 switch switch-xxs" style="font-size: 0.9rem;">
+							// The action and the nonce live in the #hmwp_fixsettings_form carrier
+							// rendered by view/SecurityCheck.php, which hmwp_fixSettings() reads.
+							// Repeating the form here would duplicate that id in the page.
+							$message[] = '<div class="col-sm-12 p-0 my-2 switch switch-xxs" style="font-size: 0.9rem;">
                                             <input type="checkbox" id="prevent_slow_loading" name="prevent_slow_loading" onChange="jQuery(this).hmwp_fixSettings(\'prevent_slow_loading\',0);" class="switch" ' . ( HMWP_Classes_Tools::getOption( 'prevent_slow_loading' ) ? 'checked="checked"' : '' ) . ' value="1"/>
 											<label for="prevent_slow_loading">' . /* translators: 1: Feature label "Prevent Broken Website Layout". */ sprintf( esc_html__( 'You can now turn off "%1$s" option.', 'hide-my-wp' ), esc_html__( 'Prevent Broken Website Layout', 'hide-my-wp' ) ) . '</label>
-										 </div>
-                                       </form>';
+										 </div>';
 						}
 						if ( HMWP_Classes_Tools::isCachePlugin() && ! HMWP_Classes_Tools::getOption( 'hmwp_change_in_cache' ) ) {
-							$message[] = '<form id="hmwp_fixsettings_form" method="POST">
-                                         ' . wp_nonce_field( 'hmwp_fixsettings', 'hmwp_nonce', false, false ) . '
-                                         <input type="hidden" name="action" value="hmwp_fixsettings"/>
-                                         
-                                         <div class="col-sm-12 p-0 my-2 switch switch-xxs" style="font-size: 0.9rem;">
+							$message[] = '<div class="col-sm-12 p-0 my-2 switch switch-xxs" style="font-size: 0.9rem;">
                                             <input type="checkbox" id="hmwp_change_in_cache" name="hmwp_change_in_cache" onChange="jQuery(this).hmwp_fixSettings(\'hmwp_change_in_cache\',1);" class="switch" ' . ( HMWP_Classes_Tools::getOption( 'hmwp_change_in_cache' ) ? 'checked="checked"' : '' ) . ' value="1"/>
                                             <label for="hmwp_change_in_cache">' . /* translators: 1: Feature label "Change Paths in Cached Files". */ sprintf( esc_html__( 'You can now turn on "%1$s" option.', 'hide-my-wp' ), esc_html__( 'Change Paths in Cached Files', 'hide-my-wp' ) ) . '</label>
-                                         </div>
-                                       </form>';
+                                         </div>';
 						}
 
 						wp_send_json_success( join( '', $message ) );
 					} else {
-						wp_send_json_error( esc_html__( 'Error! The new paths are not loading correctly. Clear all cache and try again.', 'hide-my-wp' ) . "<br /><br />" . join( '<br />', $error ) );
+						$html  = '<div style="font-weight:600;margin-bottom:10px;">' . esc_html__( 'Error! The new paths are not loading correctly. Clear all cache and try again.', 'hide-my-wp' ) . '</div>';
+						$html .= '<div style="text-align:left;">' . join( '', $error ) . '</div>';
+
+						if ( HMWP_Classes_Tools::isNginx() ) {
+							$html .= '<div style="margin-top:12px;font-weight:700;"><a href="' . esc_url( HMWP_Classes_Tools::getOption( 'hmwp_plugin_website' ) . '/kb/setup-wp-ghost-on-nginx-server/' ) . '" target="_blank" rel="noopener">' . esc_html__( "Don't forget to reload the Nginx service.", 'hide-my-wp' ) . '</a></div>';
+						}
+
+						wp_send_json_error( $html );
 					}
 				}
 
@@ -812,7 +1287,8 @@ class HMWP_Controllers_SecurityCheck extends HMWP_Classes_FrontController {
 					}
 
 					foreach ( $names as $index => $name ) {
-						if ( isset($values[$index] ) && in_array( $name, array_keys( $options ) ) ) {
+						// The fix buttons only send numbers
+						if ( isset($values[$index] ) && preg_match( '/^[0-9]+$/', (string) $values[$index] ) && in_array( $name, array_keys( $options ) ) ) {
 							HMWP_Classes_Tools::saveOptions( $name, $values[$index] );
 							//call it in case of rule change
 							HMWP_Classes_ObjController::getClass( 'HMWP_Models_Settings' )->saveRules();
@@ -1110,6 +1586,34 @@ class HMWP_Controllers_SecurityCheck extends HMWP_Classes_FrontController {
 		return array(
 			'value' => $phpversion,
 			'valid' => ( version_compare( $phpversion, '8.3', '>=' ) ),
+		);
+	}
+
+	/**
+	 * Check if PHP has the PHP2Shell fix (CVE-2026-109618, CVE-2026-109619)
+	 * Vendor builds can carry the fix with an older version number
+	 *
+	 * @return array
+	 */
+	public function checkPHP2Shell() {
+		$branch  = PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION;
+		$version = $branch . '.' . PHP_RELEASE_VERSION;
+
+		// First fixed release on each supported branch
+		$fixed = array( '8.2' => '8.2.35', '8.3' => '8.3.36', '8.4' => '8.4.27', '8.5' => '8.5.12' );
+
+		if ( version_compare( $branch, '8.6', '>=' ) ) {
+			$valid = true;
+		} elseif ( isset( $fixed[ $branch ] ) ) {
+			$valid = version_compare( $version, $fixed[ $branch ], '>=' );
+		} else {
+			// No official fix for PHP 8.1 and older
+			$valid = false;
+		}
+
+		return array(
+			'value' => $version,
+			'valid' => (bool) apply_filters( 'hmwp_php2shell_patched', $valid ),
 		);
 	}
 
@@ -1434,6 +1938,52 @@ class HMWP_Controllers_SecurityCheck extends HMWP_Classes_FrontController {
 			'value' => ( HMWP_Classes_Tools::getOption( 'hmwp_hide_version' ) ? 'Removed' : 'Visible' ),
 			'valid' => ( HMWP_Classes_Tools::getOption( 'hmwp_hide_version' ) ),
 		);
+	}
+
+	/**
+	 * Check that the Security Headers set in WP Ghost reach the visitor (report only, nothing is changed)
+	 *
+	 * @return array
+	 */
+	public function checkSecurityHeaders() {
+
+		$expected = array();
+		if ( HMWP_Classes_Tools::getOption( 'hmwp_security_header' ) ) {
+			foreach ( (array) HMWP_Classes_Tools::getOption( 'hmwp_security_headers' ) as $name => $value ) {
+				if ( is_string( $name ) && $name <> '' && is_scalar( $value ) && (string) $value <> '' ) {
+					$expected[] = $name;
+				}
+			}
+		}
+
+		// Nothing to deliver, or the home page could not be read: no alarm
+		if ( empty( $expected ) ) {
+			return array( 'value' => esc_html__( 'No', 'hide-my-wp' ), 'valid' => true );
+		}
+
+		if ( ! isset( $this->html ) || $this->html == '' ) {
+			$this->getSourceCode();
+		}
+
+		if ( empty( $this->headers ) ) {
+			return array( 'value' => esc_html__( 'No', 'hide-my-wp' ), 'valid' => true );
+		}
+
+		// The headers list ignores letter case
+		$missing = array();
+		foreach ( $expected as $name ) {
+			if ( ! isset( $this->headers[ $name ] ) ) {
+				$missing[] = $name;
+			}
+		}
+
+		$check = ( count( $missing ) == count( $expected ) );
+
+		return array(
+			'value' => ( $check ? esc_html( join( ', ', $missing ) ) : esc_html__( 'No', 'hide-my-wp' ) ),
+			'valid' => ( ! $check ),
+		);
+
 	}
 
 	/**
@@ -1776,7 +2326,7 @@ class HMWP_Controllers_SecurityCheck extends HMWP_Classes_FrontController {
 		$check = HMWP_Classes_Tools::getOption( 'hmwp_sqlinjection' );
 
 		if ( $check ){
-			$check = in_array( (int) HMWP_Classes_Tools::getOption( 'hmwp_sqlinjection_level' ), array( 3, 4 ), true );
+			$check = in_array( (int) HMWP_Classes_Tools::getOption( 'hmwp_sqlinjection_level' ), array( 3, 4, 5 ), true );
 		}
 
 		return array(
@@ -1886,7 +2436,6 @@ class HMWP_Controllers_SecurityCheck extends HMWP_Classes_FrontController {
 		$args = array(
 			'method'      => 'GET',
 			'timeout'     => 5,
-			'sslverify'   => false,
 			'httpversion' => 1.0,
 			'blocking'    => true,
 			'headers'     => array(),
@@ -2114,11 +2663,11 @@ class HMWP_Controllers_SecurityCheck extends HMWP_Classes_FrontController {
 			//if the new path is visible in the source code, the paths are changed
 			if ( strpos( $this->html, site_url( '/' . HMWP_Classes_Tools::getOption( 'hmwp_wp-content_url' ) . '/' ) ) === false ) {
 				//check if wp-content is visible in the source code
-				$visible = strpos( $this->html, content_url() );
+				$visible = ( strpos( $this->html, content_url() ) !== false );
 			}
 		} else {
 			//check if wp-content is visible in the source code
-			$visible = strpos( $this->html, content_url() );
+			$visible = ( strpos( $this->html, content_url() ) !== false );
 		}
 
 		return array(
@@ -2272,7 +2821,14 @@ class HMWP_Controllers_SecurityCheck extends HMWP_Classes_FrontController {
 	 */
 	public function getSourceCode() {
 		if ( ! isset( $this->html ) && ! isset( $this->htmlerror ) ) {
-			$url      = home_url() . '?hmwp_preview=' . HMWP_Classes_Tools::getOption( 'hmwp_disable_name' );
+			// No preview token here on purpose. The three checks that read this
+			// source ask whether the rendered page still leaks the default paths,
+			// which is a question only the visitor's view can answer. The token
+			// makes calledSafeUrl() true, and initHooks() then returns early with
+			// hmwp_process_init disabled, so the page comes back deliberately
+			// un-hidden and every one of those checks reported a leak on sites
+			// that were hiding their paths perfectly well.
+			$url      = home_url( '/' );
 			$response = HMWP_Classes_Tools::hmwp_localcall( $url, array(
 				'redirection' => 0,
 				'timeout'     => 10,

@@ -1,2 +1,2 @@
 === Yoast SEO Premium ===
-Stable tag: 27.5
+Stable tag: 29.1

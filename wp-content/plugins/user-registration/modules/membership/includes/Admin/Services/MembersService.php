@@ -66,7 +66,7 @@ class MembersService {
 					'message' => __( 'Invalid coupon type.', 'user-registration' ),
 				);
 			}
-			$coupon_membership = json_decode( $coupon_details['coupon_membership'], true );
+			$coupon_membership = (array) json_decode( $coupon_details['coupon_membership'], true );
 			if ( ! in_array( $data['membership'], $coupon_membership ) ) {
 				return array(
 					'status'  => false,
@@ -110,8 +110,9 @@ class MembersService {
 			$data['role']       = isset( $membership_detail['role'] ) ? sanitize_text_field( $membership_detail['role'] ) : 'subscriber';
 		}
 
-		$response         = array();
-		$response['role'] = isset( $data['role'] ) ? sanitize_text_field( $data['role'] ) : 'subscriber';
+		$response            = array();
+		$response['context'] = $context;
+		$response['role']    = isset( $data['role'] ) ? sanitize_text_field( $data['role'] ) : 'subscriber';
 
 		if ( isset( $data['tax_rate'] ) && ! empty( $data['tax_rate'] ) ) {
 			$tax_details = array(
@@ -130,13 +131,24 @@ class MembersService {
 		}
 
 		if ( isset( $data['coupon'] ) && ! empty( $data['coupon'] ) && ur_check_module_activation( 'coupon' ) ) {
-			$response['coupon_data'] = ur_get_coupon_details( sanitize_text_field( $data['coupon'] ) );
+			$coupon_service    = new CouponService();
+			$coupon_validation = $coupon_service->validate(
+				array(
+					'coupon'        => sanitize_text_field( $data['coupon'] ),
+					'membership_id' => isset( $data['membership'] ) ? absint( $data['membership'] ) : 0,
+				)
+			);
+
+			if ( $coupon_validation['status'] ) {
+				$response['coupon_data'] = ur_get_coupon_details( sanitize_text_field( $data['coupon'] ) );
+			}
 		}
 
 		$response['user_data'] = array(
 			'user_login'    => ! empty( $data['username'] ) ? sanitize_text_field( $data['username'] ) : '',
 			'user_email'    => ! empty( $data['email'] ) ? sanitize_email( $data['email'] ) : '',
-			'user_pass'     => ! empty( $data['password'] ) ? $data['password'] : '',
+			// Core's login and reset flows hash the slashed password, so slash it here to match.
+			'user_pass'     => ! empty( $data['password'] ) ? wp_slash( $data['password'] ) : '',
 			'user_nicename' => ( ! empty( $data['firstname'] ) && ! empty( $data['lastname'] ) ) ? sanitize_text_field( $data['firstname'] ) . ' ' . sanitize_text_field( $data['lastname'] ) : '',
 			'display_name'  => ! empty( $data['username'] ) ? sanitize_text_field( $data['username'] ) : '',
 			'first_name'    => ! empty( $data['firstname'] ) ? sanitize_text_field( $data['firstname'] ) : '',
@@ -152,10 +164,15 @@ class MembersService {
 				'membership'     => absint( $data['membership'] ),
 				'start_date'     => date( 'Y-m-d', strtotime( $data['start_date'] ) ),
 				'payment_method' => sanitize_text_field( $data['payment_method'] ?? '' ),
+				'type'           => isset( $membership_meta['type'] ) ? sanitize_text_field( $membership_meta['type'] ) : 'unknown',
 			);
 
 			if ( isset( $data['is_purchasing_multiple'] ) ) {
 				$response['is_purchasing_multiple'] = $data['is_purchasing_multiple'];
+			}
+
+			if ( isset( $data['is_initial_registration'] ) ) {
+				$response['is_initial_registration'] = $data['is_initial_registration'];
 			}
 		}
 
@@ -220,13 +237,74 @@ class MembersService {
 	public function update_user_meta( $data, $new_user_id ) {
 		$user = new \WP_User( $new_user_id );
 		update_user_meta( $new_user_id, 'ur_registration_source', 'membership' );
-		$user->set_role( $data['role'] );
+
+		$membership_id = ! empty( $data['membership_data']['membership'] ) ? absint( $data['membership_data']['membership'] ) : ( ! empty( $data['membership_data']['ID'] ) ? absint( $data['membership_data']['ID'] ) : 0 );
+
+		// Backstop: a plan authored by a role that cannot assign roles must not grant a privileged one.
+		$data['role'] = ur_membership_get_safe_role( isset( $data['role'] ) ? $data['role'] : '', $membership_id );
+
+		// UR-4573: Role handling on membership assignment.
+		// UR-4710: Paid memberships are still pending here — defer the role until payment is confirmed (maybe_grant_pending_role()).
+		if ( ! empty( $data['defer_role'] ) ) {
+			update_user_meta(
+				$new_user_id,
+				'urm_pending_role',
+				array(
+					'role'          => $data['role'],
+					'membership_id' => $membership_id,
+					'is_initial'    => ! empty( $data['is_initial_registration'] ),
+					'previous_role' => ( ! empty( $data['is_upgrade'] ) && ! empty( $data['previous_role'] ) ) ? $data['previous_role'] : '',
+				)
+			);
+		} elseif ( ! empty( $data['is_initial_registration'] ) ) {
+			// Fresh membership registration: the membership role replaces the default role the
+			// registration assigned, so the member ends up with only the membership role.
+			$user->set_role( $data['role'] );
+		} else {
+			// Existing user gaining or upgrading a membership: preserve their other role(s) and
+			// add the membership role on top, instead of overwriting. On an upgrade, drop the
+			// previous membership's role so it does not linger, while still keeping the base role.
+			if ( ! empty( $data['is_upgrade'] ) && ! empty( $data['previous_role'] ) && $data['previous_role'] !== $data['role'] ) {
+				$user->remove_role( $data['previous_role'] );
+			}
+			$user->add_role( $data['role'] );
+		}
 		if ( ! empty( $data['coupon_data'] ) ) {
 			update_user_meta( $new_user_id, 'ur_coupon_discount_type', $data['coupon_data']['coupon_discount_type'] );
 			update_user_meta( $new_user_id, 'ur_coupon_discount', $data['coupon_data']['coupon_discount'] );
 		}
 
 		return $user;
+	}
+
+	// UR-4710: Apply a deferred membership role once the member's subscription for that membership is active.
+	public function maybe_grant_pending_role( $user_id ) {
+		$pending = get_user_meta( $user_id, 'urm_pending_role', true );
+		if ( empty( $pending ) || empty( $pending['role'] ) || empty( $pending['membership_id'] ) ) {
+			return;
+		}
+
+		// Re-check on read: the pending role may have been stored before this backstop existed.
+		$pending['role'] = ur_membership_get_safe_role( $pending['role'], $pending['membership_id'] );
+
+		$subscription_repository = new \WPEverest\URMembership\Admin\Repositories\MembersSubscriptionRepository();
+		$subscription            = $subscription_repository->get_subscription_data_by_member_and_membership_id( $user_id, $pending['membership_id'] );
+
+		if ( empty( $subscription ) || ! in_array( ( $subscription['status'] ?? '' ), array( 'active', 'trial' ), true ) ) {
+			return;
+		}
+
+		$user = new \WP_User( $user_id );
+		if ( ! empty( $pending['is_initial'] ) ) {
+			$user->set_role( $pending['role'] );
+		} else {
+			if ( ! empty( $pending['previous_role'] ) && $pending['previous_role'] !== $pending['role'] ) {
+				$user->remove_role( $pending['previous_role'] );
+			}
+			$user->add_role( $pending['role'] );
+		}
+
+		delete_user_meta( $user_id, 'urm_pending_role' );
 	}
 
 	/**
@@ -246,9 +324,14 @@ class MembersService {
 			return false;
 		}
 
+		// A member still waiting for admin approval, or disabled, must not be logged in here.
+		if ( ! ( new \UR_Admin_User_Manager( $user ) )->is_approved() || get_user_meta( $user_id, 'ur_disable_users', true ) ) {
+			return false;
+		}
+
 		$saved_hash = '';
 		if ( $check_just_created ) {
-			$saved_hash = get_user_meta( $user_id, 'urm_user_just_created', true );
+			$saved_hash = get_transient( 'urm_pending_login_' . $user_id );
 		}
 
 		if ( empty( $password ) ) {
@@ -256,27 +339,21 @@ class MembersService {
 			if ( empty( $saved_hash ) ) {
 				return false;
 			}
-
-			$expected_hash = hash_hmac(
-				'sha256',
-				(string) $user_id,
-				wp_salt( 'auth' )
-			);
-
-			if ( ! hash_equals( $expected_hash, $saved_hash ) ) {
-				return false;
-			}
 		} else {
 
-			if ( ! wp_check_password( $password, $user->user_pass, $user_id ) ) {
+			// Registration stores the slashed password hash, while callers pass the JSON-decoded plain password.
+			if ( ! wp_check_password( wp_slash( $password ), $user->user_pass, $user_id ) ) {
 				return false;
 			}
 		}
 
-		delete_user_meta( $user_id, 'urm_user_just_created' );
+		delete_transient( 'urm_pending_login_' . $user_id );
+		ur_clear_pending_member_session( $user_id );
 		wp_clear_auth_cookie();
 		$remember = apply_filters( 'user_registration_autologin_remember_user', false );
 		wp_set_auth_cookie( $user_id, $remember );
+
+		$this->maybe_grant_pending_role( $user_id );
 
 		return true;
 	}

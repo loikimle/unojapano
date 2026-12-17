@@ -40,6 +40,11 @@
   }
 }
 
+// Referrals > Overview: five cards on a two-column grid. Full-width cards span both columns;
+// the two cards side by side (Top sites, Campaigns) get the same height.
+// PHP: views/pages/referrals/overview.php
+// Visitor Insights and Geographic overviews reuse .wps-referral-overview with the old two
+// postbox columns (fixed left, wide right). Only the Referrals overview adds --grid.
 .wps-referral-overview {
   display: flex;
   gap: 8px;
@@ -60,6 +65,154 @@
     flex-direction: column;
     gap: 8px;
     margin: 0;
+  }
+}
+
+.wps-referral-overview.wps-referral-overview--grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding-top: 0;
+
+  @media (min-width: 960px) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  // Header tools here are text or a switch, not 24px icon buttons
+  .wps-card-header__tools {
+    width: auto;
+    height: auto;
+    flex: none;
+    max-width: 100%;
+
+    > .wps-channels-compared__versus,
+    > .wps-channel-switch {
+      width: auto;
+      height: auto;
+    }
+
+    > .wps-channel-switch {
+      border-radius: 8px;
+    }
+  }
+
+  // The locked Campaigns card fills the height of Top sites, text at the top
+  .wps-locked-card {
+    justify-content: flex-start;
+
+    // Title on the same line as the card next to it
+    > .wps-card__title {
+      display: flex;
+      align-items: center;
+      min-height: 34px;
+      margin-bottom: 4px;
+    }
+  }
+
+  // Top sites (lists switch without reload) and Pages they landed on (Data Plus): full-bleed rows
+  .wps-top-sites,
+  .wps-landed-pages {
+    .wps-card-header__tools {
+      width: auto;
+      height: auto;
+      flex: none;
+    }
+
+    .inside {
+      margin: 0;
+      padding: 0;
+      flex: 1 1 auto;
+    }
+
+    .wps-compare-table__name {
+      max-width: 0; // the name column takes the free width and cuts long titles
+      width: 100%;
+
+      .wps-title-cell,
+      .wps-internal-link {
+        max-width: 100%;
+      }
+    }
+  }
+
+  // Campaigns (Marketing): pill and its sources on one line, the sources cut first
+  .wps-overview-campaigns {
+    .inside {
+      margin: 0;
+      padding: 0;
+      flex: 1 1 auto;
+    }
+
+    .wps-compare-table__name {
+      max-width: 0;
+      width: 100%;
+    }
+
+    &__cell {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    &__sources {
+      flex: 1 1 auto;
+      min-width: 0;
+      color: $wps-text-subtle;
+      font-size: 12px;
+      font-weight: 400;
+    }
+  }
+
+  // Change next to each total in the chart legend
+  .wps-legend-change {
+    margin-left: 6px;
+    align-self: center;
+
+    .rtl & {
+      margin-left: 0;
+      margin-right: 6px;
+    }
+  }
+
+  .wps-postbox-chart--item > div {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 0;
+  }
+}
+
+.wps-referral-overview {
+  &__card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+
+    &--full {
+      grid-column: 1 / -1;
+    }
+
+    > .wps-card {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      margin: 0;
+
+      // Footer at the bottom, so cards side by side line up
+      > .inside {
+        flex: 1 1 auto;
+      }
+
+      > .wps-card-footer {
+        margin-top: auto;
+      }
+    }
+
+    // Same header height with or without a switch, so side-by-side tables start on one line
+    .wps-card-header {
+      min-height: 34px;
+    }
   }
 
   .wps-card {
@@ -145,150 +298,10 @@
         }
       }
     }
-
-    .wps-source-category {
-      padding-right: 24px;
-      padding-left: 24px;
-
-      &.o-table-wrapper table.wps-new-table.wps-source-category__table {
-
-        th {
-          border-bottom: none !important;
-          padding-left: 12px !important;
-
-          &:last-child {
-            padding-right: 12px !important;
-          }
-
-          @media(max-width: 600px) {
-            display: none;
-          }
-        }
-
-        tr {
-          position: relative;
-
-          td {
-            background: #fff !important;
-            padding-bottom: 22px;
-            padding-left: 12px !important;
-
-            @media(max-width: 600px) {
-              &:nth-child(2) {
-                display: none;
-              }
-
-              &:nth-child(3) {
-                width: 64px;
-                box-sizing: border-box;
-              }
-
-              &:last-child {
-                width: 48px;
-                box-sizing: border-box;
-              }
-            }
-
-            &:last-child {
-              padding-right: 12px !important;
-            }
-
-            span {
-              line-height: 15px;
-              height: 15px;
-              display: block;
-            }
-
-            p {
-              display: none !important;
-              font-weight: 400;
-              font-size: 12px;
-              color: #636E7E;
-              margin: 4px 0 0;
-              padding: 0;
-
-              &.wps-ellipsis-parent:not(a) {
-                min-width: 85px;
-              }
-
-              @media(max-width: 600px) {
-                display: table !important;
-
-                &.wps-hidden {
-                  display: none !important;
-                }
-              }
-            }
-
-          }
-
-          &:first-child span {
-            font-weight: 500;
-          }
-        }
-      }
-
-      &__bg {
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        height: calc(100% - 8px);
-        border-radius: 4px;
-        border-left: 4px solid;
-
-        .rtl & {
-          border-left: none;
-          border-right: 4px solid;
-        }
-
-        &:before {
-          content: '';
-          position: absolute;
-          top: 0;
-          left: 0;
-          right: 0;
-          height: 100%;
-          background: currentColor;
-          border-radius: 4px;
-          opacity: 4%;
-        }
-      }
-
-    }
-
-    #wps-postbox-container-1 {
-      .wps-source-category {
-        thead {
-          display: none;
-        }
-
-        tr {
-          td {
-            &:nth-child(2) {
-              display: none;
-            }
-
-            &:nth-child(3) {
-              width: 64px;
-              box-sizing: border-box;
-            }
-
-            &:last-child {
-              width: 48px;
-              box-sizing: border-box;
-            }
-
-            p {
-              display: table !important;
-
-              &.wps-hidden {
-                display: none !important;
-              }
-            }
-          }
-        }
-      }
-    }
   }
+}
+
+// Cards keep the spacing they had as blocks (header and footer margins); flex only pins the footer down.
+.wps-referral-overview .wps-referral-overview__card > .wps-card {
+  gap: 0;
 }

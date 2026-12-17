@@ -87,14 +87,14 @@ if ( ! empty( $membership_group['post_content'] ) ) {
 			<div id="ur-membership-group-create-form" class="user-registration-card">
 				<div class="user-registration-card__body">
 					<div id="ur-membership-main-fields">
-						<!--					membership group name-->
+						<!--membership group name-->
 						<div class="ur-membership-input-container ur-d-flex ur-p-1" style="gap:20px;">
 							<div class="ur-label" style="width: 62%">
 								<label
 									for="ur-input-type-membership-group-name"><?php esc_html_e( 'Group Name', 'user-registration' ); ?>
 									<span style="color:red">*</span>
 									<span class="user-registration-help-tip tooltipstered"
-											data-tip="<?php echo esc_attr__( 'Title for the group.' ); ?>"></span>
+											data-tip="<?php echo esc_attr__( 'Title for the group.', 'user-registration' ); ?>"></span>
 								</label>
 							</div>
 							<div class="ur-input-type-membership-group-name ur-admin-template" style="width: 100%">
@@ -117,7 +117,7 @@ if ( ! empty( $membership_group['post_content'] ) ) {
 								<label for="ur-input-type-membership-group-description">
 									Group Description
 									<span class="user-registration-help-tip tooltipstered"
-											data-tip="<?php echo esc_attr__( 'Describe the group.' ); ?>"></span>
+											data-tip="<?php echo esc_attr__( 'Describe the group.', 'user-registration' ); ?>"></span>
 								</label>
 							</div>
 							<div class="ur-field" data-field-key="textarea" style="width: 100%">
@@ -165,13 +165,13 @@ if ( ! empty( $membership_group['post_content'] ) ) {
 								</div>
 							</div>
 						</div>
-						<div class="ur-membership-input-container ur-d-flex ur-p-1 ur-mt-3 <?php echo ! UR_PRO_ACTIVE ? 'upgradable-type' : ''; ?>" style="gap:20px" >
+						<div class="ur-membership-input-container ur-d-flex ur-p-1 ur-mt-3 <?php echo ( ! UR_PRO_ACTIVE || ! urm_check_if_plus_and_above_plan() ) ? 'upgradable-type' : ''; ?>" style="gap:20px" >
 							<div class="ur-label" style="width: 62%;">
 									<label class="ur-membership-group-enable-multiple-memberships"
 										for="ur-membership-group-multiple-memberships">
 										<?php esc_html_e( 'Allow multiple memberships', 'user-registration' ); ?>
 										<span class="user-registration-help-tip tooltipstered"
-										data-tip="<?php echo esc_attr__( 'When enabled, users can hold multiple memberships from this group simultaneously.' ); ?>"></span>
+										data-tip="<?php echo esc_attr__( 'When enabled, users can hold multiple memberships from this group simultaneously.', 'user-registration' ); ?>"></span>
 									</label>
 							</div>
 							<div class="ur-toggle-section m1-auto " style="width:100%">
@@ -186,20 +186,34 @@ if ( ! empty( $membership_group['post_content'] ) ) {
 									<?php echo UR_PRO_ACTIVE && urm_check_if_plus_and_above_plan() ? '' : 'disabled'; ?>
 									>
 									<span class="slider round"></span>
-									<?php ur_render_premium_feature_gate();?>
+									<?php
+									if ( ! UR_PRO_ACTIVE ) {
+										ur_render_premium_feature_gate();
+									} elseif ( ! urm_check_if_plus_and_above_plan() ) {
+										ur_render_premium_feature_gate(
+											array(
+												'plan_gated' => true,
+												'template_id' => 'ur-plan-feature-plus',
+												'title' => esc_html__( 'This feature is available on the Plus plan and above. Upgrade your plan to unlock it.', 'user-registration' ),
+												'button_text' => esc_html__( 'Upgrade Plan', 'user-registration' ),
+											)
+										);
+									}
+									?>
 								</span>
 							</div>
 						</div>
 						<?php
-						$upgrade_style = ( ! isset( $membership_group['mode'] ) || ( isset( $membership_group['mode'] ) && ( empty( $membership_group['mode'] ) || 'upgrade' === $membership_group['mode'] ) ) ) ? '' : 'display:none;';
+						// The Upgrade action only waits for the Allow multiple memberships switch to be off. A group saved as single, or with no mode, shows it.
+						$upgrade_style = ( isset( $membership_group['mode'] ) && 'multiple' === $membership_group['mode'] ) ? 'display:none;' : '';
 						?>
 						<div class="ur-membership-enable-upgrade-container" style="<?php echo esc_attr( $upgrade_style ); ?>">
-							<div class="ur-membership-input-container ur-d-flex ur-p-1 ur-mt-3  <?php echo ! UR_PRO_ACTIVE ? 'upgradable-type' : ''; ?>" style="gap:20px">
+							<div class="ur-membership-input-container ur-d-flex ur-p-1 ur-mt-3  <?php echo ( ! UR_PRO_ACTIVE || ! urm_check_if_plus_and_above_plan() ) ? 'upgradable-type' : ''; ?>" style="gap:20px">
 								<div class="ur-label" style="width: 62%;">
 										<label class="ur-membership-group-enable-upgrade"
 												for="ur-membership-group-upgrade"><?php esc_html_e( 'Upgrade action', 'user-registration' ); ?>
 											<span class="user-registration-help-tip tooltipstered"
-													data-tip="<?php echo esc_attr__( 'Enable automatic upgrade paths between memberships in this group.' ); ?>"></span>
+													data-tip="<?php echo esc_attr__( 'Enable automatic upgrade paths between memberships in this group.', 'user-registration' ); ?>"></span>
 										</label>
 								</div>
 								<div class="ur-toggle-section m1-auto" style="width:100%">
@@ -214,7 +228,20 @@ if ( ! empty( $membership_group['post_content'] ) ) {
 											<?php echo UR_PRO_ACTIVE && urm_check_if_plus_and_above_plan() ? '' : 'disabled'; ?>
 											>
 										<span class="slider round"></span>
-										<?php ur_render_premium_feature_gate(); ?>
+										<?php
+										if ( ! UR_PRO_ACTIVE ) {
+											ur_render_premium_feature_gate();
+										} elseif ( ! urm_check_if_plus_and_above_plan() ) {
+											ur_render_premium_feature_gate(
+												array(
+													'plan_gated'  => true,
+													'template_id' => 'ur-plan-feature-plus',
+													'title'       => esc_html__( 'This feature is available on the Plus plan and above. Upgrade your plan to unlock it.', 'user-registration' ),
+													'button_text' => esc_html__( 'Upgrade Plan', 'user-registration' ),
+												)
+											);
+										}
+										?>
 									</span>
 								</div>
 							</div>
@@ -299,16 +326,20 @@ if ( ! empty( $membership_group['post_content'] ) ) {
 										<div class="ur-input-type-select ur-admin-template" style="width: 100%" >
 											<p class="ur-membership-upgrade-paths-info"  >
 												<?php
-												esc_html_e( 'Arrange memberships from lowest to highest tier. Users can upgrade from any membership to higher tiers in this sequence.', 'user-registration' );
+												esc_html_e( 'Drag to arrange memberships, highest tier at the top and lowest tier at the bottom. Users can upgrade from any membership to higher tiers in this sequence.', 'user-registration' );
 												?>
 												</p>
 											<div class="ur-field ur-d-flex" style="flex-wrap:nowrap;">
-												<div class="ur-sortable-box" style="flex:50%;" >
-													<ul class="ur-sortable-list">
-														<?php
-														echo $upgrade_order_html;
-														?>
-													</ul>
+												<div style="flex:50%;">
+													<span class="ur-upgrade-path-anchor"><?php esc_html_e( '↑ Highest tier', 'user-registration' ); ?></span>
+													<div class="ur-sortable-box">
+														<ul class="ur-sortable-list">
+															<?php
+															echo $upgrade_order_html;
+															?>
+														</ul>
+													</div>
+													<span class="ur-upgrade-path-anchor"><?php esc_html_e( '↓ Lowest tier', 'user-registration' ); ?></span>
 												</div>
 											</div>
 										</div>

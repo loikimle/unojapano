@@ -826,7 +826,9 @@
 		function () {
 			var $url = $("#user_registration_login_options_prevent_core_login");
 
-			$("#user_registration_login_options_login_redirect_url").closest(".single_select_page").toggle();
+			$("#user_registration_login_options_login_redirect_url")
+				.closest(".single_select_page")
+				.toggle();
 			$("#user_registration_login_options_login_redirect_url").prop(
 				"required",
 				function () {
@@ -935,13 +937,20 @@
 
 	$(".user-registration #mainform").on("keyup keypress", function (e) {
 		var keyCode = e.keyCode || e.which;
-		if (keyCode === 13) {
+		// Buttons (e.g. the password visibility toggle) rely on native Enter-to-click, and search inputs submit their own search on Enter; only guard other inputs against accidental form submit.
+		if (
+			keyCode === 13 &&
+			e.target.tagName !== "BUTTON" &&
+			$(e.target).attr("type") !== "search"
+		) {
 			e.preventDefault();
 			return false;
 		}
 	});
 
-	$(".user-registration #ur-search-settings").autocomplete({
+	var $search_settings = $(".user-registration #ur-search-settings");
+
+	$search_settings.autocomplete({
 		source: function (request, response) {
 			var search_string = request.term;
 			var form_data = new FormData();
@@ -965,10 +974,8 @@
 				data: form_data,
 				type: "post",
 				complete: function (responsed) {
-					if (responsed.responseJSON.success === true) {
-						var results = responsed.responseJSON.data.results;
-						response(results);
-					}
+					var json = responsed.responseJSON;
+					response(json && json.success === true ? json.data.results : []);
 					$(".user-registration-search-icon").show();
 				}
 			});
@@ -995,6 +1002,25 @@
 			return false; // Prevent the default behavior of the widget
 		}
 	});
+
+	if ($search_settings.autocomplete("instance")) {
+		$search_settings.autocomplete("instance")._renderItem = function (
+			ul,
+			item
+		) {
+			var $item = $("<div>").text(item.label);
+
+			if (item.location) {
+				$item.append(
+					$("<span>", {
+						class: "ur-search-result-location"
+					}).text(item.location)
+				);
+			}
+
+			return $("<li>").append($item).appendTo(ul);
+		};
+	}
 
 	// Display error when page with our my account or login shortcode is not selected
 	$("#user_registration_myaccount_page_id").on("change", function () {
@@ -1124,30 +1150,36 @@
 
 		data.user_registration_selected_lost_password_page = $this.val();
 
-		$this.prop("disabled", true);
 		$this.css("border", "1px solid #e1e1e1");
 
 		$this
 			.closest(".user-registration-global-settings--field")
 			.find(".error.inline")
 			.remove();
+		$this
+			.closest(".user-registration-global-settings")
+			.append('<div class="ur-spinner is-active"></div>');
 
 		$.ajax({
 			url: user_registration_settings_params.ajax_url,
 			data: data,
 			type: "POST",
 			complete: function (response) {
+				$this
+					.closest(".user-registration-global-settings")
+					.find(".ur-spinner")
+					.remove();
 				if (response.responseJSON.success === false) {
 					if (
 						$this
 							.closest(
-								".user-registration-login-form-global-settings"
+								".user-registration-global-settings--field"
 							)
 							.find(".error.inline").length === 0
 					) {
 						$this
 							.closest(
-								".user-registration-login-form-global-settings"
+								".user-registration-global-settings--field"
 							)
 							.append(
 								"<div id='message' class='error inline' style='padding:10px;'>" +
@@ -1156,32 +1188,19 @@
 							);
 					}
 					$this.css("border", "1px solid red");
-					var login_form = $this.closest(
-						".user-registration-login-form-container"
-					);
-					$(login_form)
-						.closest("#wpbody-content")
-						.find("#ur-lists-page-topnav")
-						.find('button[name="save_login_form"]')
-						.prop("disabled", true);
+					$('input[name="save"]').prop("disabled", true);
 				} else {
-					var login_form = $this.closest(
-						".user-registration-login-form-container"
-					);
-					$(login_form)
-						.closest("#wpbody-content")
-						.find("#ur-lists-page-topnav")
-						.find('button[name="save_login_form"]')
-						.prop("disabled", false);
+					$this.css("border", "1px solid #e1e1e1");
 					$this
 						.closest(
-							".user-registration-login-form-global-settings"
+							".user-registration-global-settings--field"
 						)
 						.find(".error.inline")
 						.remove();
+					if ($(".error.inline").length === 0) {
+						$('input[name="save"]').prop("disabled", false);
+					}
 				}
-
-				$this.prop("disabled", false);
 			}
 		});
 	});
@@ -1272,43 +1291,40 @@
 		}
 	});
 
-	if (
-		typeof getUrlVars()["searched_option"] != "undefined" ||
-		getUrlVars()["searched_option"] != null
-	) {
-		var $searched_id = $("#" + getUrlVars()["searched_option"]);
-		var wrapper_div = $searched_id.closest(
+	var searched_option = new URLSearchParams(window.location.search).get(
+		"searched_option"
+	);
+
+	if (searched_option) {
+		// Composite fields render as <id>_normal, <id>_line_1 and so on, and custom ones only as a label.
+		var searched_field =
+			document.getElementById(searched_option) ||
+			$(".user-registration-global-settings")
+				.find("[id], label[for]")
+				.filter(function () {
+					return (
+						0 === this.id.indexOf(searched_option + "_") ||
+						this.htmlFor === searched_option
+					);
+				})
+				.get(0);
+		var wrapper_div = $(searched_field).closest(
 			".user-registration-global-settings"
 		);
-		wrapper_div.addClass("ur-searched-settings-focus");
 
-		var offset = $(".ur-searched-settings-focus").offset().top;
-		window.scrollTo({
-			top: offset - 300,
-			behavior: "smooth"
-		});
-		setTimeout(function () {
-			wrapper_div.removeClass("ur-searched-settings-focus");
-		}, 2000);
-	}
+		// Some matches (buttons, custom fields) have no settings wrapper to highlight.
+		if (wrapper_div.length) {
+			wrapper_div.addClass("ur-searched-settings-focus");
 
-	/**
-	 * Get Query String.
-	 *
-	 * @returns
-	 */
-	function getUrlVars() {
-		var vars = [],
-			hash;
-		var hashes = window.location.href
-			.slice(window.location.href.indexOf("?") + 1)
-			.split("&");
-		for (var i = 0; i < hashes.length; i++) {
-			hash = hashes[i].split("=");
-			vars.push(hash[0]);
-			vars[hash[0]] = hash[1];
+			var offset = wrapper_div.first().offset().top;
+			window.scrollTo({
+				top: offset - 300,
+				behavior: "smooth"
+			});
+			setTimeout(function () {
+				wrapper_div.removeClass("ur-searched-settings-focus");
+			}, 2000);
 		}
-		return vars;
 	}
 
 	/**
@@ -1393,8 +1409,15 @@
 
 			localStorage.setItem("isSidebarEnabled", isCheckboxChecked);
 
+			var isSecure = window.location.protocol === "https:";
+			var cookieAttributes =
+				"; path=/" +
+				(isSecure ? "; Secure" : "") + // Secure only over HTTPS
+				"; SameSite=" +
+				(isSecure ? "Strict" : "Lax"); // Strict on prod, Lax on dev
+
 			document.cookie =
-				"isSidebarEnabled=" + isCheckboxChecked + "; path=/;";
+				"isSidebarEnabled=" + isCheckboxChecked + cookieAttributes;
 
 			if (isCheckboxChecked) {
 				$("body")
@@ -1427,7 +1450,101 @@
 		);
 
 		init_accordion_settings();
+		highlight_deep_linked_setting();
+		ur_open_payment_method_from_query();
 	});
+
+	/**
+	 * Deep-link from Field Sync "not configured" notices: ?method={gateway-id}
+	 * opens that payment accordion, scrolls to it, and briefly highlights it.
+	 */
+	function ur_open_payment_method_from_query() {
+		var searchParams = new URLSearchParams(window.location.search);
+		var method = searchParams.get("method");
+
+		if (!method) {
+			return;
+		}
+
+		var container = $(".user-registration-settings-container").find(
+			"#" + method
+		);
+
+		if (!container.length) {
+			return;
+		}
+
+		setTimeout(function () {
+			var header = container.find(".integration-header-info.accordion").first();
+			var panel = header.next();
+
+			// Force-open rather than .trigger("click") — a toggle would close an already-open panel,
+			// and jQuery click does not always reach the native accordion listeners.
+			if (header.length && !header.hasClass("active")) {
+				header.addClass("active");
+				if (panel.length) {
+					panel.css("display", "block");
+				}
+			}
+
+			if (container[0] && typeof container[0].scrollIntoView === "function") {
+				container[0].scrollIntoView({
+					behavior: "smooth",
+					block: "center"
+				});
+			}
+
+			container.addClass("ur-payment-section-highlight");
+			setTimeout(function () {
+				container.removeClass("ur-payment-section-highlight");
+			}, 3500);
+		}, 400);
+	}
+
+	// Deep-link support: ?highlight=<field_id> scrolls to and flashes that setting row. Tab/section routing is the link's own job (e.g. &tab=advanced&section=others); this only handles the in-page scroll/flash once that page has loaded.
+	function highlight_deep_linked_setting() {
+		var params = new URLSearchParams(window.location.search);
+		var field_id = params.get("highlight");
+
+		if (!field_id) {
+			return;
+		}
+
+		var $field = $("#" + field_id);
+
+		if (!$field.length) {
+			return;
+		}
+
+		var $target = $field.closest(".user-registration-global-settings");
+		$target = $target.length ? $target : $field;
+
+		setTimeout(function () {
+			$target[0].scrollIntoView({ behavior: "smooth", block: "center" });
+
+			var original_outline = $target.css("outline");
+			var original_outline_offset = $target.css("outline-offset");
+			var original_border_radius = $target.css("border-radius");
+			$target.css({
+				transition: "outline-color 0.3s ease",
+				outline: "2px solid #475bb2",
+				"outline-offset": "8px",
+				"border-radius": "2px",
+			});
+
+			setTimeout(function () {
+				$target.css("outline-color", "transparent");
+
+				setTimeout(function () {
+					$target.css({
+						outline: original_outline,
+						"outline-offset": original_outline_offset,
+						"border-radius": original_border_radius,
+					});
+				}, 300);
+			}, 1800);
+		}, 300);
+	}
 
 	/**
 	 * Initialize accordion_settings elements.
@@ -1646,32 +1763,34 @@
 			type: "POST",
 			complete: function (response) {
 				if (response.responseJSON.status === false) {
-						var disableSaveBtn = response.responseJSON.disable_save_btn;
-						var className = 'error';
-						var inlineStyle = "padding:10px;";
+					var disableSaveBtn = response.responseJSON.disable_save_btn;
+					var className = "error";
+					var inlineStyle = "padding:10px;";
 
-						if (typeof disableSaveBtn === "undefined") {
-							$this
-								.closest("form")
-								.find("input[name='save']")
-								.prop("disabled", true);
-
-						} else if (disableSaveBtn === "no") {
-							className += ' settings-page-notice';
-							$this
-								.closest("form")
-								.find("input[name='save']")
-								.prop("disabled", false);
-						}
-
+					if (typeof disableSaveBtn === "undefined") {
 						$this
+							.closest("form")
+							.find("input[name='save']")
+							.prop("disabled", true);
+					} else if (disableSaveBtn === "no") {
+						className += " settings-page-notice";
+						$this
+							.closest("form")
+							.find("input[name='save']")
+							.prop("disabled", false);
+					}
+
+					$this
 						.closest(".user-registration-global-settings--field")
 						.append(
-							"<div id='message' class='" + className +  " inline' style='" + inlineStyle + "'>" +
+							"<div id='message' class='" +
+								className +
+								" inline' style='" +
+								inlineStyle +
+								"'>" +
 								response.responseJSON.message +
 								"</div>"
 						);
-
 				} else {
 					if (
 						$this
@@ -1722,6 +1841,9 @@
 			var value;
 			if ($item.attr("type") === "checkbox") {
 				value = $item.is(":checked");
+			} else if ($item.attr("type") === "radio") {
+				if (!$item.is(":checked")) return;
+				value = $item.val();
 			} else if (
 				$item.is("textarea") &&
 				typeof tinymce !== "undefined" &&
@@ -1733,6 +1855,27 @@
 			}
 			section_data[name] = value;
 		});
+
+		if ( setting_id === "stripe" && section_data["user_registration_stripe_enabled"] ) {
+			var testPubKey = section_data["user_registration_stripe_test_publishable_key"] || "";
+			var livePubKey = section_data["user_registration_stripe_live_publishable_key"] || "";
+
+			if ( testPubKey && testPubKey.indexOf( "pk_test_" ) !== 0 ) {
+				$this.find( ".ur-spinner" ).remove();
+				show_failure_message(
+					user_registration_settings_params.i18n.invalid_stripe_test_publishable_key
+				);
+				return;
+			}
+
+			if ( livePubKey && livePubKey.indexOf( "pk_live_" ) !== 0 ) {
+				$this.find( ".ur-spinner" ).remove();
+				show_failure_message(
+					user_registration_settings_params.i18n.invalid_stripe_live_publishable_key
+				);
+				return;
+			}
+		}
 
 		update_payment_section_settings(
 			setting_id,
@@ -1837,6 +1980,45 @@
 		}
 	);
 
+	$(document).on("click", ".ur-deactivate-license-confirm", function (e) {
+		e.preventDefault();
+		var href = $(this).attr("href");
+		var i18n =
+			(user_registration_settings_params &&
+				user_registration_settings_params.i18n) ||
+			{};
+		var deleteIcon =
+			(user_registration_settings_params &&
+				user_registration_settings_params.delete_icon) ||
+			"";
+
+		if (typeof Swal === "undefined") {
+			window.location.href = href;
+			return;
+		}
+
+		Swal.fire({
+			title:
+				'<img src="' +
+				deleteIcon +
+				'" id="delete-user-icon">' +
+				(i18n.deactivate_license_title || "Deactivate License"),
+			html:
+				'<p id="html_1">' +
+				(i18n.deactivate_license_prompt || "") +
+				"</p>",
+			showCancelButton: true,
+			confirmButtonText:
+				i18n.deactivate_license_confirm || "Deactivate",
+			cancelButtonText: i18n.i18n_prompt_cancel || "Cancel",
+			allowOutsideClick: false
+		}).then(function (result) {
+			if (result.isConfirmed) {
+				window.location.href = href;
+			}
+		});
+	});
+
 	var searchParams = new URLSearchParams(window.location.search);
 
 	var license_activation_status = ur_get_cookie("urm_license_status");
@@ -1905,7 +2087,7 @@
 		license_activation_status === "pro_activated"
 	) {
 		ur_remove_cookie("urm_license_status");
-		$successModalHtml =
+		var $successModalHtml =
 			'<p style="margin: 10px 0 20px;">' +
 			user_registration_settings_params.i18n.pro_activated_success_text +
 			"</p>" +
@@ -1921,15 +2103,20 @@
 			'">' +
 			user_registration_settings_params.i18n.continue_to_dashboard_text +
 			"</button>";
+		var $successIcon =
+			'<svg width="28" height="28" viewBox="0 0 28 28" fill="none" style="flex-shrink:0" xmlns="http://www.w3.org/2000/svg">' +
+			'<circle cx="14" cy="14" r="13" stroke="#a5dc86" stroke-width="2"/>' +
+			'<path d="M8 14l4 4 8-8" stroke="#a5dc86" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>' +
+			"</svg>";
 		Swal.fire({
-			icon: "success",
-			title: user_registration_settings_params.i18n
-				.pro_activated_success_title,
+			title:
+				$successIcon +
+				user_registration_settings_params.i18n.pro_activated_success_title,
 			html: $successModalHtml,
 			showConfirmButton: false,
 			showCloseButton: true,
 			customClass:
-				"user-registration-swal2-modal user-registration user-registration-swal2-modal--center user-registration-info swal2-show",
+				"user-registration-swal2-modal user-registration user-registration-swal2-modal--center swal2-show",
 			width: 400,
 			didOpen: function () {
 				$("#dashboard-redirect-btn").on("click", function () {
@@ -1940,21 +2127,6 @@
 		});
 	}
 
-	var searchParams = new URLSearchParams(window.location.search);
-	if (
-		searchParams.has("method") &&
-		searchParams.get("method") !== "" &&
-		$(".user-registration-settings-container").find(
-			"#" + searchParams.get("method")
-		).length > 0
-	) {
-		var container = $(".user-registration-settings-container").find(
-			"#" + searchParams.get("method")
-		);
-		setTimeout(function () {
-			container.find(".integration-header-info").trigger("click");
-		}, 400);
-	}
 	$(".captcha-save-btn").on("click", function () {
 		var $this = $(this),
 			setting_id = $this.data("id"),
@@ -2202,7 +2374,11 @@
 	 * Deletes the cookie values.
 	 */
 	function ur_remove_cookie(cookie_key) {
-		document.cookie = cookie_key + "=; Max-Age=-99999999; path=/";
+		document.cookie =
+			cookie_key +
+			"=; Max-Age=-99999999; path=/" +
+			(window.location.protocol === "https:" ? "; Secure" : "") +
+			"; SameSite=Strict";
 	}
 
 	$(document).on(
@@ -2609,9 +2785,13 @@
 			var $modeSelector = $(gatewayMap[gatewayToggleId]);
 
 			if ($modeSelector.length > 0) {
-				if (gatewayToggleId === 'user_registration_paypal_enabled') {
-					var value =  $("#user_registration_global_paypal_mode").length > 0 && $("#user_registration_global_paypal_mode").val() ? $("#user_registration_global_paypal_mode").val() : 'test';
-					$modeSelector.val( value );
+				if (gatewayToggleId === "user_registration_paypal_enabled") {
+					var value =
+						$("#user_registration_global_paypal_mode").length > 0 &&
+						$("#user_registration_global_paypal_mode").val()
+							? $("#user_registration_global_paypal_mode").val()
+							: "test";
+					$modeSelector.val(value);
 				}
 				setTimeout(function () {
 					$modeSelector.trigger("change");
@@ -2657,6 +2837,8 @@
 	});
 	$(document).ready(function () {
 		$(".urm_toggle_pg_status").trigger("change");
-		$( "#user_registration_member_registration_page_id, #user_registration_thank_you_page_id").trigger( 'change' );
+		$(
+			"#user_registration_member_registration_page_id, #user_registration_thank_you_page_id"
+		).trigger("change");
 	});
 })(jQuery);

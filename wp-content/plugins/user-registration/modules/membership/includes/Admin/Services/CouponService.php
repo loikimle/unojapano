@@ -40,6 +40,33 @@ class CouponService {
 	}
 
 	/**
+	 * Reserve one coupon use for a checkout, before its order exists.
+	 *
+	 * Only a coupon the order will apply consumes a use. A coupon used up since the member applied it
+	 * is refused rather than silently charged at full price.
+	 *
+	 * @param array $data Same keys as validate(): coupon, membership_id and optional upgrade_amount.
+	 * @return string|false The claimed code, '' when no coupon applies, false when the coupon is used up.
+	 * @since 5.3.4
+	 */
+	public function claim_for_checkout( $data ) {
+		if ( empty( $data['coupon'] ) || ! ur_check_module_activation( 'coupon' ) ) {
+			return '';
+		}
+
+		$coupon     = sanitize_text_field( $data['coupon'] );
+		$validation = $this->validate( $data );
+
+		if ( $validation['status'] ) {
+			return ur_claim_coupon_usage( $coupon ) ? $coupon : false;
+		}
+
+		$coupon_details = ur_get_coupon_details( $coupon );
+
+		return ! empty( $coupon_details ) && ! ur_coupon_has_remaining_uses( $coupon_details ) ? false : '';
+	}
+
+	/**
 	 * Validate coupon data
 	 *
 	 * @param $data
@@ -74,12 +101,17 @@ class CouponService {
 			return $this->set_coupon_response( false, 422, 'Coupon expired.' );
 		}
 
+		// A checkout that just claimed the last use re-validates afterwards and must keep its discount.
+		if ( function_exists( 'ur_coupon_has_remaining_uses' ) && ! ur_coupon_has_remaining_uses( $coupon_details ) && ! ( function_exists( 'ur_coupon_claimed_this_request' ) && ur_coupon_claimed_this_request( $coupon ) ) ) {
+			return $this->set_coupon_response( false, 422, 'This coupon has reached its usage limit.' );
+		}
+
 		if ( 'membership' !== $coupon_details['coupon_for'] ) {
 			return $this->set_coupon_response( false, 422, 'Invalid coupon type.', );
 		}
 
-		$coupon_membership = json_decode( $coupon_details['coupon_membership'], true );
-		if ( ! in_array( $data['membership_id'], $coupon_membership ) ) {
+		$coupon_membership = (array) json_decode( $coupon_details['coupon_membership'], true );
+		if ( ! in_array( $membership_id, $coupon_membership ) ) {
 			return $this->set_coupon_response( false, 422, 'Coupon cannot be applied for the selected membership.' );
 		}
 
@@ -87,6 +119,10 @@ class CouponService {
 			return $this->set_coupon_response( false, 422, 'Coupon is not valid until ' . date_i18n( get_option( 'date_format' ), strtotime( $coupon_details['coupon_start_date'] ) ) . '.', );
 		}
 		$membership_details = $this->membership_repository->get_single_membership_by_ID( $membership_id );
+
+		if ( empty( $membership_details['meta_value'] ) ) {
+			return $this->set_coupon_response( false, 404, 'Membership does not exist.' );
+		}
 
 		$membership_meta = json_decode( $membership_details['meta_value'], true );
 		if ( 'free' === $membership_meta['type'] ) {
@@ -123,9 +159,12 @@ class CouponService {
 				$local_currency_data = ! empty( $membership_meta['local_currency'] ) ? $membership_meta['local_currency'] : array();
 
 				if ( ! empty( $local_currency_data ) && ur_string_to_bool( $local_currency_data['is_enable'] ) ) {
-					$amount = CoreFunctions::ur_get_amount_after_conversion( $amount, $currency, $pricing_data, $local_currency_data, $ur_zone_id );
+					// Pass $membership_amount as the ratio reference so a manual (flat) local price scales with the discount.
+					$local_full_amount = CoreFunctions::ur_get_amount_after_conversion( $membership_amount, $currency, $pricing_data, $local_currency_data, $ur_zone_id );
+					$amount            = CoreFunctions::ur_get_amount_after_conversion( $amount, $currency, $pricing_data, $local_currency_data, $ur_zone_id, $membership_amount );
+
 					if ( $coupon_details['coupon_discount_type'] === 'fixed' ) {
-						$coupon_details['coupon_discount'] = CoreFunctions::ur_get_amount_after_conversion( $coupon_details['coupon_discount'], $currency, $pricing_data, $local_currency_data, $ur_zone_id );
+						$coupon_details['coupon_discount'] = max( 0, $local_full_amount - $amount );
 					}
 				}
 			}

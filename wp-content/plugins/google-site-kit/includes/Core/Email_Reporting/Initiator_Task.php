@@ -117,6 +117,7 @@ class Initiator_Task {
 		$time_zone = BC_Functions::wp_timezone();
 		$date      = ( new DateTimeImmutable( '@' . $timestamp ) )
 			->setTimezone( $time_zone )
+			// Normalise the scheduled timestamp (e.g. 09:00:00) to midnight for date arithmetic.
 			->setTime( 0, 0, 0 );
 
 		switch ( $frequency ) {
@@ -131,7 +132,7 @@ class Initiator_Task {
 
 			default:
 				throw new InvalidArgumentException(
-					sprintf( 'Unsupported frequency "%s".', $frequency )
+					sprintf( 'Unsupported frequency "%s".', esc_html( $frequency ) )
 				);
 		}
 	}

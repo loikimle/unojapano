@@ -1,6 +1,6 @@
 (function ($, wp) {
 	var $document = $(document);
-	(__ = wp.i18n.__), (_x = wp.i18n._x), (sprintf = wp.i18n.sprintf);
+	((__ = wp.i18n.__), (_x = wp.i18n._x), (sprintf = wp.i18n.sprintf));
 
 	if (
 		$(".user-registration").find(".user-registration-form-template-wrapper")
@@ -342,7 +342,7 @@
 						$card
 							.removeClass("plugin-card-update-failed")
 							.find(".column-name a")
-							.focus();
+							.trigger("focus");
 					}, 200);
 				}
 			);
@@ -415,7 +415,7 @@ jQuery(function ($) {
 			// Settings addon install actions.
 			$(
 				".user-registration-settings-addon-install, .user-registration-settings-addon-activate"
-			).click(function (e) {
+			).on("click", function (e) {
 				e.preventDefault();
 				ur_setup_actions.install_addon_from_settings($(this));
 			});
@@ -598,7 +598,7 @@ jQuery(function ($) {
 		},
 		title_focus: function () {
 			setTimeout(function () {
-				$("#user-registration-setup-name").focus();
+				$("#user-registration-setup-name").trigger("focus");
 			}, 100);
 		},
 		install_addon_from_settings: function (node) {
@@ -1107,13 +1107,10 @@ jQuery(function ($) {
 					type: "POST",
 					async: false
 				}).done(function (response) {
-					$target
-						.closest(".ur-template")
-						.append(
-							"<div class='user-registration-template-addons' style='display:none'>" +
-								response.data.html +
-								"</div>"
-						);
+					var $target_div =
+						"<div class='user-registration-template-addons' style='display:none'></div>";
+					$target_div.text(response.data.html);
+					$target.closest(".ur-template").append($target_div);
 					if (response.data.activate) {
 						$(
 							".user-registration-builder-setup .swal2-confirm"
@@ -1250,7 +1247,7 @@ jQuery(function ($) {
 									window.location.href =
 										response.data.redirect;
 								} else {
-									$(".user-registartion-setup-name").focus();
+									$(".user-registartion-setup-name").trigger("focus");
 									Swal.fire({
 										icon: "error",
 										title: "Oops...",

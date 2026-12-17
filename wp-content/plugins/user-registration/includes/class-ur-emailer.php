@@ -97,11 +97,15 @@ class UR_Emailer {
 	 * @return void
 	 */
 	public static function ur_after_register_mail( $valid_form_data, $form_id, $user_id ) {
+		if ( ur_option_checked( 'user_registration_email_setting_disable_email' ) ) {
+			return;
+		}
+
 		$valid_form_data = ur_array_clone( $valid_form_data );
 
 		$login_option = ur_get_user_login_option( $user_id );
 
-		if ( ( 'email_confirmation' !== $login_option || 'admin_approval_after_email_confirmation' !== $login_option ) && ur_option_checked( 'user_registration_email_setting_disable_email' ) ) {
+		if ( ( 'email_confirmation' !== $login_option && 'admin_approval_after_email_confirmation' !== $login_option ) && ur_option_checked( 'user_registration_email_setting_disable_email' ) ) {
 			return;
 		}
 		/**
@@ -134,11 +138,10 @@ class UR_Emailer {
 
 			self::send_mail_to_user( $email, $username, $user_id, $data_html, $name_value, $attachments, $template_id );
 
-			if ( 'admin_approval' === $login_option && ur_option_checked( 'user_registration_enable_approval_link_email', true ) ) {
+			if ( 'admin_approval' === $login_option ) {
 				self::send_approve_link_in_email( $email, $username, $user_id, $data_html, $name_value, $attachments, $template_id );
-			} else {
-				self::send_mail_to_admin( $email, $username, $user_id, $data_html, $name_value, $attachments, $template_id );
 			}
+			self::send_mail_to_admin( $email, $username, $user_id, $data_html, $name_value, $attachments, $template_id );
 
 			/**
 			 * Action to do after the email send.
@@ -295,6 +298,11 @@ class UR_Emailer {
 	public static function user_registration_process_and_send_email( $email, $subject, $message, $header, $attachment, $template_id ) {
 
 		$logger = ur_get_logger();
+
+		if ( ur_option_checked( 'user_registration_email_setting_disable_email' ) ) {
+			$logger->notice( 'Email not sent: emails are disabled from email settings.', array( 'source' => 'ur_mail_logs' ) );
+			return true;
+		}
 		$logger->notice( '=============== Email Sending Start ================', array( 'source' => 'ur_mail_logs' ) );
 		$logger->debug(
 			'Email details:' . "\n" . wp_json_encode(
@@ -314,19 +322,26 @@ class UR_Emailer {
 		$mail_error_notice_dismissed = get_option( 'user_registration_info_ur_email_send_failed_notice_dismissed_temporarily', false );
 		$mail_error_notice_dismissed = ! $mail_error_notice_dismissed ? get_option( 'user_registration_info_ur_email_send_failed_notice_dismissed', false ) : $mail_error_notice_dismissed;
 
-		if ( ! $status && ! $mail_error_notice_dismissed ) {
+		if ( ! $status ) {
 			$logger->error( __( 'wp_mail() returned false. Email could not be sent.', 'user-registration' ), array( 'source' => 'ur_mail_logs' ) );
 			$error_message = apply_filters( 'user_registration_email_send_failed_message', '' );
-			$failed_data   = get_transient( 'user_registration_mail_send_failed_count' );
-			$failed_count  = $failed_data && isset( $failed_data['failed_count'] ) ? $failed_data['failed_count'] : 0;
-			++$failed_count;
-			set_transient(
-				'user_registration_mail_send_failed_count',
-				array(
-					'failed_count'  => $failed_count,
-					'error_message' => $error_message,
-				)
-			);
+			$raw_error     = apply_filters( 'user_registration_email_send_failed_raw_message', '' );
+
+			// Always record failures for Email Health even if the admin dismissed the dashboard banner.
+			UR_Email_Health::record_failure( '' !== $raw_error ? $raw_error : $error_message, 'registration' );
+
+			if ( ! $mail_error_notice_dismissed ) {
+				$failed_data  = get_transient( 'user_registration_mail_send_failed_count' );
+				$failed_count = $failed_data && isset( $failed_data['failed_count'] ) ? $failed_data['failed_count'] : 0;
+				++$failed_count;
+				set_transient(
+					'user_registration_mail_send_failed_count',
+					array(
+						'failed_count'  => $failed_count,
+						'error_message' => $error_message,
+					)
+				);
+			}
 			return $status;
 		}
 
@@ -565,9 +580,6 @@ class UR_Emailer {
 	 */
 	public static function ur_profile_details_changed_mail( $user_id, $form_id ) {
 
-		if ( ur_option_checked( 'user_registration_email_setting_disable_email' ) ) {
-			return;
-		}
 		$profile      = user_registration_form_data( $user_id, $form_id );
 		$name_value   = array();
 		$data_html    = '<table class="user-registration-email__entries" cellpadding="0" cellspacing="0"><tbody>';

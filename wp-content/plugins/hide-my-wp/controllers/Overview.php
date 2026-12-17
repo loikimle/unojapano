@@ -21,6 +21,9 @@ class HMWP_Controllers_Overview extends HMWP_Classes_FrontController {
 	 */
 	public function init() {
 
+		// Warn when the selected Server Type does not fit the server that answers
+		HMWP_Classes_Tools::showServerMismatch();
+
 
 		//Load the CSS for Settings
 		HMWP_Classes_ObjController::getClass( 'HMWP_Classes_DisplayController' )->loadMedia( 'popper' );
@@ -37,12 +40,15 @@ class HMWP_Controllers_Overview extends HMWP_Classes_FrontController {
 		HMWP_Classes_ObjController::getClass( 'HMWP_Classes_DisplayController' )->loadMedia( 'alert' );
 		HMWP_Classes_ObjController::getClass( 'HMWP_Classes_DisplayController' )->loadMedia( 'settings' );
 
-		//Show connection for activation
-		if ( ! HMWP_Classes_Tools::getOption( 'hmwp_token' ) ) {
+		// Activation is a banner now; the full page opens only when asked
+		HMWP_Classes_ObjController::getClass( 'HMWP_Controllers_Connect' );
+		HMWP_Controllers_Connect::ensureLocalToken();
+		if ( HMWP_Controllers_Connect::showActivation() ) {
 			$this->show( 'Connect' );
 
 			return;
 		}
+		HMWP_Controllers_Connect::activationBanner();
 
 		wp_enqueue_script( 'postbox' );
 		wp_enqueue_script( 'common' );
@@ -51,6 +57,17 @@ class HMWP_Controllers_Overview extends HMWP_Classes_FrontController {
 
 		// Check compatibilities with other plugins
 		HMWP_Classes_ObjController::getClass( 'HMWP_Models_Compatibility' )->getAlerts();
+
+		// The login test is waiting: say it here too, the gate is on Change Paths
+		if ( HMWP_Classes_Tools::getOption( 'test_frontend' ) && HMWP_Classes_Tools::getOption( 'hmwp_mode' ) <> 'default' ) {
+			HMWP_Classes_Error::setNotification( esc_html__( 'Your paths have changed. Confirm you can still log in.', 'hide-my-wp' ) . ' <a href="' . esc_url( HMWP_Classes_Tools::getSettingsUrl( 'hmwp_permalinks' ) ) . '" class="btn btn-default btn-sm ml-3">' . esc_html__( 'Change Paths', 'hide-my-wp' ) . '</a>' );
+		}
+
+		// Same restore offer as on the settings pages
+		if ( get_transient( 'hmwp_restore' ) == 1 ) {
+			$restoreLink = '<a href="' . esc_url( add_query_arg( array( 'hmwp_nonce' => wp_create_nonce( 'hmwp_restore_settings' ), 'action' => 'hmwp_restore_settings' ) ) ) . '" class="btn btn-default btn-sm ml-3">' . esc_html__( "Restore Settings", 'hide-my-wp' ) . '</a>';
+			HMWP_Classes_Error::setNotification( esc_html__( 'Do you want to restore the last saved settings?', 'hide-my-wp' ) . $restoreLink );
+		}
 
 		// Show errors on top
 		HMWP_Classes_ObjController::getClass( 'HMWP_Classes_Error' )->hookNotices();
@@ -208,6 +225,45 @@ class HMWP_Controllers_Overview extends HMWP_Classes_FrontController {
                 'details'     => HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/magic-link-login/',
                 'show'        => true,
             ),
+			array(
+				'title'       => esc_html__( "WP-CLI Commands", 'hide-my-wp' ) . ' <span class="new_badge">New</span>',
+				'description' => esc_html__( "Set up, copy and recover WP Ghost from the command line with wp hmwp. Switch it off if WP-CLI should not change WP Ghost settings.", 'hide-my-wp' ),
+				'free'        => true,
+				'option'      => 'hmwp_wpcli',
+				'active'      => HMWP_Classes_Tools::getOption( 'hmwp_wpcli' ),
+				'optional'    => true,
+				'connection'  => false,
+				'logo'        => 'fa fa-terminal',
+				'link'        => false,
+				'details'     => HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/wp-cli-commands/',
+				'show'        => true,
+			),
+			array(
+				'title'       => esc_html__( "AI Assistants (Read Only)", 'hide-my-wp' ) . ' <span class="new_badge">New</span>',
+				'description' => esc_html__( "Let an AI assistant connected through an MCP plugin read your WP Ghost status, settings, Security Check and threat statistics. It can only read, and it never sees keys, tokens or the Safe URL. Needs WordPress 6.9 or later.", 'hide-my-wp' ),
+				'free'        => true,
+				'option'      => 'hmwp_ai_abilities',
+				'active'      => HMWP_Classes_Tools::getOption( 'hmwp_ai_abilities' ),
+				'optional'    => true,
+				'connection'  => false,
+				'logo'        => 'fa fa-comments',
+				'link'        => false,
+				'details'     => HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/ai-assistants-mcp/',
+				'show'        => true,
+			),
+			array(
+				'title'       => esc_html__( "AI Assistants: Show My Login Address", 'hide-my-wp' ),
+				'description' => esc_html__( "Also let the AI assistant tell you your login and admin addresses if you forget them. The answer is stored in the chat history of your AI service. Application passwords used by AI clients skip two-factor login. Turn it off if you don't want that.", 'hide-my-wp' ),
+				'free'        => true,
+				'option'      => 'hmwp_ai_abilities_paths',
+				'active'      => HMWP_Classes_Tools::getOption( 'hmwp_ai_abilities_paths' ),
+				'optional'    => true,
+				'connection'  => false,
+				'logo'        => 'fa fa-key',
+				'link'        => false,
+				'details'     => HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/ai-assistants-mcp/',
+				'show'        => true,
+			),
 			array(
 				'title'       => esc_html__( "Login Page Design", 'hide-my-wp' ) . ' <span class="new_badge">New</span>',
 				'description' => esc_html__( "Customize your login page design while keeping it aligned with your secured login path and branding.", 'hide-my-wp' ),
@@ -389,7 +445,7 @@ class HMWP_Controllers_Overview extends HMWP_Classes_FrontController {
 				'connection'  => false,
 				'logo'        => 'fa fa-mouse-pointer',
 				'link'        => HMWP_Classes_Tools::getSettingsUrl( 'hmwp_tweaks&tab=disable', true ),
-				'details'     => HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/disable-right-click-and-keys/#ghost-disable-right-click',
+				'details'     => HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/disable-right-click-and-keys/#ghost-disable-right-click',
 				'show'        => true,
 			),
 			array(
@@ -417,7 +473,7 @@ class HMWP_Controllers_Overview extends HMWP_Classes_FrontController {
 				'connection'  => false,
 				'logo'        => 'dashicons-before dashicons-shield-alt',
 				'link'        => false,
-				'details'     => HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/wp-ghost-and-wordfence-security/',
+				'details'     => HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/wp-ghost-and-wordfence-security/',
 				'show'        => HMWP_Classes_Tools::isPluginActive( 'wordfence/wordfence.php' ),
 			),
 			array(

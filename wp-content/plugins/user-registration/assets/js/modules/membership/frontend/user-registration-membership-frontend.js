@@ -3,6 +3,8 @@
 	var elements = {};
 	var stripe_mode_validated = false;
 	var validated_stripe_pm_id = null;
+	var stripe_card_state = { complete: false, error: null };
+	var stripe_validation_in_progress = false;
 	var ur_membership_frontend_utils = {
 		/**
 		 * Appends a spinner element to the specified element.
@@ -55,6 +57,7 @@
 			var $submitButton = $buttonContainer.find(".ur-submit-button");
 
 			$submitButton.find("span").removeClass("ur-front-spinner");
+			$submitButton.prop("disabled", false);
 		},
 
 		/**
@@ -348,7 +351,12 @@
 			user_data.membership = membership_input.val();
 			user_data.payment_method = "free";
 			user_data.password = password.val();
-			if (membership_input.data("urm-pg-type") !== "free") {
+			// UR-4386: one-time plan zeroed by a 100% coupon (data-urm-free-order="1") stays a
+			// $0 free order and keeps payment_method="free".
+			if (
+				membership_input.data("urm-pg-type") !== "free" &&
+				membership_input.attr("data-urm-free-order") !== "1"
+			) {
 				user_data.payment_method = $(
 					'input[name="urm_payment_method"]:checked'
 				).val();
@@ -452,7 +460,7 @@
 				is_upgrade = false;
 			}
 			var no_errors = true,
-				pg_inputs = $('input[name="urm_payment_method"]:visible'),
+				pg_inputs = $('input[name="urm_payment_method"]:checked'),
 				selected_tier = $(".urm-team-pricing-tier.selected"),
 				seat_input = selected_tier.find(".ur-team-tier-seats-input");
 
@@ -477,6 +485,25 @@
 							};
 
 							elements.card.emit("change", event);
+						} else if (!stripe_card_state.complete) {
+							// Card element has input but Stripe.js reports it
+							// incomplete/invalid (e.g. missing postal code).
+							// Block the submit here, before the registration
+							// request creates the user, instead of letting
+							// confirmCardPayment fail afterwards.
+							no_errors = false;
+							var incomplete_event = {
+								error: {
+									message:
+										stripe_card_state.error &&
+										stripe_card_state.error.message
+											? stripe_card_state.error.message
+											: urmf_data.labels
+													.i18n_empty_card_details
+								}
+							};
+
+							elements.card.emit("change", incomplete_event);
 						}
 					}
 				});
@@ -660,7 +687,20 @@
 					ur_membership_frontend_utils.show_success_message(
 						response.data.message
 					);
-					window.location.replace(response.data.pg_data.payment_url);
+					if (
+						response.data.pg_data &&
+						response.data.pg_data.payment_url
+					) {
+						window.location.replace(
+							response.data.pg_data.payment_url
+						);
+					} else {
+						ur_membership_frontend_utils.show_failure_message(
+							(response.data.pg_data &&
+								response.data.pg_data.payment_error) ||
+								"PayPal redirect failed. Please check your PayPal configuration."
+						);
+					}
 					break;
 				case "bank":
 					ur_membership_frontend_utils.show_success_message(
@@ -673,9 +713,6 @@
 					);
 					break;
 				case "stripe":
-					ur_membership_frontend_utils.show_success_message(
-						response.data.message
-					);
 					stripe_settings.handle_stripe_response(
 						response,
 						prepare_members_data,
@@ -864,6 +901,38 @@
 			);
 		},
 		/**
+		 * Clear an applied coupon and recalculate totals.
+		 * Used by the cancel (X) control and when the coupon input is emptied.
+		 *
+		 * @param {Object} options Optional settings.
+		 * @param {boolean} options.skipEmptyInput Skip clearing the input when already empty.
+		 */
+		clear_applied_coupon: function (options) {
+			options = options || {};
+
+			if (!options.skipEmptyInput) {
+				$("#ur-membership-coupon").val("");
+			}
+
+			$("#coupon-validation-error")
+				.text("")
+				.removeClass("notice_blue notice_red");
+			$(".urm_apply_coupon").show();
+			$("#total-input-notice").text("");
+
+			var selected_membership = $(
+				'input[name="urm_membership"]:checked'
+			);
+
+			selected_membership
+				.removeData("ur-discount-amount")
+				.removeAttr("data-ur-discount-amount");
+
+			if (selected_membership.length) {
+				ur_membership_ajax_utils.calculate_total(selected_membership);
+			}
+		},
+		/**
 		 * Send data to the backend API.
 		 *
 		 * @param {JSON} data Data to send.
@@ -908,10 +977,12 @@
 			var subTotalInput = $("#ur-membership-subtotal");
 			var taxInput = $("#ur-membership-tax");
 			var couponInput = $("#ur-membership-coupons");
+			var proratedDiscountInput = $("#ur-membership-proration-discount");
 			var localCurrency = "";
 			var currency = urmf_data.currency_symbol;
 
-			subTotal = urm_calculated_total;
+			// .data() returns "299.00" as a string, and convert_currency_and_calculate_tax() calls .toFixed() on it.
+			subTotal = parseFloat(urm_calculated_total);
 
 			if ($this.data("local-currency")) {
 				localCurrency = $this.data("local-currency");
@@ -928,40 +999,27 @@
 						: urm_calculated_total,
 				upgrade_type = $this.data("urm-upgrade-type");
 
-			var total_label = $(".urm-membership-total-value").find(
-				".ur_membership_input_label"
-			);
-
-			if ($(".urm-membership-sub-total-value").length > 0) {
-				var sub_total_label = $(".urm-membership-sub-total-value").find(
-					".ur_membership_input_label"
+			var membershipAmount =
+				parseFloat($this.data("urm-membership-amount")) || 0;
+			var proratedDiscount = 0;
+			if (upgrade_type) {
+				proratedDiscount =
+					membershipAmount - parseFloat(urm_calculated_total);
+				$(".urm-membership-proration-discount-value").removeClass(
+					"urm-d-none"
 				);
-
-				if (
-					sub_total_label.find(".user-registration-badge").length > 0
-				) {
-					sub_total_label.find(".user-registration-badge").remove();
-				}
-
-				if (upgrade_type) {
-					sub_total_label.append(
-						'<span class="user-registration-badge">' +
-							upgrade_type +
-							"</span>"
-					);
-				}
 			} else {
-				if (total_label.find(".user-registration-badge").length > 0) {
-					total_label.find(".user-registration-badge").remove();
-				}
-				if (upgrade_type) {
-					total_label.append(
-						'<span class="user-registration-badge">' +
-							upgrade_type +
-							"</span>"
-					);
-				}
+				$(".urm-membership-proration-discount-value").addClass(
+					"urm-d-none"
+				);
 			}
+
+			$(".urm-membership-sub-total-value")
+				.find(".user-registration-badge")
+				.remove();
+			$(".urm-membership-total-value")
+				.find(".user-registration-badge")
+				.remove();
 
 			var totalDetails =
 				ur_membership_ajax_utils.convert_currency_and_calculate_tax(
@@ -979,12 +1037,29 @@
 				subTotalInput.text(
 					currency + parseFloat(totalDetails.subTotal).toFixed(2)
 				);
-				taxInput.text(
-					currency + parseFloat(totalDetails.taxAmount).toFixed(2)
-				);
-				couponInput.text(
-					currency +
-						parseFloat(totalDetails.discountAmount).toFixed(2)
+				if (parseFloat(totalDetails.taxAmount) > 0) {
+					taxInput.closest(".urm-membership-tax-value").show();
+					taxInput.text(
+						"+" +
+							currency +
+							parseFloat(totalDetails.taxAmount).toFixed(2)
+					);
+				} else {
+					taxInput.closest(".urm-membership-tax-value").hide();
+				}
+				if (totalDetails.discountAmount > 0) {
+					couponInput.closest(".urm-membership-coupons-value").show();
+
+					couponInput.text(
+						"-" +
+							currency +
+							parseFloat(totalDetails.discountAmount).toFixed(2)
+					);
+				} else {
+					couponInput.closest(".urm-membership-coupons-value").hide();
+				}
+				proratedDiscountInput.text(
+					"-" + currency + parseFloat(proratedDiscount).toFixed(2)
 				);
 			} else {
 				total_input.text(
@@ -993,13 +1068,70 @@
 				subTotalInput.text(
 					parseFloat(totalDetails.subTotal).toFixed(2) + currency
 				);
-				taxInput.text(
-					parseFloat(totalDetails.taxAmount).toFixed(2) + currency
+				if (parseFloat(totalDetails.taxAmount) > 0) {
+					taxInput.closest(".urm-membership-tax-value").show();
+					taxInput.text(
+						"+" +
+							parseFloat(totalDetails.taxAmount).toFixed(2) +
+							currency
+					);
+				} else {
+					taxInput.closest(".urm-membership-tax-value").hide();
+				}
+
+				if (totalDetails.discountAmount > 0) {
+					couponInput.closest(".urm-membership-coupons-value").show();
+
+					couponInput.text(
+						"-" +
+							parseFloat(totalDetails.discountAmount).toFixed(2) +
+							currency
+					);
+				} else {
+					couponInput.closest(".urm-membership-coupons-value").hide();
+				}
+				proratedDiscountInput.text(
+					"-" + parseFloat(proratedDiscount).toFixed(2) + currency
 				);
-				couponInput.text(
-					parseFloat(totalDetails.discountAmount).toFixed(2) +
-						currency
+
+				if (totalDetails.discountAmount > 0) {
+					couponInput.closest(".urm-membership-coupons-value").show();
+
+					couponInput.text(
+						"-" +
+							parseFloat(totalDetails.discountAmount).toFixed(2) +
+							currency
+					);
+				} else {
+					couponInput.closest(".urm-membership-coupons-value").hide();
+				}
+				proratedDiscountInput.text(
+					"-" + parseFloat(proratedDiscount).toFixed(2) + currency
 				);
+			}
+
+			var hasDiscount =
+				totalDetails.discountAmount > 0 || proratedDiscount > 0;
+			var hasAdjustment =
+				hasDiscount || parseFloat(totalDetails.taxAmount) > 0;
+
+			$(".urm-pre-subtotal-divider").toggle(hasDiscount);
+			$(".urm-membership-sub-total-value").toggle(hasAdjustment);
+			$(".urm-pre-total-divider").toggle(hasAdjustment);
+
+			// UR-4386: one-time (paid) plan zeroed by a 100% coupon => hide the gateway and submit
+			// as a free order. Subscriptions are untouched (they keep the gateway for renewals).
+			if ("paid" === $this.data("urm-pg-type")) {
+				if (parseFloat(totalDetails.total) <= 0) {
+					$(".ur_payment_gateway_container").addClass("urm-d-none");
+					$(".stripe-container").addClass("urm-d-none");
+					$this.attr("data-urm-free-order", "1");
+				} else if ($this.attr("data-urm-free-order") === "1") {
+					// Discount no longer covers the full amount — restore the gateway selector.
+					$(".ur_payment_gateway_container").removeClass("urm-d-none");
+					$(".stripe-container").removeClass("urm-d-none");
+					$this.removeAttr("data-urm-free-order");
+				}
 			}
 		},
 		upgrade_membership: function (
@@ -1022,6 +1154,10 @@
 					btn
 				);
 			} else {
+				var taxDetailsEl = $(document).find("#ur-tax-details");
+				var $upgradeCurrencyEl = $(
+					"#ur-local-currency-switch-currency"
+				);
 				this.send_data(
 					{
 						_wpnonce: urmf_data.upgrade_membership_nonce,
@@ -1032,7 +1168,19 @@
 						selected_membership_id: selected_membership_id,
 						current_subscription_id: current_subscription_id,
 						selected_pg: selected_pg,
-						coupon: data.coupon
+						coupon: data.coupon,
+						switched_currency: $upgradeCurrencyEl.length
+							? $upgradeCurrencyEl.val()
+							: "",
+						urm_zone_id: $upgradeCurrencyEl.length
+							? $upgradeCurrencyEl.data("urm-zone-id")
+							: "",
+						tax_rate: taxDetailsEl.length
+							? taxDetailsEl.data("tax-rate")
+							: "",
+						tax_calculation_method: taxDetailsEl.length
+							? taxDetailsEl.data("tax-calculation-method")
+							: ""
 					},
 					{
 						success: function (response) {
@@ -1101,9 +1249,9 @@
 					typeof discount_amount !== "undefined"
 						? parseFloat(discount_amount)
 						: 0,
-				membershipAmount = $membershipRadio.data(
-					"urm-membership-amount"
-				),
+				membershipAmount =
+					parseFloat($membershipRadio.data("urm-membership-amount")) ||
+					0,
 				upgradeType = $membershipRadio.data("urm-upgrade-type") || null;
 
 			totalDetails.total = total;
@@ -1126,9 +1274,12 @@
 				var $span = $membershipRadio.siblings(
 					".ur-membership-period-span"
 				);
+				var $periodText = $span.find(".ur-membership-period-text");
 
 				// Parse duration assuming text
-				var oldText = $span.text();
+				var oldText = $periodText.length
+					? $periodText.text()
+					: $span.text();
 				var durationPart = "";
 				var everyIndex = oldText.toLowerCase().indexOf(" every ");
 
@@ -1152,20 +1303,46 @@
 						"manual" ==
 						localCurrencyDetails[currency].pricing_method
 					) {
-						newCalculatedValue = parseFloat(
+						// "rate" is a flat local price here, not a multiplier — scale by the discount ratio.
+						var fullManualPrice = parseFloat(
 							localCurrencyDetails[currency].rate
 						);
-						newSubTotal = newCalculatedValue;
+						var discountRatio =
+							subTotal > 0 ? total / subTotal : 1;
+
+						newCalculatedValue = fullManualPrice * discountRatio;
+						newSubTotal = fullManualPrice;
+						newDiscount = fullManualPrice - newCalculatedValue;
 					}
 
 					if (urmf_data.curreny_pos === "left") {
-						$span.text(
-							symbol + newSubTotal.toFixed(2) + " " + durationPart
-						);
+						$periodText.length
+							? $periodText.text(
+									symbol +
+										newSubTotal.toFixed(2) +
+										" " +
+										durationPart
+								)
+							: $span.text(
+									symbol +
+										newSubTotal.toFixed(2) +
+										" " +
+										durationPart
+								);
 					} else {
-						$span.text(
-							newSubTotal.toFixed(2) + symbol + " " + durationPart
-						);
+						$periodText.length
+							? $periodText.text(
+									newSubTotal.toFixed(2) +
+										symbol +
+										" " +
+										durationPart
+								)
+							: $span.text(
+									newSubTotal.toFixed(2) +
+										symbol +
+										" " +
+										durationPart
+								);
 					}
 
 					$membershipRadio.data(
@@ -1192,19 +1369,33 @@
 					$membershipRadio.data("urm-converted-amount", 0);
 					if (urmf_data.curreny_pos === "left") {
 						if (upgradeType) {
-							$span.text(
-								urmf_data.currency_symbol +
-									membershipAmount.toFixed(2) +
-									" " +
-									durationPart
-							);
+							$periodText.length
+								? $periodText.text(
+										urmf_data.currency_symbol +
+											membershipAmount.toFixed(2) +
+											" " +
+											durationPart
+									)
+								: $span.text(
+										urmf_data.currency_symbol +
+											membershipAmount.toFixed(2) +
+											" " +
+											durationPart
+									);
 						} else if (subTotal) {
-							$span.text(
-								urmf_data.currency_symbol +
-									subTotal.toFixed(2) +
-									" " +
-									durationPart
-							);
+							$periodText.length
+								? $periodText.text(
+										urmf_data.currency_symbol +
+											subTotal.toFixed(2) +
+											" " +
+											durationPart
+									)
+								: $span.text(
+										urmf_data.currency_symbol +
+											subTotal.toFixed(2) +
+											" " +
+											durationPart
+									);
 						}
 						if ($membershipRadio.is(":checked")) {
 							taxAmount =
@@ -1220,19 +1411,33 @@
 						}
 					} else {
 						if (upgradeType) {
-							$span.text(
-								membershipAmount.toFixed(2) +
-									urmf_data.currency_symbol +
-									" " +
-									durationPart
-							);
+							$periodText.length
+								? $periodText.text(
+										membershipAmount.toFixed(2) +
+											urmf_data.currency_symbol +
+											" " +
+											durationPart
+									)
+								: $span.text(
+										membershipAmount.toFixed(2) +
+											urmf_data.currency_symbol +
+											" " +
+											durationPart
+									);
 						} else if (subTotal) {
-							$span.text(
-								subTotal.toFixed(2) +
-									urmf_data.currency_symbol +
-									" " +
-									durationPart
-							);
+							$periodText.length
+								? $periodText.text(
+										subTotal.toFixed(2) +
+											urmf_data.currency_symbol +
+											" " +
+											durationPart
+									)
+								: $span.text(
+										subTotal.toFixed(2) +
+											urmf_data.currency_symbol +
+											" " +
+											durationPart
+									);
 						}
 						if ($membershipRadio.is(":checked")) {
 							taxAmount =
@@ -1288,6 +1493,9 @@
 							taxRate = regions.rate;
 						}
 
+						taxRate = Number(taxRate);
+						taxRate = Number.isFinite(taxRate) && taxRate >= 0 && taxRate <= 100 ? taxRate : 0;
+
 						if (taxRate > 0) {
 							if (tax_calculation_method) {
 								taxAmount = (total * taxRate) / 100;
@@ -1301,19 +1509,14 @@
 
 					$("#ur-tax-details").remove();
 
-					var taxDetailsInput =
-						'<input type="hidden" ' +
-						'id="ur-tax-details" ' +
-						'name="ur_tax_details" ' +
-						'data-tax-rate="' +
-						taxRate +
-						'" ' +
-						'data-tax-calculation-method="' +
-						tax_calculation_method +
-						'" ' +
-						'data-total="' +
-						total +
-						'">';
+					var taxDetailsInput = $("<input>", {
+						type: "hidden",
+						id: "ur-tax-details",
+						name: "ur_tax_details",
+						"data-tax-rate": taxRate,
+						"data-tax-calculation-method": tax_calculation_method,
+						"data-total": total,
+					});
 
 					total_input.after(taxDetailsInput);
 				}
@@ -1342,6 +1545,12 @@
 					type
 				);
 			} else {
+				var taxDetailsElMultiple = $(document).find(
+					"#ur-tax-details"
+				);
+				var $multipleCurrencyEl = $(
+					"#ur-local-currency-switch-currency"
+				);
 				this.send_data(
 					{
 						_wpnonce: urmf_data.upgrade_membership_nonce,
@@ -1351,7 +1560,21 @@
 						form_data: data.form_data,
 						coupon: data.coupon,
 						form_id: data.form_id,
-						type: type
+						type: type,
+						switched_currency: $multipleCurrencyEl.length
+							? $multipleCurrencyEl.val()
+							: "",
+						urm_zone_id: $multipleCurrencyEl.length
+							? $multipleCurrencyEl.data("urm-zone-id")
+							: "",
+						tax_rate: taxDetailsElMultiple.length
+							? taxDetailsElMultiple.data("tax-rate")
+							: "",
+						tax_calculation_method: taxDetailsElMultiple.length
+							? taxDetailsElMultiple.data(
+									"tax-calculation-method"
+								)
+							: ""
 					},
 					{
 						success: function (response) {
@@ -1470,6 +1693,10 @@
 				coupon: submittedData.coupon
 			};
 
+			var taxDetailsElAuth = $(document).find("#ur-tax-details");
+			var $upgradeAuthCurrencyEl = $(
+				"#ur-local-currency-switch-currency"
+			);
 			$(document).trigger("urm_before_upgrade_membership_submit", {
 				data: data,
 				onComplete: function (data) {
@@ -1484,7 +1711,21 @@
 							selected_pg: data.selected_pg,
 							ur_authorize_data: data.ur_authorize_data,
 							form_data: submittedData.form_data,
-							coupon: submittedData.coupon
+							coupon: submittedData.coupon,
+							switched_currency: $upgradeAuthCurrencyEl.length
+								? $upgradeAuthCurrencyEl.val()
+								: "",
+							urm_zone_id: $upgradeAuthCurrencyEl.length
+								? $upgradeAuthCurrencyEl.data("urm-zone-id")
+								: "",
+							tax_rate: taxDetailsElAuth.length
+								? taxDetailsElAuth.data("tax-rate")
+								: "",
+							tax_calculation_method: taxDetailsElAuth.length
+								? taxDetailsElAuth.data(
+										"tax-calculation-method"
+									)
+								: ""
 						},
 						{
 							success: function (response) {
@@ -1535,6 +1776,7 @@
 			});
 		},
 		handle_authorize_multiple_purchase: function (
+			submittedData,
 			selected_membership_id,
 			selected_pg,
 			btn,
@@ -1547,6 +1789,13 @@
 				type: type
 			};
 
+			var taxDetailsElAuthMultiple = $(document).find(
+				"#ur-tax-details"
+			);
+			var $authMultipleCurrencyEl = $(
+				"#ur-local-currency-switch-currency"
+			);
+
 			$(document).trigger("urm_before_multiple_membership_submit", {
 				data: data,
 				onComplete: function (data) {
@@ -1556,7 +1805,25 @@
 							action: "user_registration_membership_add_multiple_membership",
 							selected_membership_id: data.selected_membership_id,
 							selected_pg: data.selected_pg,
-							ur_authorize_data: data.ur_authorize_data
+							ur_authorize_data: data.ur_authorize_data,
+							form_data: submittedData.form_data,
+							coupon: submittedData.coupon,
+							form_id: submittedData.form_id,
+							type: data.type,
+							switched_currency: $authMultipleCurrencyEl.length
+								? $authMultipleCurrencyEl.val()
+								: "",
+							urm_zone_id: $authMultipleCurrencyEl.length
+								? $authMultipleCurrencyEl.data("urm-zone-id")
+								: "",
+							tax_rate: taxDetailsElAuthMultiple.length
+								? taxDetailsElAuthMultiple.data("tax-rate")
+								: "",
+							tax_calculation_method: taxDetailsElAuthMultiple.length
+								? taxDetailsElAuthMultiple.data(
+										"tax-calculation-method"
+									)
+								: ""
 						},
 						{
 							success: function (response) {
@@ -1621,8 +1888,7 @@
 				"</div>" +
 				'<div class="ur-field-row clearfix">' +
 				'<div class="user-registration-authorize-net-expiration user-registration-one-half">' +
-				'<div class="user-registration-authorize-net-expiration-month user-registration-one-half"><select class="widefat ur-anet-sub-field user_registration_authorize_net_expiration_month" id="user_registration_authorize_net_expiration_month" name="user_registration_authorize_net_expiration_month"><option> MM </option><option value="01">01</option><option value="02">02</option><option value="03">03</option><option value="04">04</option><option value="05">05</option><option value="06">06</option><option value="07">07</option><option value="08">08</option><option value="09">09</option><option value="10">10</option><option value="11">11</option><option value="12">12</option></select><label class="user-registration-sub-label">Expiration</label></div>' +
-				'<div class="user-registration-authorize-net-expiration-year user-registration-one-half last"><select class="widefat ur-anet-sub-field user_registration_authorize_net_expiration_year" id="user_registration_authorize_net_expiration_year" name="user_registration_authorize_net_expiration_year"><option> YY </option><option value="25">25</option><option value="26">26</option><option value="27">27</option><option value="28">28</option><option value="29">29</option><option value="30">30</option><option value="31">31</option><option value="32">32</option><option value="33">33</option><option value="34">34</option><option value="35">35</option></select></div>' +
+				'<input type="text" inputmode="numeric" autocomplete="cc-exp" id="user_registration_authorize_net_expiration" name="user_registration_authorize_net_expiration" placeholder="MM / YY" maxlength="9" class="widefat ur-anet-sub-field user_registration_authorize_net_expiration"><label class="user-registration-sub-label">Expiration</label>' +
 				"</div>" +
 				'<div class="user-registration-authorize-net-cvc user-registration-one-half last">' +
 				'<input type="text" id="user_registration_authorize_net_card_code" name="user_registration_authorize_net_card_code" placeholder="900" maxlength="4" class="widefat ur-anet-sub-field user_registration_authorize_net_card_code"><br>' +
@@ -1856,7 +2122,20 @@
 					ur_membership_frontend_utils.show_success_message(
 						response.data.message
 					);
-					window.location.replace(response.data.pg_data.payment_url);
+					if (
+						response.data.pg_data &&
+						response.data.pg_data.payment_url
+					) {
+						window.location.replace(
+							response.data.pg_data.payment_url
+						);
+					} else {
+						ur_membership_frontend_utils.show_failure_message(
+							(response.data.pg_data &&
+								response.data.pg_data.payment_error) ||
+								"PayPal redirect failed. Please check your PayPal configuration."
+						);
+					}
 					break;
 				case "stripe":
 					stripe_settings.handle_stripe_response(
@@ -1900,7 +2179,20 @@
 					ur_membership_frontend_utils.show_success_message(
 						response.data.message
 					);
-					window.location.replace(response.data.pg_data.payment_url);
+					if (
+						response.data.pg_data &&
+						response.data.pg_data.payment_url
+					) {
+						window.location.replace(
+							response.data.pg_data.payment_url
+						);
+					} else {
+						ur_membership_frontend_utils.show_failure_message(
+							(response.data.pg_data &&
+								response.data.pg_data.payment_error) ||
+								"PayPal redirect failed. Please check your PayPal configuration."
+						);
+					}
 					break;
 				case "stripe":
 					stripe_settings.handle_stripe_response(
@@ -1983,18 +2275,16 @@
 				$membership_registration_form.find("#stripe-errors").length > 0
 			) {
 				$membership_registration_form
-					.find("#stripe-errors")
-					.html(message)
+					.find('#stripe-errors')
+					.text(message)
 					.show();
 			} else {
-				var error_message =
-					'<label id="stripe-errors" class="user-registration-error" role="alert">' +
-					message +
-					"</label>";
+				var $errorLabel = $('<label id="stripe-errors" class="user-registration-error" role="alert"></label>');
+				$errorLabel.text(message);
 				$membership_registration_form
-					.find(".stripe-container")
-					.closest(".ur_membership_frontend_input_container")
-					.append(error_message);
+					.find('.stripe-container')
+					.closest('.ur_membership_frontend_input_container')
+					.append($errorLabel);
 			}
 		},
 		init: function (is_upgrading) {
@@ -2008,6 +2298,13 @@
 			elements.card.addEventListener("change", function (e) {
 				stripe_mode_validated = false;
 				validated_stripe_pm_id = null;
+				// Genuine Stripe change events always carry a boolean `complete`;
+				// synthetic events emitted from validate_membership_form don't,
+				// and must not overwrite the tracked card state.
+				if (typeof e.complete !== "undefined") {
+					stripe_card_state.complete = e.complete;
+					stripe_card_state.error = e.error || null;
+				}
 				if (e.error) {
 					stripe_settings.show_stripe_error(e.error.message);
 				} else {
@@ -2120,7 +2417,6 @@
 						prepare_members_data,
 						form_response
 					);
-					ur_membership_frontend_utils.hide_payment_processing_overlay();
 				});
 		},
 		update_order_status: function (
@@ -2152,6 +2448,10 @@
 				{
 					success: function (response) {
 						if (response.success) {
+							ur_membership_frontend_utils.hide_payment_processing_overlay();
+							ur_membership_frontend_utils.show_success_message(
+								response.data.message
+							);
 							if (
 								response.data.is_upgrading ||
 								response.data.is_renewing ||
@@ -2192,7 +2492,6 @@
 									}
 								);
 							}
-							//first show successful toast
 						} else {
 							ur_membership_frontend_utils.hide_payment_processing_overlay();
 							stripe_settings.show_stripe_error(
@@ -2240,8 +2539,13 @@
 				.then(stripe_settings.handleOnComplete)
 				.catch(function (message, error) {
 					ur_membership_frontend_utils.hide_payment_processing_overlay();
+					// Pass the gateway's message on, so a declined payment still says why once its pending order is gone.
+					var failure = { error: {} };
+					if (message && message.data && message.data.message) {
+						failure.error.message = message.data.message;
+					}
 					stripe_settings.update_order_status(
-						{ error: {} },
+						failure,
 						response,
 						data.prepare_members_data,
 						data.form_response
@@ -2367,59 +2671,85 @@
 			ur_membership_frontend_utils.show_payment_processing_overlay();
 
 			return new Promise(function (resolve, reject) {
+				var subscription = data.subscription || {};
+				var resolvePayload = {
+					subscription: subscription,
+					response_data: data.response_data,
+					message: data.message,
+					prepare_members_data: data.prepare_members_data,
+					form_response: data.form_response
+				};
+
 				if (
-					data.subscription &&
-					(data.subscription.status === "active" ||
-						data.subscription.status === "trialing")
+					subscription.status === "active" ||
+					subscription.status === "trialing"
 				) {
-					resolve({
-						subscription: data.subscription,
-						response_data: data.response_data,
-						message: data.message,
-						prepare_members_data: data.prepare_members_data,
-						form_response: data.form_response
-					});
 					ur_membership_frontend_utils.hide_payment_processing_overlay();
+					resolve(resolvePayload);
+					return;
 				}
 
-				var paymentIntent =
-					data.subscription.latest_invoice.payment_intent;
+				// Only an expanded PaymentIntent with a client_secret allows SCA / 3D Secure on the client.
+				var latestInvoice = subscription.latest_invoice || {};
+				var paymentIntent = latestInvoice.payment_intent;
+				var clientSecret =
+					paymentIntent && typeof paymentIntent === "object"
+						? paymentIntent.client_secret
+						: null;
+				var piStatus =
+					paymentIntent && typeof paymentIntent === "object"
+						? paymentIntent.status
+						: null;
+				var needsAction =
+					piStatus === "requires_action" ||
+					piStatus === "requires_source_action" ||
+					piStatus === "requires_confirmation";
 
-				if ("trialing" !== data.subscription.status) {
-					if ("requires_action" === paymentIntent.status) {
-						data.paymentElements.stripe
-							.confirmCardPayment(paymentIntent.client_secret, {
-								payment_method: data.paymentMethodId
-							})
-							.then(function (result) {
-								if (result.error) {
-									var message = result.error.message;
-									reject(message, data);
-									return;
-								}
+				if (clientSecret && needsAction) {
+					data.paymentElements.stripe
+						.confirmCardPayment(clientSecret)
+						.then(function (result) {
+							ur_membership_frontend_utils.hide_payment_processing_overlay();
+							if (result.error) {
+								reject(result.error.message, data);
+								return;
+							}
 
-								if (
-									"succeeded" === result.paymentIntent.status
-								) {
-									data.subscription.status = "active";
-									resolve({
-										subscription: data.subscription,
-										form_id: data.form_response.form_id,
-										response_data: data.response_data,
-										prepare_members_data:
-											data.prepare_members_data,
-										form_response: data.form_response,
-										three_d_secure: true
-									});
-								} else {
-									var message =
-										"Unable to complete the payment.";
-									reject(message, data);
-								}
-								ur_membership_frontend_utils.hide_payment_processing_overlay();
-							});
-					}
+							if (
+								result.paymentIntent &&
+								"succeeded" === result.paymentIntent.status
+							) {
+								subscription.status = "active";
+								resolve({
+									subscription: subscription,
+									form_id: data.form_response.form_id,
+									response_data: data.response_data,
+									prepare_members_data:
+										data.prepare_members_data,
+									form_response: data.form_response,
+									three_d_secure: true
+								});
+							} else {
+								reject(
+									"Unable to complete the payment.",
+									data
+								);
+							}
+						})
+						.catch(function (error) {
+							ur_membership_frontend_utils.hide_payment_processing_overlay();
+							reject(
+								error && error.message
+									? error.message
+									: "Unable to complete the payment.",
+								data
+							);
+						});
+					return;
 				}
+
+				ur_membership_frontend_utils.hide_payment_processing_overlay();
+				resolve(resolvePayload);
 			});
 		},
 
@@ -2480,6 +2810,159 @@
 			return { success: true };
 		}
 	};
+	var ur_membership_currency_gateway_utils = {
+		gateway_labels: {
+			paypal: "PayPal",
+			mollie: "Mollie",
+			authorize: "Authorize.Net"
+		},
+		get_unsupported_gateways: function (currency) {
+			var unsupported = [];
+
+			if (!currency || !urmf_data.supported_currencies) {
+				return unsupported;
+			}
+
+			$.each(urmf_data.supported_currencies, function (
+				gateway,
+				currencies
+			) {
+				if ($.inArray(currency, currencies) === -1) {
+					unsupported.push(gateway);
+				}
+			});
+
+			return unsupported;
+		},
+		get_active_currency: function () {
+			var $switcher = $("#ur-local-currency-switch-currency"),
+				$checkedMembership = $('input[name="urm_membership"]:checked');
+
+			if ($switcher.length) {
+				var switcherCurrency = $switcher.val();
+
+				if (!$checkedMembership.length) {
+					return switcherCurrency;
+				}
+
+				// A membership only charges in the switcher's currency if it has a matching zone.
+				var localCurrencyDetails =
+					$checkedMembership.data("urm-local-currency-details") ||
+					{};
+
+				if (localCurrencyDetails.hasOwnProperty(switcherCurrency)) {
+					return switcherCurrency;
+				}
+
+				return urmf_data.currency || switcherCurrency;
+			}
+
+			var checkoutCurrency = $checkedMembership.data("currency");
+
+			return checkoutCurrency || urmf_data.currency || "";
+		},
+		toggle_submit: function ($form_context, blocked) {
+			var submit_selector = ".ur-submit-button, .urm-update-membership-button",
+				$submit = $form_context.find(submit_selector);
+
+			if (!$submit.length) {
+				$submit = $(submit_selector);
+			}
+
+			if (blocked) {
+				$submit
+					.prop("disabled", true)
+					.addClass("urm-submit-currency-blocked")
+					.data("urm-currency-gateway-blocked", true);
+			} else if ($submit.data("urm-currency-gateway-blocked")) {
+				$submit
+					.prop("disabled", false)
+					.removeClass("urm-submit-currency-blocked")
+					.data("urm-currency-gateway-blocked", false);
+			}
+		},
+		build_message: function (currency, unsupported) {
+			var self = this,
+				labels = $.map(unsupported, function (gateway) {
+					return self.gateway_labels[gateway] || gateway;
+				});
+
+			return (
+				currency +
+				" " +
+				urmf_data.labels.i18n_currency_not_supported_by +
+				" " +
+				labels.join(", ") +
+				". " +
+				urmf_data.labels.i18n_choose_another_gateway_or_currency
+			);
+		},
+		build_no_gateway_message: function (currency) {
+			return (
+				urmf_data.labels.i18n_no_gateway_available_for_currency ||
+				""
+			).replace("%s", currency);
+		},
+		evaluate: function ($context) {
+			var self = this,
+				$form_context =
+					$context && $context.length
+						? $context
+						: $(
+								"#ur-membership-registration, .membership-upgrade-container"
+							),
+				currency = self.get_active_currency(),
+				unsupported = self.get_unsupported_gateways(currency),
+				$notice = $("#payment-gateway-notice"),
+				$checked = $('input[name="urm_payment_method"]:checked'),
+				checkedValue = $checked.val(),
+				submit_blocked = false;
+
+			$(".ur_payment_gateway_container input.pg-list").each(function () {
+				var $input = $(this),
+					$label = $input.closest("label"),
+					$container = $input.closest(".ur_payment_gateway_container"),
+					gateway = $input.val(),
+					isUnsupported = $.inArray(gateway, unsupported) !== -1;
+
+				if ($container.hasClass("urm-d-none")) {
+					return;
+				}
+
+				if (isUnsupported) {
+					if (!$label.hasClass("urm-d-none")) {
+						$label.addClass("urm-d-none urm-pg-currency-hidden");
+						$input.prop("disabled", true);
+					}
+				} else if ($label.hasClass("urm-pg-currency-hidden")) {
+					$label
+						.removeClass("urm-d-none")
+						.removeClass("urm-pg-currency-hidden");
+					$input.prop("disabled", false);
+				}
+			});
+
+			if (checkedValue && $.inArray(checkedValue, unsupported) !== -1) {
+				$checked.prop("checked", false);
+			}
+
+			var $visiblePgContainer = $(
+					".ur_payment_gateway_container"
+				).not(".urm-d-none"),
+				$remainingGateways = $visiblePgContainer
+					.find('label[for^="ur-membership-"]')
+					.not(".urm-d-none");
+
+			if ($visiblePgContainer.length && $remainingGateways.length === 0) {
+				$notice.text(self.build_no_gateway_message(currency));
+				submit_blocked = true;
+			} else {
+				$notice.text("");
+			}
+
+			self.toggle_submit($form_context, submit_blocked);
+		}
+	};
 	var register_events = {
 		init: function () {
 			$(document).on(
@@ -2490,7 +2973,11 @@
 						stripe_container = $(".stripe-container"),
 						stripe_error_container = $("#stripe-errors");
 
-					// register_events.validateSwitchCurrency( selected_method );
+					ur_membership_currency_gateway_utils.evaluate(
+						$(this).closest(
+							"#ur-membership-registration, .membership-upgrade-container"
+						)
+					);
 
 					var authorize_container = $(".authorize-net-container");
 					var authorize_error_container = $("#authorize-errors");
@@ -2500,8 +2987,27 @@
 
 					authorize_container.addClass("urm-d-none");
 					authorize_error_container.remove();
+					authorize_container
+						.find(
+							"#user_registration_authorize_net_card_number, #user_registration_authorize_net_expiration, #user_registration_authorize_net_card_code"
+						)
+						.val("");
+					authorize_container.find(".ur-authorize-net-errors").remove();
+					authorize_container
+						.find("#authorizenet_gateway_field")
+						.removeClass("ur-authorize-net-error");
+					authorize_container
+						.find(".ur-anet-sub-field")
+						.removeClass("ur-input-border-red");
 
-					elements = {};
+					var stripeAlreadyReady =
+						selected_method === "stripe" &&
+						elements &&
+						elements.card;
+					if (!stripeAlreadyReady) {
+						elements = {};
+					}
+
 					if (selected_method === "stripe") {
 						if (urmf_data.stripe_publishable_key.length == 0) {
 							ur_membership_frontend_utils.show_failure_message(
@@ -2511,7 +3017,9 @@
 							return;
 						}
 						stripe_container.removeClass("urm-d-none");
-						stripe_settings.init();
+						if (!stripeAlreadyReady) {
+							stripe_settings.init();
+						}
 					}
 					if (selected_method === "authorize") {
 						authorize_container.removeClass("urm-d-none");
@@ -2569,6 +3077,21 @@
 					stripe_error_container.remove();
 					upgrade_error_container.text("");
 
+					// Reset the Authorize.Net card on every membership switch; re-shown below only if it is the active gateway.
+					authorize_container.addClass("urm-d-none");
+					authorize_container
+						.find(
+							"#user_registration_authorize_net_card_number, #user_registration_authorize_net_expiration, #user_registration_authorize_net_card_code"
+						)
+						.val("");
+					authorize_container.find(".ur-authorize-net-errors").remove();
+					authorize_container
+						.find("#authorizenet_gateway_field")
+						.removeClass("ur-authorize-net-error");
+					authorize_container
+						.find(".ur-anet-sub-field")
+						.removeClass("ur-input-border-red");
+
 					//Selects a default payment gateway. Needs to be updated for translation.
 					if (
 						urm_default_pg &&
@@ -2580,7 +3103,10 @@
 							.prop("checked", true)
 							.trigger("change");
 
-						if (urm_default_pg.toLowerCase() === "stripe") {
+						if (
+							urm_default_pg.toLowerCase() === "stripe" &&
+							!(elements && elements.card)
+						) {
 							stripe_settings.init();
 						}
 
@@ -2596,6 +3122,10 @@
 					}
 
 					urm_hidden_pg_containers.addClass("urm-d-none");
+					// Total should always reflect the selected plan (including $0.00 for a
+					// free plan), independent of whether coupon/payment-gateway boxes show.
+					$("#urm-total_container").removeClass("urm-d-none");
+					ur_membership_ajax_utils.calculate_total($(this));
 
 					$(".urm_apply_coupon").show();
 					if (urm_payment_type !== "free") {
@@ -2673,10 +3203,10 @@
 								);
 							}
 						}
-						ur_membership_ajax_utils.calculate_total($(this));
 					} else {
 						stripe_container.addClass("urm-d-none");
 					}
+					ur_membership_currency_gateway_utils.evaluate($form_context);
 				}
 			);
 			// membership input change trigger for page with membership id as params.
@@ -2706,6 +3236,27 @@
 							: $(
 									'input[name="urm_payment_method"]:checked'
 								).val();
+
+					if (selected_pg && selected_pg !== "free") {
+						var upgrade_currency =
+								ur_membership_currency_gateway_utils.get_active_currency(),
+							upgrade_unsupported_gateways =
+								ur_membership_currency_gateway_utils.get_unsupported_gateways(
+									upgrade_currency
+								);
+
+						if (
+							$.inArray(selected_pg, upgrade_unsupported_gateways) !== -1
+						) {
+							$("#upgrade-membership-notice").text(
+								ur_membership_currency_gateway_utils.build_message(
+									upgrade_currency,
+									upgrade_unsupported_gateways
+								)
+							);
+							return;
+						}
+					}
 
 					//validation end
 					var action = searchParams.get("action"),
@@ -2848,17 +3399,35 @@
 			});
 			//coupon clear input
 			$(document).on("click", ".ur_clear_coupon", function () {
-				$("#ur-membership-coupon").val("");
-				$("#coupon-validation-error").text("");
-				$(".urm_apply_coupon").show();
-				$("#total-input-notice").text("");
+				ur_membership_ajax_utils.clear_applied_coupon();
+			});
+			// Clear applied coupon when the field is emptied (e.g. backspace), same as cancel (X).
+			$(document).on("input", "#ur-membership-coupon", function () {
+				if ($(this).val().trim() !== "") {
+					return;
+				}
+
 				var selected_membership = $(
 					'input[name="urm_membership"]:checked'
 				);
-				selected_membership
-					.removeData("ur-discount-amount")
-					.removeAttr("data-ur-discount-amount");
-				ur_membership_ajax_utils.calculate_total(selected_membership);
+				var hasAppliedDiscount =
+					typeof selected_membership.attr(
+						"data-ur-discount-amount"
+					) !== "undefined" ||
+					typeof selected_membership.data("ur-discount-amount") !==
+						"undefined";
+
+				if (!hasAppliedDiscount) {
+					$("#coupon-validation-error")
+						.text("")
+						.removeClass("notice_blue notice_red");
+					$(".urm_apply_coupon").show();
+					return;
+				}
+
+				ur_membership_ajax_utils.clear_applied_coupon({
+					skipEmptyInput: true
+				});
 			});
 			//redirect to membership member registration form
 			$(document).on(
@@ -2958,7 +3527,7 @@
 				"user_registration_frontend_validate_before_form_submit",
 				function (e, $form) {
 					var stripe_selected = false;
-					$('input[name="urm_payment_method"]:visible').each(
+					$('input[name="urm_payment_method"]:checked').each(
 						function () {
 							if (
 								$(this).val() === "stripe" &&
@@ -2987,9 +3556,61 @@
 						return;
 					}
 
-					stripe_settings.show_stripe_error(
-						urmf_data.labels.i18n_validating_stripe_card
+					// Prevent double submission
+					if (stripe_validation_in_progress) return;
+					stripe_validation_in_progress = true;
+
+					var $submit_button =
+						$form && $form.length
+							? $form.find(".ur-submit-button")
+							: $(".ur-submit-button");
+					$submit_button.prop("disabled", true);
+					$submit_button
+						.find("span")
+						.addClass("ur-front-spinner");
+
+					// The core submit handler's `#stripe-errors:visible` guard is
+					// what stops this first submit from racing straight to
+					// registration while the card is still being validated (the
+					// button's own disabled state only protects *later* clicks,
+					// not this first synchronous pass). We still need that
+					// element to exist, but the user already sees the button's
+					// spinner, so this one is collapsed out of the layout
+					// entirely (zero size, taken out of normal flow) rather
+					// than just visually hidden — otherwise the `.user-
+					// registration-error` class's own border/padding still
+					// renders an empty box and reserves a gap. jQuery's
+					// `:visible` only requires the element to generate a box
+					// (any `getClientRects()` entry) — it doesn't need to have
+					// non-zero size — so this still satisfies that guard.
+					var $validating_marker = $(
+						'<label id="stripe-errors" class="user-registration-error" role="alert" style="position:absolute;width:0;height:0;margin:0;padding:0;border:0;overflow:hidden;"></label>'
 					);
+					$membership_registration_form
+						.find(".stripe-container")
+						.closest(".ur_membership_frontend_input_container")
+						.append($validating_marker);
+
+					// show_stripe_error() reuses an existing #stripe-errors
+					// element via .show(), which only toggles `display` and
+					// would leave the marker's collapsing inline styles in
+					// place — silently hiding a real error. Remove the marker
+					// first so a genuine failure always renders a fresh,
+					// fully-visible label.
+					var show_real_stripe_error = function (message) {
+						$membership_registration_form
+							.find("#stripe-errors")
+							.remove();
+						stripe_settings.show_stripe_error(message);
+					};
+
+					var release_submit = function () {
+						stripe_validation_in_progress = false;
+						$submit_button.prop("disabled", false);
+						$submit_button
+							.find("span")
+							.removeClass("ur-front-spinner");
+					};
 
 					elements.stripe
 						.createPaymentMethod({
@@ -2998,9 +3619,10 @@
 						})
 						.then(function (pmResult) {
 							if (pmResult.error) {
-								stripe_settings.show_stripe_error(
+								show_real_stripe_error(
 									pmResult.error.message
 								);
+								release_submit();
 								return;
 							}
 
@@ -3008,7 +3630,7 @@
 								urmf_data.ajax_url,
 								{
 									action: "user_registration_membership_validate_stripe_card_mode",
-									_nonce: urmf_data._nonce,
+									security: urmf_data._nonce,
 									payment_method_id: pmResult.paymentMethod.id
 								},
 								function (response) {
@@ -3019,6 +3641,7 @@
 										validated_stripe_pm_id =
 											pmResult.paymentMethod.id;
 										stripe_mode_validated = true;
+										stripe_validation_in_progress = false;
 										if ($form && $form.length) {
 											$form
 												.find(".ur-submit-button")
@@ -3026,16 +3649,22 @@
 											$form.submit();
 										}
 									} else {
-										stripe_settings.show_stripe_error(
+										show_real_stripe_error(
 											response.data &&
 												response.data.message
 												? response.data.message
 												: urmf_data.labels
 														.i18n_stripe_mode_error
 										);
+										release_submit();
 									}
 								}
-							);
+							).fail(function () {
+								release_submit();
+							});
+						})
+						.catch(function () {
+							release_submit();
 						});
 				}
 			);
@@ -3046,12 +3675,40 @@
 						$(pointer).find("#ur-membership-registration").length >
 						0
 					) {
-						data["is_membership_active"] = $(pointer)
-							.find('input[name="urm_membership"]:checked')
+						var checkedGateway = $(pointer)
+							.find('input[name="urm_payment_method"]:checked')
 							.val();
-						data["membership_type"] = $(
-							'input[name="urm_membership"]:checked'
-						).val();
+
+						if (checkedGateway) {
+							var activeCurrency =
+									ur_membership_currency_gateway_utils.get_active_currency(),
+								unsupportedGateways =
+									ur_membership_currency_gateway_utils.get_unsupported_gateways(
+										activeCurrency
+									);
+
+							if (
+								$.inArray(checkedGateway, unsupportedGateways) !== -1
+							) {
+								$error_message.message =
+									ur_membership_currency_gateway_utils.build_message(
+										activeCurrency,
+										unsupportedGateways
+									);
+								return;
+							}
+						}
+
+						var membersData = ur_membership_ajax_utils.prepare_members_data();
+						if (validated_stripe_pm_id) {
+							membersData.payment_method_id = validated_stripe_pm_id;
+						}
+						data["members_data"] = JSON.stringify(membersData);
+						data["is_membership_active"] = membersData.membership;
+						data["membership_type"] = membersData.membership;
+						if (typeof ur_authorize_net !== "undefined") {
+							data["ur_authorize_net"] = ur_authorize_net;
+						}
 					}
 					if (validated_stripe_pm_id) {
 						data["urm_stripe_pm_id"] = validated_stripe_pm_id;
@@ -3073,8 +3730,23 @@
 							"undefined" &&
 						response.data.registration_type === "membership"
 					) {
-						flag = false;
-						ur_membership_ajax_utils.create_member(required_data);
+						var hidden_fields_raw = $(form).find("#urcl_hide_fields").val() || "[]";
+						var hidden_fields = [];
+						try { hidden_fields = JSON.parse(hidden_fields_raw); } catch (e) {}
+						var membership_field_name = $('input[name="urm_membership"]').first().attr('data-name');
+						var membership_is_hidden = membership_field_name && hidden_fields.indexOf(membership_field_name) !== -1;
+
+						if (!membership_is_hidden) {
+							flag = false;
+							var membersData = ur_membership_ajax_utils.prepare_members_data();
+							membersData.username = response.data.username;
+							ur_membership_ajax_utils.handle_response(response, membersData, required_data);
+						} else {
+							// Membership field was hidden by conditional logic.
+							// Strip registration_type so the main JS shows the normal success message and redirect.
+							delete response.data.registration_type;
+							ajax_response.responseText = JSON.stringify(response);
+						}
 					}
 					ajaxFlag["status"] = flag;
 				}
@@ -3100,8 +3772,26 @@
 
 					authorize_container.addClass("urm-d-none");
 					authorize_error_container.remove();
+					authorize_container
+						.find(
+							"#user_registration_authorize_net_card_number, #user_registration_authorize_net_expiration, #user_registration_authorize_net_card_code"
+						)
+						.val("");
+					authorize_container.find(".ur-authorize-net-errors").remove();
+					authorize_container
+						.find("#authorizenet_gateway_field")
+						.removeClass("ur-authorize-net-error");
+					authorize_container
+						.find(".ur-anet-sub-field")
+						.removeClass("ur-input-border-red");
 
-					elements = {};
+					var stripeAlreadyReady =
+						selected_method === "stripe" &&
+						elements &&
+						elements.card;
+					if (!stripeAlreadyReady) {
+						elements = {};
+					}
 					if (selected_method === "stripe") {
 						if (urmf_data.stripe_publishable_key.length == 0) {
 							ur_membership_frontend_utils.show_failure_message(
@@ -3116,15 +3806,22 @@
 					if (selected_method === "authorize") {
 						authorize_container.removeClass("urm-d-none");
 					}
+
+					ur_membership_currency_gateway_utils.evaluate(
+						$(this).closest(".membership-upgrade-container")
+					);
 				}
 			);
 			//cancel membership button
 			$(document).on("click", ".cancel-membership-button", function (e) {
 				e.preventDefault();
 				var $this = $(this),
-					error_div = $("#membership-error-div"),
-					button_text = $this.text(),
 					membership_title = $("#membership-title").text();
+
+				if ($this.find(".urm-spinner").length) {
+					return;
+				}
+				ur_membership_frontend_utils.append_spinner($this);
 
 				Swal.fire({
 					icon: "warning",
@@ -3147,31 +3844,41 @@
 								security: urmf_data._nonce,
 								subscription_id: $this.data("id")
 							},
-							beforeSend: function () {
-								$this.text(urmf_data.labels.i18n_sending_text);
-							},
 							success: function (response) {
 								if (response.success) {
-									if (error_div.hasClass("btn-error")) {
-										error_div.removeClass("btn-error");
-										error_div.addClass("btn-success");
-									}
-									error_div.text(response.data.message);
-									error_div.show();
 									location.reload();
 								} else {
-									if (error_div.hasClass("btn-success")) {
-										error_div.removeClass("btn-success");
-										error_div.addClass("btn-error");
+									if (
+										$(".user-registration-membership-notice__container").length === 0
+									) {
+										$("body").append(
+											'<div class="user-registration-membership-notice__container urm-notice-error" style="display:none;"><span class="user-registration-membership-notice__message"></span><button type="button" class="user-registration-membership__close_notice" aria-label="' + (urmf_data.labels.i18n_dismiss || "Dismiss") + '">&times;</button></div>'
+										);
 									}
-									error_div.text(response.data.message);
-									error_div.show();
+									$(document).trigger("urm_show_action_message", {
+										message: response.data.message,
+										type: "error"
+									});
+									var $notice = $(".user-registration-membership-notice__container");
+									$notice.addClass("urm-notice-error");
+									$notice
+										.find(".user-registration-membership__close_notice")
+										.off("click.urmcancel")
+										.on("click.urmcancel", function () {
+											$notice.fadeOut(200);
+										});
+									clearTimeout(window.__urmCancelNoticeTimer);
+									window.__urmCancelNoticeTimer = setTimeout(function () {
+										$notice.fadeOut(300);
+									}, 6000);
 								}
 							},
 							complete: function () {
-								$this.text(button_text);
+								ur_membership_frontend_utils.remove_spinner($this);
 							}
 						});
+					} else {
+						ur_membership_frontend_utils.remove_spinner($this);
 					}
 				});
 			});
@@ -3181,10 +3888,45 @@
 				function (e) {
 					e.preventDefault();
 
-					var $this = $(this),
-						error_div = $("#membership-error-div"),
-						button_text = $this.text(),
-						membership_title = $("#membership-title").text();
+					var $this = $(this);
+					var extractErrorMessage = function (payload) {
+						if (!payload || !payload.data) {
+							return "";
+						}
+						return typeof payload.data === "string"
+							? payload.data
+							: payload.data.message || "";
+					};
+					var showReactivateError = function (message) {
+						var fallbackMessage =
+							(urmf_data.labels && urmf_data.labels.i18n_reactivate_error) ||
+							(urmf_data.labels && urmf_data.labels.network_error) ||
+							"Could not reactivate your membership. Please try again.";
+						if ($(".user-registration-membership-notice__container").length === 0) {
+							var noticeHtml =
+								'<div class="user-registration-membership-notice__container"><div class="ur-toaster urm-error user-registration-membership-notice__red"><span class="user-registration-membership-notice__message"></span><button type="button" class="user-registration-membership__close_notice" aria-label="' +
+								((urmf_data.labels && urmf_data.labels.i18n_dismiss) || "Dismiss") +
+								'">&times;</button></div></div>';
+							var $page = $(document).find(".user-registration-page");
+							if ($page.length) {
+								$page.prepend(noticeHtml);
+							} else {
+								$("body").append(noticeHtml);
+							}
+						}
+						$(document).trigger("urm_show_action_message", {
+							message: message || fallbackMessage,
+							type: "error"
+						});
+						var $notice = $(".user-registration-membership-notice__container");
+						$notice
+							.find(".user-registration-membership__close_notice")
+							.off("click.urmreactivate")
+							.on("click.urmreactivate", function () {
+								$notice.fadeOut(200);
+							});
+					};
+
 					$.ajax({
 						url: urmf_data.ajax_url,
 						type: "POST",
@@ -3194,35 +3936,22 @@
 							subscription_id: $this.data("id")
 						},
 						beforeSend: function () {
-							$this.text(urmf_data.labels.i18n_sending_text);
+							ur_membership_frontend_utils.append_spinner($this);
+							ur_membership_frontend_utils.toggleSaveButtons(true, $this);
 						},
 						success: function (response) {
-							if (!response.success) {
-								if (
-									$(
-										".user-registration-page .notice-container"
-									).length === 0
-								) {
-									$(
-										".user-registration-membership-notice__container"
-									).remove();
-									// Adds the toast container on the top of page.
-									$(document)
-										.find(".user-registration-page")
-										.prepend(
-											'<div class="user-registration-membership-notice__container"><div class="ur-toaster urm-error user-registration-membership-notice__red"><span class="user-registration-membership-notice__message"></span><span class="user-registration-membership__close_notice">&times;</span></div></div>'
-										);
-								}
-								$(document).trigger("urm_show_action_message", {
-									message: response.data.message,
-									type: response.success ? "success" : "error"
-								});
+							if (!response || !response.success) {
+								showReactivateError(extractErrorMessage(response));
 							} else {
 								location.reload();
 							}
 						},
+						error: function (xhr) {
+							showReactivateError(extractErrorMessage(xhr && xhr.responseJSON));
+						},
 						complete: function () {
-							$this.text(button_text);
+							ur_membership_frontend_utils.remove_spinner($this);
+							ur_membership_frontend_utils.toggleSaveButtons(false, $this);
 						}
 					});
 				}
@@ -3326,12 +4055,29 @@
 							var $span = $membershipRadio.siblings(
 								".ur-membership-period-span"
 							);
+							var $periodText = $span.find(
+								".ur-membership-period-text"
+							);
 
-							var oldText = $span.text();
-							var parts = oldText.split("/");
-							var durationPart = parts[1]
-								? "/ " + parts[1].trim()
-								: "";
+							var oldText = $periodText.length
+								? $periodText.text()
+								: $span.text();
+							var durationPart = "";
+							var everyIndex = oldText
+								.toLowerCase()
+								.indexOf(" every ");
+
+							if (everyIndex !== -1) {
+								durationPart = oldText
+									.substring(everyIndex)
+									.trim();
+							} else {
+								// Legacy slash format: "$200.00 / 2 Weeks".
+								var parts = oldText.split("/");
+								durationPart = parts[1]
+									? "/ " + parts[1].trim()
+									: "";
+							}
 
 							if (localCurrencyDetails[currency]) {
 								var newCalculatedValue =
@@ -3347,24 +4093,48 @@
 									localCurrencyDetails[currency]
 										.pricing_method
 								) {
-									newCalculatedValue =
-										localCurrencyDetails[currency].rate;
+									// "rate" is a flat local price here, not a multiplier — scale by the discount ratio.
+									var fullManualPrice = parseFloat(
+										localCurrencyDetails[currency].rate
+									);
+									var discountRatio =
+										calculatedAmount > 0
+											? total / calculatedAmount
+											: 1;
+
+									newCalculatedValue = (
+										fullManualPrice * discountRatio
+									).toFixed(2);
 								}
 
 								if (urmf_data.curreny_pos === "left") {
-									$span.text(
-										symbol +
-											newCalculatedValue +
-											" " +
-											durationPart
-									);
+									$periodText.length
+										? $periodText.text(
+												symbol +
+													newCalculatedValue +
+													" " +
+													durationPart
+											)
+										: $span.text(
+												symbol +
+													newCalculatedValue +
+													" " +
+													durationPart
+											);
 								} else {
-									$span.text(
-										newCalculatedValue +
-											symbol +
-											" " +
-											durationPart
-									);
+									$periodText.length
+										? $periodText.text(
+												newCalculatedValue +
+													symbol +
+													" " +
+													durationPart
+											)
+										: $span.text(
+												newCalculatedValue +
+													symbol +
+													" " +
+													durationPart
+											);
 								}
 
 								$membershipRadio.data(
@@ -3386,24 +4156,38 @@
 								);
 								total = total.toFixed(2);
 								if (urmf_data.curreny_pos === "left") {
-									$span.text(
-										urmf_data.currency_symbol +
-											total +
-											" " +
-											durationPart
-									);
+									$periodText.length
+										? $periodText.text(
+												urmf_data.currency_symbol +
+													total +
+													" " +
+													durationPart
+											)
+										: $span.text(
+												urmf_data.currency_symbol +
+													total +
+													" " +
+													durationPart
+											);
 									if ($membershipRadio.is(":checked")) {
 										ur_membership_ajax_utils.calculate_total(
 											$membershipRadio
 										);
 									}
 								} else {
-									$span.text(
-										total +
-											urmf_data.currency_symbol +
-											" " +
-											durationPart
-									);
+									$periodText.length
+										? $periodText.text(
+												total +
+													urmf_data.currency_symbol +
+													" " +
+													durationPart
+											)
+										: $span.text(
+												total +
+													urmf_data.currency_symbol +
+													" " +
+													durationPart
+											);
 									if ($membershipRadio.is(":checked")) {
 										ur_membership_ajax_utils.calculate_total(
 											$membershipRadio
@@ -3413,6 +4197,8 @@
 							}
 						}
 					});
+
+					ur_membership_currency_gateway_utils.evaluate();
 				}
 			);
 

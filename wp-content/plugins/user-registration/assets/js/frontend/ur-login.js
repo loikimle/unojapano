@@ -28,6 +28,13 @@ jQuery(function ($) {
 				.on("click", function (e) {
 					e.preventDefault();
 					var $this = $(this);
+					var login_form = $this.closest("form")[0];
+
+					if (login_form && !login_form.checkValidity()) {
+						login_form.reportValidity();
+						return;
+					}
+
 					var username = $this
 						.closest("form")
 						.find('input[name="username"]')
@@ -122,13 +129,11 @@ jQuery(function ($) {
 									.find(".user-registration-message")
 									.remove();
 
+								var $errorUl = $('<ul class="user-registration-error"></ul>');
+								$errorUl.html(res.data.message);
 								$this
 									.closest(".ur-frontend-form")
-									.prepend(
-										'<ul class="user-registration-error">' +
-											res.data.message +
-											"</ul>"
-									);
+									.prepend($errorUl);
 							} else {
 								if (res.data.status) {
 									$this
@@ -141,13 +146,11 @@ jQuery(function ($) {
 										.find(".user-registration-message")
 										.remove();
 
-									$this
-										.closest(".ur-frontend-form")
-										.prepend(
-											'<ul class="user-registration-message">' +
-												res.data.message +
-												"</ul>"
-										);
+									var $msgUl = $('<ul class="user-registration-message"></ul>');
+								$msgUl.html(res.data.message);
+								$this
+									.closest(".ur-frontend-form")
+									.prepend($msgUl);
 
 									$this
 										.closest("#user-registration")

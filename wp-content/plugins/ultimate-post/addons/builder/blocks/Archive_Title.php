@@ -28,7 +28,6 @@ class Archive_Title {
 				Title Setting/Style
 			============================*/
 			'titleTag'              => 'h1',
-			'customTaxTitleColor'   => false,
 			'seperatorTaxTitleLink' => admin_url( 'edit-tags.php?taxonomy=category' ),
 
 			/*
@@ -42,7 +41,6 @@ class Archive_Title {
 			============================
 				Custom Wrapper Style
 			============================*/
-			'customTaxColor'        => false,
 			'seperatorTaxLink'      => admin_url( 'edit-tags.php?taxonomy=category' ),
 
 			/*
@@ -58,7 +56,6 @@ class Archive_Title {
 			'hideExtraLarge'        => false,
 			'hideTablet'            => false,
 			'hideMobile'            => false,
-			'advanceCss'            => '',
 		);
 	}
 
@@ -87,11 +84,11 @@ class Archive_Title {
 			if ( is_archive() ) {
 				if ( is_category() || is_tag() || is_tax() ) {
 					$obj           = get_queried_object();
-					$attachment_id = get_term_meta( $obj->term_id, 'ultp_category_image', true );
+					$attachment_id = ultimate_post()->get_term_image_id( $obj );
 					$_title        = $obj->name;
 					$_image        = $attachment_id ? wp_get_attachment_url( $attachment_id ) : '';
 					$_desc         = $obj->description;
-					$_color        = get_term_meta( $obj->term_id, 'ultp_category_color', true );
+					$_color        = ultimate_post()->get_term_color( $obj );
 				} elseif ( is_date() ) {
 					$_title = is_year() ? get_the_date( 'Y' ) : ( is_month() ? get_the_date( 'F Y' ) : ( is_day() ? get_the_date( 'F j, Y' ) : '' ) );
 				} elseif ( is_author() ) {
@@ -122,31 +119,37 @@ class Archive_Title {
 
 		$attr['className']  = isset( $attr['className'] ) && $attr['className'] ? preg_replace( '/[^A-Za-z0-9_ -]/', '', $attr['className'] ) : '';
 		$attr['align']      = isset( $attr['align'] ) && $attr['align'] ? preg_replace( '/[^A-Za-z0-9_ -]/', '', $attr['align'] ) : '';
+		$attr['blockId']    = isset( $attr['blockId'] ) ? sanitize_html_class( $attr['blockId'] ) : '';
 		$attr['advanceId']  = isset( $attr['advanceId'] ) ? sanitize_html_class( $attr['advanceId'] ) : '';
 		$attr['titleTag']   = in_array( $attr['titleTag'], ultimate_post()->ultp_allowed_block_tags() ) ? $attr['titleTag'] : 'h1';
 		$attr['layout']     = sanitize_html_class( $attr['layout'] );
 		$attr['prefixText'] = wp_kses( $attr['prefixText'], ultimate_post()->ultp_allowed_html_tags() );
 
-		$wraper_before     .= '<div ' . ( $attr['advanceId'] ? 'id="' . $attr['advanceId'] . '" ' : '' ) . ' class="wp-block-ultimate-post-' . $block_name . ' ultp-block-' . $attr['blockId'] . '' . ( $attr['align'] ? ' align' . $attr['align'] : '' ) . '' . ( $attr['className'] ? ' ' . $attr['className'] : '' ) . '">';
+		$wraper_before     .= '<div ' . ( $attr['advanceId'] ? 'id="' . esc_attr( $attr['advanceId'] ) . '" ' : '' ) . ' class="wp-block-ultimate-post-' . esc_attr( $block_name ) . ' ultp-block-' . esc_attr( $attr['blockId'] ) . '' . ( $attr['align'] ? ' align' . esc_attr( $attr['align'] ) : '' ) . '' . ( $attr['className'] ? ' ' . esc_attr( $attr['className'] ) : '' ) . '">';
 			$wraper_before .= '<div class="ultp-block-wrapper">';
-			$wraper_before .= '<div class="ultp-block-archive-title ultp-archive-layout-' . $attr['layout'] . '">';
+			$wraper_before .= '<div class="ultp-block-archive-title ultp-archive-layout-' . esc_attr( $attr['layout'] ) . '">';
 
-			$style  = $attr['layout'] == '2' ? ( $data['image'] ? 'style="background-image: url(' . $data['image'] . ')' : 'style="background-color:' . ( $data['color'] ? $data['color'] : '#28303d' ) ) . '"' : '';
-			$prefix = ( $attr['prefixShow'] && $attr['prefixText'] ) ? '<span class="ultp-archive-prefix">' . $attr['prefixText'] . '</span> ' : '';
+			$style  = $attr['layout'] == '2' ? ( $data['image'] ? 'style="background-image: url(' . str_replace( array( '(', ')', ';', '\\', "'" ), array( '%28', '%29', '%3B', '%5C', '%27' ), esc_url( $data['image'] ) ) . ')' : 'style="background-color:' . esc_attr( $data['color'] ? $data['color'] : '#28303d' ) ) . '"' : '';
+			$prefix = ( $attr['prefixShow'] && $attr['prefixText'] ) ? '<span class="ultp-archive-prefix">' . wp_kses( $attr['prefixText'], ultimate_post()->ultp_allowed_html_tags() ) . '</span> ' : '';
 
-			$name = ( $attr['titleShow'] && $data['title'] ) ? '<' . $attr['titleTag'] . ' class="ultp-archive-name" ' . ( ( $data['color'] && $attr['customTaxTitleColor'] ) ? 'style="color: ' . $data['color'] . '"' : '' ) . '>' . $prefix . $data['title'] . '</' . $attr['titleTag'] . '>' : '';
+			// Inline style of the title and of the layout 2 overlay; an add-on may supply them.
+			$name_style    = apply_filters( 'ultp_archive_title_name_style', '', $attr, $data );
+			$name_style    = ultimate_post()->filtered_style_value( $name_style );
+			$overlay_style = apply_filters( 'ultp_archive_title_overlay_style', '', $attr, $data );
+			$overlay_style = ultimate_post()->filtered_style_value( $overlay_style );
 
-			$excerpt = ( $attr['excerptShow'] && $data['desc'] ) ? '<div class="ultp-archive-desc">' . $data['desc'] . '</div>' : '';
+			$name = ( $attr['titleShow'] && $data['title'] ) ? '<' . tag_escape( $attr['titleTag'] ) . ' class="ultp-archive-name" ' . ( null !== $name_style ? 'style="' . esc_attr( $name_style ) . '"' : '' ) . '>' . $prefix . ultimate_post()->encode_shortcode_brackets( esc_html( $data['title'] ) ) . '</' . tag_escape( $attr['titleTag'] ) . '>' : '';
+
+			$excerpt = ( $attr['excerptShow'] && $data['desc'] ) ? '<div class="ultp-archive-desc">' . wp_kses_post( $data['desc'] ) . '</div>' : '';
 
 				// Prefix
 		switch ( $attr['layout'] ) {
 			case 1:
-				$img        = ( $attr['showImage'] && $data['image'] ) ? '<img class="ultp-archive-image" src="' . $data['image'] . '" alt="' . $data['title'] . '"/>' : '';
+				$img        = ( $attr['showImage'] && $data['image'] ) ? '<img class="ultp-archive-image" src="' . esc_url( $data['image'] ) . '" alt="' . ultimate_post()->encode_shortcode_brackets( esc_attr( $data['title'] ) ) . '"/>' : '';
 				$post_loop .= $img . $name . $excerpt;
 				break;
 			case 2:
-				$style_overlay = $attr['customTaxColor'] ? 'style="background-color: ' . $data['color'] . '"' : '';
-				$post_loop    .= '<div class="ultp-archive-content" ' . $style . '><div class="ultp-archive-overlay" ' . $style_overlay . '></div>' . $name . $excerpt . '</div>';
+				$post_loop .= '<div class="ultp-archive-content" ' . $style . '><div class="ultp-archive-overlay" ' . ( null !== $overlay_style ? 'style="' . esc_attr( $overlay_style ) . '"' : '' ) . '></div>' . $name . $excerpt . '</div>';
 				break;
 		}
 

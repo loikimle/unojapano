@@ -57,7 +57,7 @@ class Frontend {
 		$membership_id = isset( $_POST['membership_id'] ) ? absint( $_POST['membership_id'] ) : 0;
 
 		if ( ! $membership_id ) {
-			wp_send_json_error( __( 'Invalid membership ID', 'masteriyo' ) );
+			wp_send_json_error( __( 'Invalid membership ID', 'user-registration' ) );
 		}
 
 		$user_membership_ids = array();
@@ -109,7 +109,7 @@ class Frontend {
 			}
 		}
 
-		wp_send_json_error( __( 'Invalid membership ID', 'masteriyo' ) );
+		wp_send_json_error( __( 'Invalid membership ID', 'user-registration' ) );
 	}
 
 
@@ -311,7 +311,7 @@ class Frontend {
 
 		add_rewrite_endpoint( 'urm-courses', $mask );
 		add_rewrite_endpoint( 'urm-course-portal', $mask );
-		flush_rewrite_rules();
+		ur_maybe_flush_rewrite_rules( array( 'urm-courses', 'urm-course-portal' ) );
 	}
 
 	public function get_current_user_course() {

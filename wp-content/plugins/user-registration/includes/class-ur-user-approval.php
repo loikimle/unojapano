@@ -167,6 +167,28 @@ class UR_User_Approval {
 	}
 
 	/**
+	 * Fill the admin-edited pending payment message with the payment link.
+	 *
+	 * Not run through sprintf(): the template is free text, so a stray "%" or a second "%s" would be a fatal error.
+	 * "%s" and "%1$s" become the link and "%%" a literal "%", as sprintf() did before.
+	 *
+	 * @param string $template    Admin-edited message containing a "%s" placeholder.
+	 * @param string $payment_url Escaped payment URL.
+	 *
+	 * @return string
+	 */
+	private static function format_pending_payment_message( $template, $payment_url ) {
+		return strtr(
+			$template,
+			array(
+				'%s'   => $payment_url,
+				'%1$s' => $payment_url,
+				'%%'   => '%',
+			)
+		);
+	}
+
+	/**
 	 * Check the status of an user on login.
 	 *
 	 * @param mixed  $user Users.
@@ -190,20 +212,7 @@ class UR_User_Approval {
 
 		$membership           = array();
 		$is_membership_active = ur_check_module_activation( 'membership' );
-		if ( $is_membership_active ) {
-			$members_repository       = new \WPEverest\URMembership\Admin\Repositories\MembersRepository();
-			$membership               = $members_repository->get_member_membership_by_id( $user->ID );
-			$members_order_repository = new \WPEverest\URMembership\Admin\Repositories\MembersOrderRepository();
-			$last_order               = $members_order_repository->get_member_orders( $user->ID );
-			if ( ! empty( $membership ) ) {
-				$check_membership = $this->check_user_membership( $membership, $user, $last_order, $login_option );
-
-				if ( $check_membership instanceof WP_Error ) {
-					return $check_membership;
-				}
-			}
-		}
-		$is_disabled = get_user_meta( $user->ID, 'ur_disable_users', true );
+		$is_disabled          = get_user_meta( $user->ID, 'ur_disable_users', true );
 
 		if ( $is_disabled ) {
 			$message = '<strong>' . __( 'ERROR:', 'user-registration' ) . '</strong> ' . apply_filters( 'user_registration_user_disabled_message', __( 'Sorry! You are disabled. Please Contact Your Administrator.', 'user-registration' ) );
@@ -321,8 +330,16 @@ class UR_User_Approval {
 			return $user;
 		} elseif ( 'payment' === $login_option ) {
 
-			$payment_status = get_user_meta( $user->ID, 'ur_payment_status', true );
-			$is_member      = $is_membership_active && ! empty( $membership );
+			if ( $is_membership_active ) {
+				$members_repository       = new \WPEverest\URMembership\Admin\Repositories\MembersRepository();
+				$membership               = $members_repository->get_member_membership_by_id( $user->ID );
+				$members_order_repository = new \WPEverest\URMembership\Admin\Repositories\MembersOrderRepository();
+				$last_order               = $members_order_repository->get_member_orders( $user->ID );
+			}
+
+			$payment_status   = get_user_meta( $user->ID, 'ur_payment_status', true );
+			$requires_payment = 'yes' === get_user_meta( $user->ID, 'ur_requires_payment', true );
+			$is_member        = $is_membership_active && ! empty( $membership ) && ! empty( $last_order );
 			if ( $is_member ) {
 				$payment_status            = $last_order['status'];
 				$membership_payment_method = $last_order['payment_method'];
@@ -337,7 +354,7 @@ class UR_User_Approval {
 			 */
 			do_action( 'ur_user_before_check_payment_status_on_login', $payment_status, $user );
 
-			if ( ! empty( $payment_status ) && 'completed' !== $payment_status ) {
+			if ( 'completed' !== $payment_status && ( $requires_payment || ! empty( $payment_status ) ) ) {
 				$message = '<strong>' . __( 'ERROR:', 'user-registration' ) . '</strong> ' . __( 'Your account is still pending payment.', 'user-registration' );
 
 				$payment_method = $is_member ? $membership_payment_method : get_user_meta( $user->ID, 'ur_payment_method', true );
@@ -351,7 +368,7 @@ class UR_User_Approval {
 						$payment_service = new \WPEverest\URMembership\Admin\Services\PaymentService( $payment_method, $membership_id, $user->user_email );
 						$response_data   = array(
 							'membership'      => $membership_id,
-							'subscription_id' => $membership['subscription_id'],
+							'subscription_id' => $membership[0]['subscription_id'],
 							'member_id'       => $user_id,
 						);
 						$is_upgrading    = get_user_meta( $user_id, 'urm_is_user_upgraded', true );
@@ -364,7 +381,7 @@ class UR_User_Approval {
 					}
 
 					/* translators: %s - Redirect URL. */
-					$message = '<strong>' . __( 'ERROR:', 'user-registration' ) . '</strong> ' . sprintf( get_option( 'user_registration_pro_pending_payment_error_message', __( 'Your account is still pending payment. Process the payment by clicking on this: <a id="payment-link" href="%s">link</a>', 'user-registration' ) ), esc_url( $redirect_url ) );
+					$message = '<strong>' . __( 'ERROR:', 'user-registration' ) . '</strong> ' . self::format_pending_payment_message( get_option( 'user_registration_pro_pending_payment_error_message', __( 'Your account is still pending payment. Process the payment by clicking on this: <a id="payment-link" href="%s">link</a>', 'user-registration' ) ), esc_url( $redirect_url ) );
 				}
 				/**
 				 * Applies a filter before checking the payment status on user login.
@@ -416,7 +433,7 @@ class UR_User_Approval {
 
 		$form_id = ur_get_form_id_by_userid( get_current_user_id() );
 
-		if ( 'admin_approval' === ur_get_user_login_option( get_current_user_id() ) && $form_id ) {
+		if ( in_array( ur_get_user_login_option( get_current_user_id() ), array( 'admin_approval', 'admin_approval_after_email_confirmation' ), true ) && $form_id ) {
 
 			// Try to hide the not approved users from any theme or plugin request in frontend.
 			$disable_pre_get = apply_filters( 'user_registration_disable_pre_get_users', 'no' );
@@ -429,7 +446,8 @@ class UR_User_Approval {
 
 			$user_manager = new UR_Admin_User_Manager();
 
-			if ( ! $user_manager->can_status_be_changed_by( get_current_user_id() ) ) {
+			// Admins are never logged out by the approval check.
+			if ( current_user_can( 'manage_options' ) ) {
 				return;
 			}
 			/**
@@ -443,7 +461,7 @@ class UR_User_Approval {
 			 */
 			do_action( 'ur_user_before_check_status_on_page', $status, $user_manager );
 
-			if ( UR_Admin_User_Manager::APPROVED === $status ) {
+			if ( $user_manager->is_approved() ) {
 				return;
 			}
 

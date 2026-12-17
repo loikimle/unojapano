@@ -35,6 +35,39 @@ class UR_Form_Handler {
 		add_action( 'user_registration_before_customer_login_form', array( __CLASS__, 'export_confirmation_request' ) );
 		add_action( 'user_registration_save_profile_details', array( __CLASS__, 'ur_update_user_ip_after_profile_update' ), 10, 2 );
 		add_action( 'user_registration_force_logout_all_devices', array( __CLASS__, 'ur_force_logout_all_devices' ) );
+		add_filter( 'wp_authenticate_user', array( __CLASS__, 'upgrade_legacy_unslashed_password' ), 99, 2 );
+	}
+
+	/**
+	 * Re-hash a password that older registrations stored unslashed into the slashed form core compares against.
+	 *
+	 * Runs last among the authenticate-user checks so blocked users are never touched, and only for login form posts,
+	 * where the submitted password is guaranteed to be slashed.
+	 *
+	 * @param WP_User|WP_Error $user     User being authenticated, or an error from an earlier check.
+	 * @param string           $password Submitted password.
+	 *
+	 * @return WP_User|WP_Error The user, reloaded when its hash was upgraded, otherwise as received.
+	 *
+	 * @since 5.3.4
+	 */
+	public static function upgrade_legacy_unslashed_password( $user, $password ) {
+		$posted = $_POST['password'] ?? $_POST['pwd'] ?? null; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash
+
+		if ( ! $user instanceof WP_User || ! is_string( $password ) || $posted !== $password ) {
+			return $user;
+		}
+
+		$plain = wp_unslash( $password );
+
+		if ( $plain !== $password && wp_check_password( $plain, $user->user_pass, $user->ID ) ) {
+			wp_set_password( $password, $user->ID );
+
+			$reloaded = get_user_by( 'id', $user->ID );
+			$user     = $reloaded instanceof WP_User ? $reloaded : $user;
+		}
+
+		return $user;
 	}
 
 	/**
@@ -42,6 +75,9 @@ class UR_Form_Handler {
 	 */
 	public static function redirect_reset_password_link() {
 		global $wp;
+
+		self::maybe_restore_reset_password_cookie();
+
 		if ( isset( $wp->query_vars['ur-lost-password'] ) && empty( $wp->query_vars['ur-lost-password'] ) ) {
 			return;
 		}
@@ -53,11 +89,67 @@ class UR_Form_Handler {
 
 		if ( ( $is_ur_lost_password_page || $is_ur_login_or_account_page ) && ! empty( $_GET['key'] ) && ! empty( $_GET['login'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 			$value = sprintf( '%s:%s', sanitize_text_field( wp_unslash( $_GET['login'] ) ), sanitize_text_field( wp_unslash( $_GET['key'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification
+
+			if ( ! headers_sent() ) {
+				nocache_headers();
+			}
+
 			UR_Shortcode_My_Account::set_reset_password_cookie( $value );
 
-			wp_safe_redirect( add_query_arg( 'show-reset-form', 'true', ur_resetpassword_url() ) );
+			$redirect_url = add_query_arg( 'show-reset-form', 'true', ur_resetpassword_url() );
+
+			$token = wp_generate_password( 32, false );
+			set_transient( 'ur_rp_' . $token, $value, HOUR_IN_SECONDS );
+			$redirect_url = add_query_arg( 'urt', $token, $redirect_url );
+
+			wp_safe_redirect( $redirect_url );
 			exit;
 		}
+	}
+
+	/**
+	 * Restore the reset-password cookie from a transient when a CDN strips it at the edge.
+	 */
+	private static function maybe_restore_reset_password_cookie() {
+		$token = self::get_reset_password_handoff_token();
+
+		if ( '' === $token ) {
+			return;
+		}
+
+		// The opaque token lands in the URL, so keep it out of the Referer header.
+		if ( ! headers_sent() ) {
+			header( 'Referrer-Policy: no-referrer' );
+		}
+
+		$rp_cookie = 'wp-resetpass-' . COOKIEHASH;
+
+		if ( ! empty( $_COOKIE[ $rp_cookie ] ) ) {
+			return;
+		}
+
+		$value = get_transient( 'ur_rp_' . $token );
+
+		if ( false !== $value ) {
+			$_COOKIE[ $rp_cookie ] = $value;
+
+			set_transient( 'ur_rp_' . $token, $value, HOUR_IN_SECONDS );
+		}
+	}
+
+	/**
+	 * @return string Validated [A-Za-z0-9] token from the current request, or ''.
+	 */
+	private static function get_reset_password_handoff_token() {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- read-only lookup; key is validated by check_password_reset_key().
+		if ( empty( $_GET['show-reset-form'] ) || empty( $_GET['urt'] ) ) {
+			return '';
+		}
+
+		$token = sanitize_text_field( wp_unslash( $_GET['urt'] ) );
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+		return ctype_alnum( $token ) ? $token : '';
 	}
 	/**
 	 * Save and update a profie fields if the form was submitted through the user account page.
@@ -147,6 +239,11 @@ class UR_Form_Handler {
 				$field_name = $field->general_setting->field_name;
 				$key        = 'user_registration_' . $field_name;
 
+				// The profile save below reads the checkbox straight from the post, so clean it first.
+				if ( isset( $field->field_key ) && 'checkbox' === $field->field_key && isset( $_POST[ $key ] ) ) {
+					$_POST[ $key ] = wp_slash( ur_sanitize_checkbox_profile_value( wp_unslash( $_POST[ $key ] ), $field ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+				}
+
 				$field_obj             = new StdClass();
 				$field_obj->field_name = $field_name;
 				$fields[ $field_name ] = user_registration_sanitize_profile_update( $_POST, $field->field_key, $key );
@@ -221,6 +318,11 @@ class UR_Form_Handler {
 						}
 					}
 
+					// Self-service password changes must go through the Change Password flow, never profile save.
+					if ( 'user_pass' === $new_key ) {
+						continue;
+					}
+
 					if ( in_array( $new_key, ur_get_user_table_fields() ) ) {
 
 						if ( 'display_name' === $new_key ) {
@@ -246,7 +348,7 @@ class UR_Form_Handler {
 								} elseif ( isset( $field['type'] ) && 'repeater' === $field['type'] ) {
 									update_user_meta( $user_id, $update_key, $form_data[ $key ]->value ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 								}
-							} elseif ( isset( $field['field_key'] ) &&'checkbox' === $field['field_key'] ) {
+							} elseif ( isset( $field['field_key'] ) && 'checkbox' === $field['field_key'] ) {
 								update_user_meta( $user_id, $update_key, '' );
 							}
 						}
@@ -572,13 +674,9 @@ class UR_Form_Handler {
 	 * @throws Exception Login errors.
 	 */
 	public static function process_registration() {
-		$nonce_value = isset( $_POST['_wpnonce'] ) ? sanitize_key( $_POST['_wpnonce'] ) : '';
-
-		$nonce_value = isset( $_POST['ur_frontend_form_nonce'] ) ? sanitize_key( $_POST['ur_frontend_form_nonce'] ) : $nonce_value;
-
 		if ( ! empty( $_POST['ur_fallback_submit'] ) ) {
 			$_POST['form_data'] = urldecode( $_POST['form_data'] );
-			ur_process_registration( $nonce_value );
+			ur_process_registration();
 		}
 	}
 
@@ -670,10 +768,9 @@ class UR_Form_Handler {
 				}
 			}
 
-			$success = UR_Shortcode_My_Account::retrieve_password();
+			$result = UR_Shortcode_My_Account::retrieve_password();
 
-			// If successful, redirect to my account with query arg set.
-			if ( $success ) {
+			if ( true === $result ) {
 				wp_redirect(
 					add_query_arg(
 						'reset-link-sent',
@@ -684,6 +781,40 @@ class UR_Form_Handler {
 								'login',
 								'reset',
 							)
+						)
+					)
+				);
+				exit;
+			} else {
+
+				$lost_password_page_id = get_option( 'user_registration_lost_password_page_id', false );
+
+				if ( $lost_password_page_id && ! empty( get_post( $lost_password_page_id ) ) ) {
+					$lost_password_url = get_permalink( $lost_password_page_id );
+				} else {
+					$lost_password_url = home_url( '/' );
+				}
+				$allowed_error_types = array(
+					'empty',
+					'blocked',
+					'invalid',
+					'not_allowed',
+					'email_failed',
+				);
+
+				$error_type = isset( $result['error_type'] ) ? sanitize_key( $result['error_type'] ) : 'invalid';
+				$error_type = in_array( $error_type, $allowed_error_types, true ) ? $error_type : 'invalid';
+
+				$error_message = isset( $result['message'] ) ? sanitize_text_field( $result['message'] ) : '';
+
+				wp_redirect(
+					esc_url_raw(
+						add_query_arg(
+							array(
+								'ur-lp-error' => $error_type,
+								'message'     => rawurlencode( $error_message ),
+							),
+							$lost_password_url
 						)
 					)
 				);
@@ -725,7 +856,7 @@ class UR_Form_Handler {
 			}
 
 			if ( $posted_fields['password_1'] !== $posted_fields['password_2'] ) {
-				$err_msg = apply_filters( 'user_registration_reset_password_error_message', __( 'New password must not be same as old password.', 'user-registration' ) );
+				$err_msg = apply_filters( 'user_registration_reset_password_error_message', __( 'New passwords do not match.', 'user-registration' ) );
 				ur_add_notice( $err_msg, 'error' );
 			}
 
@@ -755,6 +886,12 @@ class UR_Form_Handler {
 				 * @param object $user      The user object for whom the password has been reset.
 				 */
 				do_action( 'user_registration_reset_password', $user );
+
+				// Single-use: drop the CDN-proof transient handoff token now the reset succeeded.
+				$handoff_token = self::get_reset_password_handoff_token();
+				if ( '' !== $handoff_token ) {
+					delete_transient( 'ur_rp_' . $handoff_token );
+				}
 
 				$ur_account_page_exists   = ur_get_page_id( 'myaccount' ) > 0;
 				$ur_login_or_account_page = ur_get_page_permalink( 'myaccount' );
@@ -944,7 +1081,7 @@ class UR_Form_Handler {
 				$the_post->post_content = str_replace( '"noopener"', "'noopener'", $the_post->post_content );
 
 				if ( isset( $args['publish'] ) ) {
-					if ( ( $args['publish'] && 'publish' === $the_post->post_type ) || ( ! $args['publish'] && 'publish' !== $the_post->post_type ) ) {
+					if ( ( $args['publish'] && 'publish' !== $the_post->post_status ) || ( ! $args['publish'] && 'publish' === $the_post->post_status ) ) {
 						return array();
 					}
 				}
@@ -978,7 +1115,7 @@ class UR_Form_Handler {
 	 * @param  string $template Form template.
 	 * @param  array  $args     Form Arguments.
 	 * @param  array  $data     Additional data.
-	 * @return int|bool Form ID on successful creation else false.
+	 * @return int|false|\WP_Error Form ID on success, false when title is empty, WP_Error when insert fails.
 	 */
 	public function create( $title = '', $template = 'blank', $args = array(), $data = array() ) {
 		if ( empty( $title ) ) {
@@ -1045,10 +1182,19 @@ class UR_Form_Handler {
 			);
 		}
 
-		$form_id = wp_insert_post( $form_data->form_post );
+		// Pass true so a failed insert returns WP_Error (callers must check is_wp_error()).
+		$form_id = wp_insert_post( $form_data->form_post, true );
 
 		// Check for any error while inserting.
 		if ( is_wp_error( $form_id ) ) {
+			// Restore removed content filters before returning — same as the success path.
+			if ( $has_kses ) {
+				kses_init_filters();
+			}
+			if ( $has_targeted_link_rel_filters ) {
+				wp_init_targeted_link_rel_filters();
+			}
+
 			return $form_id;
 		}
 		if ( $form_id ) {

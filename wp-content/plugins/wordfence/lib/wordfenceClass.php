@@ -22,6 +22,7 @@ require_once(dirname(__FILE__) . '/wfHelperString.php');
 require_once(dirname(__FILE__) . '/wfDirectoryIterator.php');
 require_once(dirname(__FILE__) . '/wfUpdateCheck.php');
 require_once(dirname(__FILE__) . '/wfActivityReport.php');
+require_once(dirname(__FILE__) . '/wfSecurityNews.php');
 require_once(dirname(__FILE__) . '/wfHelperBin.php');
 require_once(dirname(__FILE__) . '/wfDiagnostic.php');
 require_once(dirname(__FILE__) . '/wfStyle.php');
@@ -93,6 +94,7 @@ class wordfence {
 	private static $debugOn = null;
 	private static $runInstallCalled = false;
 	private static $userDat = false;
+	private static $passkeyLoginSuccessUserIDs = array();
 
 	const ATTACK_DATA_BODY_LIMIT=41943040; //40MB
 
@@ -209,6 +211,7 @@ class wordfence {
 	private static function keyAlert($msg){
 		self::alert($msg, $msg . " " . __("To ensure uninterrupted Premium Wordfence protection on your site,\nplease renew your license by visiting https://www.wordfence.com/ Sign in, go to your dashboard,\nselect the license about to expire and click the button to renew that license.", 'wordfence'), false);
 	}
+	/** Refresh license data and optional network-wide news through the existing ping. @return void */
 	private static function pingApiKey() {
 		$apiKey = wfConfig::get('apiKey');
 		if (empty($apiKey))
@@ -216,7 +219,8 @@ class wordfence {
 		$api = new wfAPI($apiKey, wfUtils::getWPVersion());
 		try {
 			$keyType = wfLicense::KEY_TYPE_FREE;
-			$keyData = $api->call('ping_api_key', array(), array('supportHash' => wfConfig::get('supportHash', ''), 'whitelistHash' => wfConfig::get('whitelistHash', ''), 'tldlistHash' => wfConfig::get('tldlistHash', ''), 'wfsbskipHash' => wfConfig::get('wfsbskipHash', ''), 'ipResolutionListHash' => wfConfig::get('ipResolutionListHash', '')));
+			$keyData = $api->call('ping_api_key', array(), array_merge(wfSecurityNews::pingRequest(), array('supportHash' => wfConfig::get('supportHash', ''), 'whitelistHash' => wfConfig::get('whitelistHash', ''), 'tldlistHash' => wfConfig::get('tldlistHash', ''), 'wfsbskipHash' => wfConfig::get('wfsbskipHash', ''), 'ipResolutionListHash' => wfConfig::get('ipResolutionListHash', ''))));
+			wfSecurityNews::processPingResponse($keyData);
 			if (isset($keyData['_isPaidKey'])) {
 				$keyType = wfConfig::get('keyType');
 			}
@@ -505,6 +509,7 @@ SQL
 
 		$wpdb->query("DELETE FROM $configTable WHERE `name` = 'emailedIssuesList' AND LENGTH(`val`) > 2 * 1024 * 1024");
 		wfConfig::setDefaults(); //If not set
+		wfAdminNoticeQueue::queueVersionUpgradeNotice($previous_version);
 
 		$restOfSite = wfConfig::get('cbl_restOfSiteBlocked', 'notset');
 		if($restOfSite == 'notset'){
@@ -1127,6 +1132,9 @@ SQL
 		//8.2.0
 		// -- in veryFirstAction since it must run on/after the `plugins_loaded` hook
 
+		//9.1.0
+		wfDiagnostic::repairWflogsRemovalHistory();
+
 		//Check the How does Wordfence get IPs setting
 		wfUtils::requestDetectProxyCallback();
 
@@ -1186,7 +1194,7 @@ END
 				) {
 					require_once ABSPATH . '/wp-admin/includes/plugin.php';
 					if (is_plugin_active('iwp-client/init.php')) {
-						$iwpPluginData = get_plugin_data(WP_PLUGIN_DIR . '/iwp-client/init.php');
+						$iwpPluginData = get_plugin_data(WP_PLUGIN_DIR . '/iwp-client/init.php', false, false);
 						if (version_compare('1.9.4.5', $iwpPluginData['Version'], '>')) {
 							remove_action('setup_theme', 'iwp_mmb_set_request');
 						}
@@ -1214,6 +1222,7 @@ END
 			//Either there is no version in options or the version in options is greater and we need to run the upgrade
 			self::runInstall();
 		}
+		wfSecurityNews::ensureDefaultSettings();
 		
 		self::getLog()->initLogRequest();
 		
@@ -1357,7 +1366,12 @@ END
 		
 		add_action('wfls_xml_rpc_blocked', 'wordfence::checkSecurityNetwork');
 		add_action('wfls_registration_blocked', 'wordfence::checkSecurityNetwork');
-		add_action('wfls_page_footer', 'wordfence::_outputLoginSecurityTour');
+		add_action('wordfence_ls_passkey_login_succeeded', 'wordfence::passkeyLoginSucceeded', 10, 2);
+		add_action('wordfence_ls_passkey_login_failed', 'wordfence::passkeyLoginFailed', 10, 2);
+		add_action('wordfence_ls_passkey_password_auth_blocked', 'wordfence::passkeyPasswordAuthBlocked', 10, 2);
+		add_filter('wordfence_ls_mask_login_errors', function($maskLoginErrors) {
+			return (bool) wfConfig::get('loginSec_maskLoginErrors');
+		});
 		add_action('wfls_settings_set', 'wordfence::queueCentralConfigurationSync', 10, 2);
 
 		if(is_admin()){
@@ -1416,14 +1430,15 @@ END
 		}
 
 		add_action('wordfence_processAttackData', 'wordfence::processAttackData');
-		if (!empty($_GET['wordfence_syncAttackData']) && get_site_option('wordfence_syncingAttackData') <= time() - 60 && get_site_option('wordfence_lastSyncAttackData', 0) < time() - 8) {
+		if (isset($_GET['wordfence_syncAttackData'])) {
 			if (wfUtils::funcEnabled('ignore_user_abort')) {
 				ignore_user_abort(true);
 			}
-			update_site_option('wordfence_syncingAttackData', time());
+			if (!defined('DONOTCACHEPAGE')) { define('DONOTCACHEPAGE', true); }
+			nocache_headers();
 			header('Content-Type: text/javascript');
 			define('WORDFENCE_SYNCING_ATTACK_DATA', true);
-			add_action('init', 'wordfence::syncAttackData', 10, 0);
+			add_action('init', 'wordfence::syncAttackDataCallback', 10, 0);
 			add_filter('woocommerce_unforce_ssl_checkout', '__return_false');
 		}
 		
@@ -1483,12 +1498,6 @@ END
 		return $links;
 	}
 	
-	public static function _outputLoginSecurityTour() {
-		if (WORDFENCE_LS_FROM_CORE) {
-			echo wfView::create('tours/login-security', array())->render();
-		}
-	}
-	
 	public static function fixWPMailFromAddress($from_email) {
 		if ($from_email == 'wordpress@') { //$_SERVER['SERVER_NAME'] is undefined so we get an incomplete email address
 			wordfence::status(4, 'info', __("wp_mail from address is incomplete, attempting to fix", 'wordfence'));
@@ -1545,6 +1554,7 @@ END
 	}
 
 	public static function enqueueDashboard() {
+		wfSecurityNews::enqueueAssets();
 		if (wfUtils::isAdmin()) {
 			wp_enqueue_style('wf-adminbar', wfUtils::getBaseURL() . wfUtils::versionedAsset('css/wf-adminbar.css'), '', WORDFENCE_VERSION);
 			wp_enqueue_style('wordfence-license-global-style', wfLicense::current()->getGlobalStylesheet(), '', WORDFENCE_VERSION);
@@ -1967,10 +1977,10 @@ END
 				}
 
 				wfAdminNoticeQueue::addAdminNotice(wfAdminNotice::SEVERITY_CRITICAL,
-								__('<strong>NOTICE: </strong>This site is using Wordfence\'s legacy 2FA feature, which was replaced with an improved version in 2019. The legacy 2FA feature will be discontinued around July 1, 2026.', 'wordfence') . '<br><br>' .
-								__('At that time, 2FA codes will no longer be checked, however a valid login and password will still be required for site access. This applies to both SMS and Authenticator methods.', 'wordfence') . '<br><br>' .
+								wfI18n::__('<strong>NOTICE: </strong>This site is using Wordfence\'s legacy 2FA feature, which was replaced with an improved version in 2019. The legacy 2FA feature will be discontinued around July 1, 2026.', 'wordfence') . '<br><br>' .
+								wfI18n::__('At that time, 2FA codes will no longer be checked, however a valid login and password will still be required for site access. This applies to both SMS and Authenticator methods.', 'wordfence') . '<br><br>' .
 								/* translators: 1. Legacy 2FA page URL. */
-								sprintf(__('To continue using 2FA, you will need to switch this site to the newer method on the <a href="%s">Legacy Two-Factor Authentication page</a>, and then users will need to set up 2FA with an authenticator app.', 'wordfence'), esc_url(wfUtils::maybeNetworkAdminURL('admin.php?page=WordfenceTools&subpage=twofactor'))),
+								sprintf(wfI18n::__('To continue using 2FA, you will need to switch this site to the newer method on the <a href="%s">Legacy Two-Factor Authentication page</a>, and then users will need to set up 2FA with an authenticator app.', 'wordfence'), esc_url(wfUtils::maybeNetworkAdminURL('admin.php?page=WordfenceTools&subpage=twofactor'))),
 								'legacy2faDeprecation', array_map(function ($u) { return $u->ID; }, $admins));
 
 				add_action('init', 'wordfence::_sendLegacy2FADeprecationEmail');
@@ -1996,13 +2006,13 @@ END
 			}
 			
 			if(!$nonceValid){
-				die(__("Sorry but your browser sent an invalid security token when trying to use this form.", 'wordfence'));
+				die(wfI18n::__("Sorry but your browser sent an invalid security token when trying to use this form.", 'wordfence'));
 			}
 			$numTries = get_transient('wordfenceUnlockTries');
 			if($numTries > 10){
 				printf("<html><body><h1>%s</h1><p>%s</p></body></html>",
-					esc_html__('Please wait 3 minutes and try again', 'wordfence'),
-					esc_html__('You have used this form too much. Please wait 3 minutes and try again.', 'wordfence')
+					wfI18n::esc_html__('Please wait 3 minutes and try again', 'wordfence'),
+					wfI18n::esc_html__('You have used this form too much. Please wait 3 minutes and try again.', 'wordfence')
 				);
 				exit();
 			}
@@ -2041,16 +2051,16 @@ END
 					'key' => $key,
 					'IP' => $IP
 					));
-				wp_mail($email, __("Unlock email requested", 'wordfence'), $content, "Content-Type: text/html");
+				wp_mail($email, wfI18n::__("Unlock email requested", 'wordfence'), $content, "Content-Type: text/html");
 			}
-			echo "<html><body><h1>" . esc_html__('Your request was received', 'wordfence') . "</h1><p>" .
-				esc_html(sprintf(/* translators: Email address. */ __("We received a request to email \"%s\" instructions to unlock their access. If that is the email address of a site administrator or someone on the Wordfence alert list, they have been emailed instructions on how to regain access to this system. The instructions we sent will expire 30 minutes from now.", 'wordfence'), wp_kses($email, array())))
+			echo "<html><body><h1>" . wfI18n::esc_html__('Your request was received', 'wordfence') . "</h1><p>" .
+				esc_html(sprintf(/* translators: Email address. */ wfI18n::__("We received a request to email \"%s\" instructions to unlock their access. If that is the email address of a site administrator or someone on the Wordfence alert list, they have been emailed instructions on how to regain access to this system. The instructions we sent will expire 30 minutes from now.", 'wordfence'), wp_kses($email, array())))
 				. "</p></body></html>";
 
 			exit();
 		} else if($wfFunc == 'unlockAccess'){
 			if (!preg_match('/^(?:(?:(?:(?:[a-f0-9]{1,4}(?::[a-f0-9]{1,4}){7})|(?:(?!(?:.*[a-f0-9](?::|$)){7,})(?:[a-f0-9]{1,4}(?::[a-f0-9]{1,4}){0,5})?::(?:[a-f0-9]{1,4}(?::[a-f0-9]{1,4}){0,5})?)))|(?:(?:(?:[a-f0-9]{1,4}(?::[a-f0-9]{1,4}){5}:)|(?:(?!(?:.*[a-f0-9]:){5,})(?:[a-f0-9]{1,4}(?::[a-f0-9]{1,4}){0,3})?::(?:[a-f0-9]{1,4}(?::[a-f0-9]{1,4}){0,3}:)?))?(?:(?:25[0-5])|(?:2[0-4][0-9])|(?:1[0-9]{2})|(?:[1-9]?[0-9]))(?:\.(?:(?:25[0-5])|(?:2[0-4][0-9])|(?:1[0-9]{2})|(?:[1-9]?[0-9]))){3}))$/i', get_transient('wfunlock_' . $_GET['key']))) {
-				_e("Invalid key provided for authentication.", 'wordfence');
+				echo wfI18n::__("Invalid key provided for authentication.", 'wordfence');
 				exit();
 			}
 			
@@ -2061,7 +2071,7 @@ END
 				header('Location: ' . wp_login_url());
 				exit();
 			} else if($_GET['func'] == 'unlockAllIPs'){
-				wordfence::status(1, 'info', __("Request received via unlock email link to unblock all IPs.", 'wordfence'));
+				wordfence::status(1, 'info', wfI18n::__("Request received via unlock email link to unblock all IPs.", 'wordfence'));
 				wfBlock::removeAllIPBlocks();
 				if (class_exists('wfWAFIPBlocksController')) { wfWAFIPBlocksController::setNeedsSynchronizeConfigSettings(); }
 				self::clearLockoutCounters(wfUtils::getIP());
@@ -2070,7 +2080,7 @@ END
 			} else if($_GET['func'] == 'disableRules'){
 				wfConfig::set('firewallEnabled', 0);
 				wfConfig::set('loginSecurityEnabled', 0);
-				wordfence::status(1, 'info', __("Request received via unlock email link to unblock all IPs via disabling firewall rules.", 'wordfence'));
+				wordfence::status(1, 'info', wfI18n::__("Request received via unlock email link to unblock all IPs via disabling firewall rules.", 'wordfence'));
 				wfBlock::removeAllIPBlocks();
 				wfBlock::removeAllCountryBlocks();
 				if (class_exists('wfWAFIPBlocksController')) { wfWAFIPBlocksController::setNeedsSynchronizeConfigSettings(); }
@@ -2078,7 +2088,7 @@ END
 				header('Location: ' . wp_login_url());
 				exit();
 			} else {
-				_e("Invalid function specified. Please check the link we emailed you and make sure it was not cut-off by your email reader.", 'wordfence');
+				echo wfI18n::__("Invalid function specified. Please check the link we emailed you and make sure it was not cut-off by your email reader.", 'wordfence');
 				exit();
 			}
 		}
@@ -2123,7 +2133,7 @@ END
 						'IP' => wfUtils::getIP(),
 						'jwt' => wfUtils::generateJWT(array('email' => $email)),
 					));
-					wp_mail($email, __("Unsubscribe Requested", 'wordfence'), $content, "Content-Type: text/html");
+					wp_mail($email, wfI18n::__("Unsubscribe Requested", 'wordfence'), $content, "Content-Type: text/html");
 				}
 				
 				echo wfView::create('common/unsubscribe', array(
@@ -2179,15 +2189,15 @@ END
 				if (isset($_POST['license'])) {
 					$nonceValid = wp_verify_nonce(@$_POST['nonce'], 'wf-form');
 					if (!$nonceValid) {
-						die(__('Sorry but your browser sent an invalid security token when trying to use this form.', 'wordfence'));
+						die(wfI18n::__('Sorry but your browser sent an invalid security token when trying to use this form.', 'wordfence'));
 					}
 					
 					$changes = array('apiKey' => $_POST['license']);
 					$errors = wfConfig::validate($changes);
 					if ($errors !== true) {
-						$error = __('An error occurred while saving the license.', 'wordfence');
+						$error = wfI18n::__('An error occurred while saving the license.', 'wordfence');
 						if (count($errors) == 1) {
-							$error = sprintf(/* translators: Error message. */ __('An error occurred while saving the license: %s', 'wordfence'), $errors[0]['error']);
+							$error = sprintf(/* translators: Error message. */ wfI18n::__('An error occurred while saving the license: %s', 'wordfence'), $errors[0]['error']);
 						}
 						
 						echo wfView::create('common/license', array(
@@ -2207,7 +2217,7 @@ END
 					catch (Exception $e) {
 						echo wfView::create('common/license', array(
 							'state' => 'bad',
-							'error' => sprintf(/* translators: Error message. */ __('An error occurred while saving the license: %s', 'wordfence'), $e->getMessage()),
+							'error' => sprintf(/* translators: Error message. */ wfI18n::__('An error occurred while saving the license: %s', 'wordfence'), $e->getMessage()),
 						))->render();
 						exit();
 					}
@@ -2223,12 +2233,12 @@ END
 		if (is_main_site() && wfUtils::isAdmin()) {
 			if (wp_next_scheduled('wordfence_daily_cron') === false) {
 				wp_schedule_event(time() + 600, 'daily', 'wordfence_daily_cron');
-				wordfence::status(2, 'info', __("Rescheduled missing daily cron", 'wordfence'));
+				wordfence::status(2, 'info', wfI18n::__("Rescheduled missing daily cron", 'wordfence'));
 			}
 			
 			if (wp_next_scheduled('wordfence_hourly_cron') === false) {
 				wp_schedule_event(time() + 600, 'hourly', 'wordfence_hourly_cron');
-				wordfence::status(2, 'info', __("Rescheduled missing hourly cron", 'wordfence'));
+				wordfence::status(2, 'info', wfI18n::__("Rescheduled missing hourly cron", 'wordfence'));
 			}
 		}
 
@@ -2362,24 +2372,19 @@ END
 							$previousWflogsFileList = wfConfig::getJSON('previousWflogsFileList', array());
 							
 							$wflogs = realpath(WFWAF_LOG_PATH);
-							$filesRemoved = array();
+							$removalEvent = wfDiagnostic::createWflogsRemovalEvent(time());
 							foreach ($contents as $f) {
 								if (!in_array($f, $validFiles) && in_array($f, $previousWflogsFileList)) {
 									$fullPath = $f;
 									$removed = self::_recursivelyRemoveWflogs($f);
-									$filesRemoved = array_merge($filesRemoved, $removed);
+									wfDiagnostic::addRemovedWflogsFiles($removalEvent, $removed);
 								}
 							}
 							
 							$contents = self::_wflogsContents();
-							wfConfig::setJSON('previousWflogsFileList', $contents);
+							wfConfig::setJSON('previousWflogsFileList', $contents, wfConfig::DONT_AUTOLOAD);
 							
-							if (!empty($filesRemoved)) {
-								$removalHistory = wfConfig::getJSON('diagnosticsWflogsRemovalHistory', array());
-								$removalHistory = array_slice($removalHistory, 0, 4);
-								array_unshift($removalHistory, array(time(), $filesRemoved));
-								wfConfig::setJSON('diagnosticsWflogsRemovalHistory', $removalHistory);
-							}
+							wfDiagnostic::recordWflogsRemovalEvent($removalEvent);
 						}
 					}
 				}
@@ -2390,7 +2395,6 @@ END
 			
 			try {
 				$configDefaults = array(
-					'apiKey'         => wfConfig::get('apiKey'),
 					'isPaid'         => !!wfConfig::get('isPaid'),
 					'siteURL'        => $siteurl,
 					'homeURL'        => $homeurl,
@@ -2409,6 +2413,13 @@ END
 					'wordpressThemeVersions' => wfConfig::get_ser('wordpressThemeVersions'),
 					'WPLANG' => get_site_option('WPLANG'),
 				);
+				
+				$apiKeyIsDefault = false;
+				$apiKey = wfConfig::get('apiKey', false, true, $apiKeyIsDefault);
+				if (!$apiKeyIsDefault) {
+					$configDefaults['apiKey'] = $apiKey;
+				}
+
 				if (wfUtils::isAdmin()) {
 					$errorNonceKey = 'errorNonce_' . get_current_user_id();
 					$configDefaults[$errorNonceKey] = wp_create_nonce('wf-waf-error-page'); //Used by the AJAX watcher script
@@ -2444,30 +2455,30 @@ END
 					}
 				}
 
-				if (empty($_GET['wordfence_syncAttackData'])) {
+				if (!isset($_GET['wordfence_syncAttackData']) && get_site_option('wordfence_lastSyncAttackData', 0) < time() - 8) {
 					$table_wfHits = wfDB::networkTable('wfHits');
 					if ($waf->getStorageEngine() instanceof wfWAFStorageMySQL) {
 						$lastAttackMicroseconds = floatval($waf->getStorageEngine()->getConfig('lastAttackDataTruncateTime'));
-					} else {
+					}
+					else {
 						$lastAttackMicroseconds = $wpdb->get_var("SELECT MAX(attackLogTime) FROM {$table_wfHits}");
 					}
-					if (get_site_option('wordfence_lastSyncAttackData', 0) < time() - 8) {
-						if ($waf->getStorageEngine()->hasNewerAttackData($lastAttackMicroseconds)) {
-							if (get_site_option('wordfence_syncingAttackData') <= time() - 60) {
-								// Could be the request to itself is not completing, add ajax to the head as a workaround
-								$attempts = get_site_option('wordfence_syncAttackDataAttempts', 0);
-								if ($attempts > 10) {
-									add_action('wp_head', 'wordfence::addSyncAttackDataAjax');
-									add_action('login_head', 'wordfence::addSyncAttackDataAjax');
-									add_action('admin_head', 'wordfence::addSyncAttackDataAjax');
-								} else {
-									update_site_option('wordfence_syncAttackDataAttempts', ++$attempts);
-									wp_remote_post(add_query_arg('wordfence_syncAttackData', microtime(true), home_url('/')), array(
-										'timeout'   => 0.01,
-										'blocking'  => false,
-										'sslverify' => apply_filters('https_local_ssl_verify', false)
-									));
-								}
+					if ($waf->getStorageEngine()->hasNewerAttackData($lastAttackMicroseconds)) {
+						if (get_site_option('wordfence_syncingAttackData') <= time() - 60) {
+							// Could be the request to itself is not completing, add ajax to the head as a workaround
+							$attempts = get_site_option('wordfence_syncAttackDataAttempts', 0);
+							if ($attempts > 10) {
+								add_action('wp_head', 'wordfence::addSyncAttackDataAjax');
+								add_action('login_head', 'wordfence::addSyncAttackDataAjax');
+								add_action('admin_head', 'wordfence::addSyncAttackDataAjax');
+							}
+							else {
+								update_site_option('wordfence_syncAttackDataAttempts', ++$attempts);
+								wp_remote_post(add_query_arg('wordfence_syncAttackData', microtime(true), home_url('/')), array(
+									'timeout'   => 0.01,
+									'blocking'  => false,
+									'sslverify' => apply_filters('https_local_ssl_verify', false)
+								));
 							}
 						}
 					}
@@ -2628,13 +2639,14 @@ END
 	}
 
 	public static function loginAction($username){
-		if(sizeof($_POST) < 1){ return; } //only execute if login form is posted
 		if(! $username){ return; }
-		wfConfig::inc('totalLogins');
 		$user = get_user_by('login', $username);
 		$userID = $user ? $user->ID : 0;
+		$passkeyLogin = self::consumePasskeyLoginSuccess($userID);
+		if(sizeof($_POST) < 1 && !$passkeyLogin){ return; } //only execute if login form is posted, except for passkey REST logins
+		wfConfig::inc('totalLogins');
 		$userIsAdmin = wfUtils::isAdmin($userID);
-		self::getLog()->logLogin('loginOK', 0, $username);
+		self::getLog()->logLogin($passkeyLogin ? 'loginPasskeyOK' : 'loginOK', 0, $username);
 		if ($userIsAdmin) {
 			wfConfig::set_ser('lastAdminLogin', array(
 				'userID' => $userID,
@@ -2719,9 +2731,10 @@ END
 				$response = rest_ensure_response($error);
 				if (!defined('WORDFENCE_REST_API_SUPPRESSED')) { define('WORDFENCE_REST_API_SUPPRESSED', true); }
 			}
-			else if (preg_match('~' . preg_quote($urlBase, '~') . '/+(\d+)/*$~i', $route, $matches)) {
-				$id = (int) $matches[1];
-				if (get_current_user_id() !== $id) {
+			else if (preg_match('~' . preg_quote($urlBase, '~') . '/+\d+/*$~i', $route)) {
+				$id = (int) $request->get_param('id');
+				$currentUserID = get_current_user_id();
+				if ($currentUserID === 0 || $currentUserID !== $id) {
 					$error = new WP_Error('rest_user_invalid_id', __('Invalid user ID.', 'wordfence'), array('status' => 404));
 					$response = rest_ensure_response($error);
 					if (!defined('WORDFENCE_REST_API_SUPPRESSED')) { define('WORDFENCE_REST_API_SUPPRESSED', true); }
@@ -2807,13 +2820,25 @@ END
 		
 		$twoFactorUsers = wfConfig::get_ser('twoFactorUsers', array());
 		$userDat = self::$userDat;
+		$verifiedPasskeyAuthentication = self::isVerifiedPasskeyAuthenticationRequest($username, $passwd);
+		$breachedPasswordUser = is_object($authUser) &&
+			get_class($authUser) == 'WP_User' &&
+			((wfConfig::get('loginSec_breachPasswds') == 'admins' && wfUtils::isAdmin($authUser)) || (wfConfig::get('loginSec_breachPasswds') == 'pubs' && user_can($authUser, 'publish_posts')));
+
+		if (
+			$secEnabled &&
+			$verifiedPasskeyAuthentication &&
+			wfConfig::get('loginSec_breachPasswds_enabled') &&
+			$breachedPasswordUser
+		) {
+			wfCredentialsController::clearCachedCredentialStatus($authUser);
+		}
 		
 		$checkBreachList = $secEnabled &&
 			!wfBlock::isWhitelisted($IP) &&
+			!$verifiedPasskeyAuthentication &&
 			wfConfig::get('loginSec_breachPasswds_enabled') &&
-			is_object($authUser) &&
-			get_class($authUser) == 'WP_User' &&
-			((wfConfig::get('loginSec_breachPasswds') == 'admins' && wfUtils::isAdmin($authUser)) || (wfConfig::get('loginSec_breachPasswds') == 'pubs' && user_can($authUser, 'publish_posts')));
+			$breachedPasswordUser;
 		
 		$usingBreachedPassword = false;
 		if ($checkBreachList) {
@@ -3258,8 +3283,188 @@ END
 			}
 		}
 	}
-	
+
+	/**
+	 * Records failed passkey login attempts from Login Security.
+	 *
+	 * @param WP_Error $error Passkey login failure.
+	 * @param array $context Sanitized passkey login failure context.
+	 * @return void
+	 */
+	public static function passkeyLoginFailed($error, $context) {
+		if (!is_array($context)) {
+			$context = array();
+		}
+
+		$username = '';
+		if (isset($context['username']) && is_string($context['username'])) {
+			$username = $context['username'];
+		}
+		else if (isset($context['user_id'])) {
+			$user = get_user_by('id', (int) $context['user_id']);
+			if ($user) {
+				$username = $user->user_login;
+			}
+		}
+
+		if ($username !== '') {
+			self::getLog()->logLogin('loginFailPasskey', 1, $username);
+		}
+		else if (self::getLog()->getCurrentRequest() !== null) {
+			self::getLog()->getCurrentRequest()->action = 'loginFailPasskey';
+			self::getLog()->getCurrentRequest()->save();
+		}
+	}
+
+	/**
+	 * Records username/password login attempts blocked because passkeys are required.
+	 *
+	 * @param WP_User $user User whose username/password authentication was blocked.
+	 * @param array $context Sanitized passkey password-auth block context.
+	 * @return void
+	 */
+	public static function passkeyPasswordAuthBlocked($user, $context) {
+		if (!is_array($context)) {
+			$context = array();
+		}
+
+		$username = '';
+		if (isset($context['username']) && is_string($context['username'])) {
+			$username = $context['username'];
+		}
+		else if ($user instanceof WP_User) {
+			$username = $user->user_login;
+		}
+
+		if ($username !== '') {
+			self::getLog()->logLogin('loginFailPasskeyRequired', 1, $username);
+		}
+		else if (self::getLog()->getCurrentRequest() !== null) {
+			self::getLog()->getCurrentRequest()->action = 'loginFailPasskeyRequired';
+			self::getLog()->getCurrentRequest()->save();
+		}
+	}
+
+	/**
+	 * Records that the current request successfully authenticated a passkey login.
+	 *
+	 * @param WP_User $user Authenticated user.
+	 * @param array $context Sanitized passkey login success context.
+	 * @return void
+	 */
+	public static function passkeyLoginSucceeded($user, $context) {
+		$userID = 0;
+		if ($user instanceof WP_User) {
+			$userID = (int) $user->ID;
+		}
+		else if (is_array($context) && isset($context['user_id'])) {
+			$userID = (int) $context['user_id'];
+		}
+
+		if ($userID > 0) {
+			self::$passkeyLoginSuccessUserIDs[$userID] = true;
+		}
+	}
+
+	/**
+	 * Returns whether the next successful login log for the user should be attributed to passkeys.
+	 *
+	 * @param int $userID Authenticated user ID.
+	 * @return bool
+	 */
+	private static function consumePasskeyLoginSuccess($userID) {
+		$userID = (int) $userID;
+		if ($userID <= 0 || empty(self::$passkeyLoginSuccessUserIDs[$userID])) {
+			return false;
+		}
+
+		unset(self::$passkeyLoginSuccessUserIDs[$userID]);
+		return true;
+	}
+
+	/**
+	 * Returns whether the provided credentials correspond to the current request's verified passkey login context.
+	 *
+	 * @param string $username Username supplied to the authentication pipeline.
+	 * @param string $passwd Password supplied to the authentication pipeline.
+	 * @return bool
+	 */
+	private static function isVerifiedPasskeyAuthenticationRequest($username, $passwd) {
+		return class_exists('\WordfenceLS\Controller_Passkey') && \WordfenceLS\Controller_Passkey::shared()->is_verified_authentication_request($username, $passwd);
+	}
+
+	/**
+	 * Returns whether the brute-force failure handler should skip writing its own login failure row.
+	 *
+	 * Passkey authentication failures are logged by passkey-specific hooks. During verified passkey authentication,
+	 * the internal username and password are intentionally synthetic and should not be logged as a separate username
+	 * or password failure if another authentication filter rejects the request.
+	 *
+	 * @param WP_User|WP_Error|null $authUser Authentication result.
+	 * @param string $username Username supplied to the authentication pipeline.
+	 * @param string $passwd Password supplied to the authentication pipeline.
+	 * @return bool
+	 */
+	private static function shouldSkipBruteForceFailureLog($authUser, $username, $passwd) {
+		if (!is_wp_error($authUser)) {
+			return false;
+		}
+
+		$errorCode = $authUser->get_error_code();
+		if (is_string($errorCode) && (strpos($errorCode, 'wfls_passkey_') === 0 || strpos($errorCode, 'wfls_xmlrpc_passkey_') === 0)) {
+			return true;
+		}
+
+		return self::isVerifiedPasskeyAuthenticationRequest($username, $passwd);
+	}
+
+	/**
+	 * Returns error codes used when username/password authentication is blocked because passkeys are required.
+	 *
+	 * @return string[]
+	 */
+	private static function passkeyRequiredPasswordAuthErrorCodes() {
+		return array(
+			'wfls_passkey_role_password_auth_disabled',
+			'wfls_passkey_user_password_auth_disabled',
+			'wfls_xmlrpc_passkey_role_password_auth_disabled',
+			'wfls_xmlrpc_passkey_user_password_auth_disabled',
+		);
+	}
+
+	/**
+	 * Returns whether the given error code indicates a passkey-required username/password authentication block.
+	 *
+	 * @param string $errorCode Authentication error code.
+	 * @return bool
+	 */
+	private static function isPasskeyRequiredPasswordAuthErrorCode($errorCode) {
+		return in_array($errorCode, self::passkeyRequiredPasswordAuthErrorCodes(), true);
+	}
+
+	/**
+	 * Returns the generic masked login error message.
+	 *
+	 * @param string $username Username supplied to the authentication pipeline.
+	 * @return string
+	 */
+	private static function maskedLoginErrorMessage($username) {
+		if (class_exists('\WordfenceLS\Controller_Users') && \WordfenceLS\Controller_Users::shared()->any_passkey_active()) {
+			$passkeyRecoveryURL = class_exists('\WordfenceLS\Controller_Support') ? \WordfenceLS\Controller_Support::esc_supportURL(\WordfenceLS\Controller_Support::ITEM_MODULE_LOGIN_SECURITY_PASSKEY_REQUIRED) : wfSupportController::esc_supportURL();
+			return sprintf(
+			/* translators: 1. WordPress username. 2. Password reset URL. 3. Passkey recovery help URL. */
+				wp_kses(__( '<strong>ERROR</strong>: The username or password you entered is incorrect, or the account you were trying to authenticate as requires logging in using a passkey. <a href="%2$s" title="Password Lost and Found">Lost your password</a> or <a href="%3$s" title="Passkey recovery help">need help with a lost passkey</a>?', 'wordfence' ), array('strong'=>array(), 'a'=>array('href'=>array(), 'title'=>array()))), $username, wp_lostpassword_url(), $passkeyRecoveryURL
+			);
+		}
+
+		return sprintf(
+		/* translators: 1. WordPress username. 2. Password reset URL. */
+			wp_kses(__( '<strong>ERROR</strong>: The username or password you entered is incorrect. <a href="%2$s" title="Password Lost and Found">Lost your password</a>?', 'wordfence' ), array('strong'=>array(), 'a'=>array('href'=>array(), 'title'=>array()))), $username, wp_lostpassword_url()
+		);
+	}
+
 	public static function processBruteForceAttempt($authUser, $username, $passwd) {
+		$applicationPasswordFailure = self::getLog()->getAuthenticationLog()->isApplicationPasswordFailure($authUser);
 		$IP = wfUtils::getIP();
 		$secEnabled = wfConfig::get('loginSecurityEnabled');
 		
@@ -3267,12 +3472,12 @@ END
 			return $authUser;
 		}
 		
-		$failureErrorCodes = array('invalid_username', 'invalid_email', 'incorrect_password', 'twofactor_invalid', 'authentication_failed', 'wfls_twofactor_invalid', 'wfls_twofactor_failed', 'wfls_twofactor_blocked');
-		if (is_wp_error($authUser) && in_array($authUser->get_error_code(), $failureErrorCodes)) {
+		$failureErrorCodes = array_merge(array('invalid_username', 'invalid_email', 'incorrect_password', 'twofactor_invalid', 'authentication_failed', 'wfls_twofactor_invalid', 'wfls_twofactor_failed', 'wfls_twofactor_blocked'), self::passkeyRequiredPasswordAuthErrorCodes());
+		if (!$applicationPasswordFailure && is_wp_error($authUser) && in_array($authUser->get_error_code(), $failureErrorCodes)) {
 			self::checkSecurityNetwork(); //May exit
 		}
 		
-		if($secEnabled){
+		if($secEnabled && !$applicationPasswordFailure){
 			if(is_wp_error($authUser) && ($authUser->get_error_code() == 'invalid_username' || $authUser->get_error_code() == 'invalid_email')){
 				if($blacklist = wfConfig::get('loginSec_userBlacklist')){
 					$users = explode("\n", wfUtils::cleanupOneEntryPerLine($blacklist));
@@ -3318,7 +3523,7 @@ END
 				set_transient($tKey, $tries, wfConfig::get('loginSec_countFailMins') * 60);
 			}
 		}
-		if(is_wp_error($authUser)){
+		if(!$applicationPasswordFailure && is_wp_error($authUser) && !self::shouldSkipBruteForceFailureLog($authUser, $username, $passwd)){
 			if($authUser->get_error_code() == 'invalid_username' || $authUser->get_error_code() == 'invalid_email'){
 				self::getLog()->logLogin('loginFailInvalidUsername', 1, $username);
 			} else {
@@ -3326,10 +3531,8 @@ END
 			}
 		}
 
-		if(is_wp_error($authUser) && ($authUser->get_error_code() == 'invalid_username' || $authUser->get_error_code() == 'invalid_email' || $authUser->get_error_code() == 'incorrect_password') && wfConfig::get('loginSec_maskLoginErrors')){
-			return new WP_Error( 'incorrect_password', sprintf(
-			/* translators: 1. WordPress username. 2. Password reset URL. */
-				wp_kses(__( '<strong>ERROR</strong>: The username or password you entered is incorrect. <a href="%2$s" title="Password Lost and Found">Lost your password</a>?', 'wordfence' ), array('strong'=>array(), 'a'=>array('href'=>array(), 'title'=>array()))), $username, wp_lostpassword_url() ) );
+		if(is_wp_error($authUser) && ($authUser->get_error_code() == 'invalid_username' || $authUser->get_error_code() == 'invalid_email' || $authUser->get_error_code() == 'incorrect_password' || self::isPasskeyRequiredPasswordAuthErrorCode($authUser->get_error_code())) && wfConfig::get('loginSec_maskLoginErrors')){
+			return new WP_Error('incorrect_password', self::maskedLoginErrorMessage($username));
 		}
 		
 		return $authUser;
@@ -3905,7 +4108,7 @@ END
 		}
 
 		
-		$keys = array(wfOnboardingController::TOUR_DASHBOARD, wfOnboardingController::TOUR_FIREWALL, wfOnboardingController::TOUR_SCAN, wfOnboardingController::TOUR_BLOCKING, wfOnboardingController::TOUR_LIVE_TRAFFIC, wfOnboardingController::TOUR_LOGIN_SECURITY, wfOnboardingController::TOUR_AUDIT_LOG);
+		$keys = array(wfOnboardingController::TOUR_DASHBOARD, wfOnboardingController::TOUR_FIREWALL, wfOnboardingController::TOUR_SCAN, wfOnboardingController::TOUR_BLOCKING, wfOnboardingController::TOUR_LIVE_TRAFFIC, wfOnboardingController::TOUR_AUDIT_LOG);
 		if (in_array($page, $keys)) {
 			if (wfOnboardingController::shouldShowNewTour($page)) {
 				wfConfig::set('needsNewTour_' . $page, 0);
@@ -5506,7 +5709,7 @@ HTML;
 			_e("Invalid file requested. (Relative paths not allowed)", 'wordfence');
 			exit();
 		}
-		if(preg_match('/[\'\"<>\!\{\}\(\)\&\@\%\$\*\+\[\]\?]+/', $localFile)){
+		if (strpos($localFile, "\0") !== false || preg_match('/[\'\"<>\!\{\}\(\)\&\@\%\$\*\+\[\]\?]+/', $localFile)){
 			_e("File contains illegal characters.", 'wordfence');
 			exit();
 		}
@@ -5598,7 +5801,7 @@ HTML;
 			esc_html_e("Invalid file requested. (Relative paths not allowed)", 'wordfence');
 			exit();
 		}
-		if (preg_match('/[\'\"<>\!\{\}\(\)\&\@\%\$\*\+\[\]\?]+/', $localFile)) {
+		if (strpos($localFile, "\0") !== false || preg_match('/[\'\"<>\!\{\}\(\)\&\@\%\$\*\+\[\]\?]+/', $localFile)) {
 			esc_html_e("File contains illegal characters.", 'wordfence');
 			exit();
 		}
@@ -5671,31 +5874,204 @@ HTML;
 		);
 	}
 
+	/**
+	 * Describe a throwable without exposing paths, messages, or trace arguments.
+	 *
+	 * @param Exception|Throwable $throwable Failure to describe.
+	 * @return string Bounded class and source location.
+	 */
+	private static function summarizeWafThrowable($throwable) {
+		$kind = get_class($throwable);
+		if (strpos($kind, '@anonymous') !== false || strpos($kind, "\0") !== false) {
+			$kind = 'AnonymousThrowable';
+		}
+		$kind = substr(preg_replace('/[^a-zA-Z0-9_\\\\]/', '', $kind), 0, 128);
+		$file = $throwable->getFile();
+		if (strpos($file, "eval()'d code") !== false) {
+			$file = 'evaluated-code';
+		}
+		else {
+			$file = basename(str_replace('\\', '/', $file));
+			$file = substr(preg_replace('/[^a-zA-Z0-9_.-]/', '_', $file), 0, 128);
+		}
+		return '(' . $kind . ') at ' . $file . ':' . (int) $throwable->getLine();
+	}
+
+	/**
+	 * Check for a confirmed missing plugin API key when a compiled rules include fails.
+	 *
+	 * @return bool Whether registration settings were readable and the key was empty.
+	 */
+	private static function isWafReportingApiKeyAbsent() {
+		global $wpdb;
+		// A nested site's registration cannot establish whether the parent WAF has a key.
+		if (WFWAF_SUBDIRECTORY_INSTALL) {
+			return false;
+		}
+		try {
+			if (!wfConfig::tableExists()) {
+				return false;
+			}
+			// wfConfig::get() returns the same default for a missing row and a failed query.
+			$table = wfDB::networkTable('wfConfig');
+			if ($wpdb->query("SELECT val FROM {$table} WHERE name = 'apiKey'") === false) {
+				return false;
+			}
+			$key = $wpdb->get_var();
+			return empty($key);
+		}
+		catch (Throwable $e) {
+			return false;
+		}
+	}
+
+	/**
+	 * Classify a bounded cause chain and format reportable failures using fixed reasons.
+	 *
+	 * @param Exception|Throwable $throwable Captured failure.
+	 * @param mixed $context Optional internal capture context.
+	 * @return string|null Safe diagnostic for persistence and transmission, or null for an expected failure.
+	 */
+	private static function getWafFailureReport($throwable, $context) {
+		$contexts = array(
+			'rule-evaluation' => 'rule-evaluation-failed',
+			'storage' => 'storage-unavailable',
+			'rules' => 'rules-load-failed',
+			'execution' => 'execution-failed',
+			'initialization' => 'initialization-failed'
+		);
+		if (!is_string($context) || !isset($contexts[$context])) {
+			$context = 'execution';
+		}
+		$reason = $contexts[$context];
+		$operation = null;
+		$cause = $throwable;
+		for ($depth = 0; $depth < 8; $depth++) {
+			if ($cause instanceof wfWAFStorageFileConfigException) {
+				$reason = $cause->getMessage() === 'Invalid WAF configuration container.' ? 'configuration-invalid' : 'configuration-unreadable';
+			}
+			elseif ($cause instanceof wfWAFStorageFileException) {
+				$reason = 'file-storage-failed';
+			}
+			elseif ($cause instanceof wfWAFStorageEngineMySQLiException) {
+				$reason = 'database-storage-failed';
+			}
+			elseif ($cause instanceof wfWAFBuildRulesException) {
+				if ($context === 'rules') {
+					$code = $cause->getCode();
+					if ($code === 1002 || ($code === 1001 && self::isWafReportingApiKeyAbsent())) {
+						return null;
+					}
+				}
+				$reason = 'rules-load-failed';
+			}
+			elseif ($cause instanceof Error) {
+				$reason = 'php-error';
+			}
+			if ($cause instanceof wfWAFFileReadWarning) {
+				$operations = array(
+					'fopen' => 'file-open-failed',
+					'fseek' => 'file-seek-failed',
+					'stream_get_contents' => 'file-read-failed',
+					'unserialize' => 'configuration-decode-failed',
+					'include' => 'rules-load-failed'
+				);
+				$nativeOperation = $cause->getOperation();
+				if (is_string($nativeOperation) && isset($operations[$nativeOperation])) {
+					$operation = $nativeOperation;
+					$reason = $operations[$operation];
+					if ($operation !== 'unserialize' && preg_match('/(?:Permission denied|Operation not permitted)\s*$/i', $cause->getMessage())) {
+						$reason = 'file-permission-denied';
+					}
+				}
+			}
+			$previous = $cause->getPrevious();
+			if ($previous === null || $depth === 7) {
+				break;
+			}
+			$cause = $previous;
+		}
+		if ($context === 'rule-evaluation' && ($reason === 'configuration-invalid' || $reason === 'configuration-decode-failed')) {
+			return null;
+		}
+		// Only the WAF configuration opener captures native fopen warnings.
+		if (
+			($context === 'storage' || $context === 'rule-evaluation')
+			&& $cause instanceof wfWAFFileReadWarning
+			&& $operation === 'fopen'
+			&& $reason === 'file-permission-denied'
+		) {
+			return null;
+		}
+		$report = 'WAF failure ' . self::summarizeWafThrowable($cause) . '; context=' . $context . '; reason=' . $reason;
+		if ($cause !== $throwable) {
+			$report .= '; outer=' . self::summarizeWafThrowable($throwable);
+		}
+		if ($operation !== null) {
+			$report .= '; operation=' . $operation;
+		}
+		if ($previous !== null) {
+			$report .= '; chain-truncated';
+		}
+		return substr($report, 0, 1024);
+	}
+
+	/**
+	 * Persist a sanitized WAF failure subject to reporting and deduplication controls.
+	 *
+	 * @return void
+	 */
 	public static function logWafFailure() {
 		global $wf_waf_failure, $wpdb;
-		if (!self::isWafFailureLoggingEnabled())
+		if (!self::isWafFailureLoggingEnabled()) {
 			return;
+		}
 		if (is_array($wf_waf_failure) && array_key_exists('throwable', $wf_waf_failure)) {
 			$throwable = $wf_waf_failure['throwable'];
-			if (!($throwable instanceof Throwable || $throwable instanceof Exception))
+			if (!($throwable instanceof Throwable || $throwable instanceof Exception)) {
 				return;
-			$table = wfDB::networkTable('wfWafFailures');
-			$data = [
-				'throwable' => (string) $throwable
-			];
+			}
+			$context = isset($wf_waf_failure['context']) ? $wf_waf_failure['context'] : (isset($wf_waf_failure['rule_id']) ? 'rule-evaluation' : 'execution');
+			$report = self::getWafFailureReport($throwable, $context);
+			if ($report === null) {
+				return;
+			}
+			$data = array('throwable' => $report);
 			if (array_key_exists('rule_id', $wf_waf_failure)) {
 				$ruleId = $wf_waf_failure['rule_id'];
-				if (is_int($ruleId) || $ruleId >= 0)
+				if (is_numeric($ruleId) && $ruleId >= 0) {
 					$data['rule_id'] = (int) $ruleId;
+				}
 			}
-			$wpdb->insert($table, $data);
+			$fingerprint = hash('sha256', serialize($data));
+			$recent = wfConfig::get_ser('wafRuntimeTelemetry', array());
+			if (!is_array($recent)) {
+				$recent = array();
+			}
+			if (isset($recent[$fingerprint]) && $recent[$fingerprint] > time() - 300) {
+				return;
+			}
+			if ($wpdb->insert(wfDB::networkTable('wfWafFailures'), $data) === false) {
+				throw new RuntimeException('WAF telemetry could not be saved');
+			}
+			$recent[$fingerprint] = time();
+			wfConfig::set_ser('wafRuntimeTelemetry', array_slice($recent, -24, null, true), false, wfConfig::DONT_AUTOLOAD);
+
 			self::capWafFailures();
 			self::scheduleSendAttackData();
 		}
 	}
 
 	public static function initAction(){
-		self::logWafFailure();
+		try {
+			self::logWafFailure();
+		}
+		catch (Exception $e) {
+			// Telemetry failure must not interrupt plugin startup.
+		}
+		catch (Throwable $e) {
+			// Telemetry failure must not interrupt plugin startup.
+		}
 		load_plugin_textdomain('wordfence', false, basename(WORDFENCE_PATH) . '/languages');
 
 		$firewall = new wfFirewall();
@@ -5765,6 +6141,24 @@ HTML;
 		foreach ($plugins as $plugin) {
 			if ($plugin["Name"] == "Wordfence Assistant")
 				return true;
+		}
+		return false;
+	}
+
+	public static function hasWordfenceLoginSecurity($plugins) {
+		foreach ($plugins as $slug => $plugin) {
+			if ($slug === 'wordfence-login-security' || preg_match('/^wordfence-login-security\//', $slug)) {
+				return true;
+			}
+			if (isset($plugin['slug']) && $plugin['slug'] === 'wordfence-login-security') {
+				return true;
+			}
+			if (isset($plugin['pluginFile']) && preg_match('/(?:^|[\/\\\\])wordfence-login-security[\/\\\\]/', $plugin['pluginFile'])) {
+				return true;
+			}
+			if (isset($plugin['Name']) && $plugin['Name'] === 'Wordfence Login Security') {
+				return true;
+			}
 		}
 		return false;
 	}
@@ -6023,7 +6417,7 @@ HTML;
 	}
 	
 	public static function _tagVueScriptAsModule($tag, $handle, $src) {
-		if ('wordfenceVuejs' == $handle && strpos($tag, 'module') === false) {
+		if ('wordfenceVuejs' == $handle) {
 			if (($typeIndex = strpos($tag, 'type=')) !== false) {
 				$quoteChar = substr($tag, $typeIndex + 5, 1);
 				$closingQuoteIndex = strpos($tag, $quoteChar, $typeIndex + 6);
@@ -6076,6 +6470,15 @@ HTML;
 				wfSupportController::esc_supportURL(wfSupportController::ITEM_NOTICE_WAF_INACCESSIBLE_CONFIG)
 			) . '</p></div>';
 	}
+	/**
+	 * Displays the compatibility warning for browser-based server environments.
+	 *
+	 * @return void
+	 */
+	public static function playgroundCompatibilityNotice() {
+		echo '<div id="wordfencePlaygroundCompatibilityNotice" class="notice notice-warning"><p>' . esc_html__('Wordfence is not designed to run in a web browser using an environment that simulates a web server stack. Doing this will lead to unpredictable results.', 'wordfence') . '</p></div>';
+	}
+
 	public static function wafStorageEngineFallbackNotice() {
 		echo '<div class="notice notice-warning"><p>'.__('The WAF storage engine is currently set to mysqli, but Wordfence is unable to use the database. The WAF will fall back to using local file system storage instead.', 'wordfence').'</p></div>';
 	}
@@ -6237,6 +6640,10 @@ HTML;
 		}
 
 		$warningAdded = self::isWordfenceInstallPage();
+		if (isset($_SERVER['SERVER_SOFTWARE']) && $_SERVER['SERVER_SOFTWARE'] === 'PHP.wasm') {
+			add_action(is_multisite() ? 'network_admin_notices' : 'admin_notices', 'wordfence::playgroundCompatibilityNotice');
+		}
+
 		if(get_option('wf_plugin_act_error', false)){
 			if(wfUtils::isAdminPageMU()){
 				add_action('network_admin_notices', 'wordfence::activation_warning');
@@ -6302,8 +6709,11 @@ HTML;
 			try {
 				$lastChecked = (int) wfWAF::getInstance()->getStorageEngine()->getConfig('lastRuleUpdateCheck', null, 'transient');
 				$lastUpdated = (int) wfWAF::getInstance()->getStorageEngine()->getConfig('rulesLastUpdated', null, 'transient');
-				$threshold = time() - (86400 * (wfConfig::get('isPaid') ? 2.5 : 9)); //Refresh rate + 2 days
-				if ($lastChecked > 0 && $lastUpdated > 0 && $lastChecked < $threshold) {
+				$rulesUpdateExpires = (int) wfWAF::getInstance()->getStorageEngine()->getConfig('rulesUpdateExpires', 0, 'livewaf');
+				$defaultInterval = 86400 * (wfConfig::get('isPaid') ? .5 : 7);
+				$acceptedExpiry = $rulesUpdateExpires > 0 ? min($rulesUpdateExpires, $lastChecked + (86400 * 7)) : 0;
+				$staleAfter = max($lastChecked + $defaultInterval, $acceptedExpiry) + (86400 * 2);
+				if ($lastChecked > 0 && $lastUpdated > 0 && time() > $staleAfter) {
 					$nextUpdate = PHP_INT_MAX;
 					$cron = (array) wfWAF::getInstance()->getStorageEngine()->getConfig('cron', null, 'livewaf');
 					if (is_array($cron)) {
@@ -7156,6 +7566,7 @@ SQL
 	}
 
 	public static function addDashboardWidget() {
+		wfSecurityNews::registerWidget();
 		if (wfUtils::isAdmin() && (is_network_admin() || !is_multisite()) && wfConfig::get('email_summary_dashboard_widget_enabled')) {
 			wp_enqueue_style('wordfence-activity-report-widget', wfUtils::getBaseURL() . wfUtils::versionedAsset('css/activity-report-widget.css'), '', WORDFENCE_VERSION);
 			$report_date_range = 'week';
@@ -7420,16 +7831,18 @@ SQL
 		try {
 			$event = new wfWAFCronFetchRulesEvent(time() - 2, true);
 			$event->setWaf(wfWAF::getInstance());
-			$success = $event->fire();
+			$overallSuccess = $event->fire();
+			$success = method_exists($event, 'didRulesUpdateSucceed') ? $event->didRulesUpdateSucceed() : $overallSuccess;
 			$failureReason = false;
-			if (!$success && method_exists($event, 'getResponse')) {
-				$response = $event->getResponse();
-				if ($response === false) {
+			if (!$success) {
+				$response = method_exists($event, 'getRulesResponse') ? $event->getRulesResponse() :
+					(method_exists($event, 'getResponse') ? $event->getResponse() : null);
+				if (!$response) {
 					$failureReason = wfFirewall::UPDATE_FAILURE_UNREACHABLE;
 				}
 				else {
 					$jsonData = @json_decode($response->getBody(), true);
-					if (is_array($jsonData) && isset($jsonData['errorMessage']) && strpos($jsonData['errorMessage'], 'rate limit') !== false) {
+					if (is_array($jsonData) && isset($jsonData['errorMessage']) && is_string($jsonData['errorMessage']) && strpos($jsonData['errorMessage'], 'rate limit') !== false) {
 						$failureReason = wfFirewall::UPDATE_FAILURE_RATELIMIT;
 					}
 					else if (is_array($jsonData) && isset($jsonData['data']['signature'])) {
@@ -7585,7 +7998,8 @@ SQL
 					if (($operator === 'match' || $operator === '!match') && $param !== 'ip') {
 						$value = str_replace('*', '%', $value);
 					}
-					$filters->addFilter(new wfLiveTrafficQueryFilter($query, $param, $operator, $value));
+					$group = isset($_REQUEST['group']) && is_array($_REQUEST['group']) && isset($_REQUEST['group'][$i]) ? $_REQUEST['group'][$i] : null;
+					$filters->addFilter(new wfLiveTrafficQueryFilter($query, $param, $operator, $value, $group));
 				}
 			}
 		}
@@ -8036,7 +8450,7 @@ SQL
 					FROM
 						{$table}
 					GROUP BY
-						rule_id
+						rule_id, BINARY throwable
 				) aggregate ON failures.id = aggregate.max_id
 SQL;
 		$results = $wpdb->get_results($query);
@@ -8066,21 +8480,38 @@ SQL;
 	}
 
 	/**
+	 * Read optional WAF reporting settings without requiring healthy WAF storage.
 	 *
+	 * @param string $key Setting name.
+	 * @param mixed $default Fallback from WordPress settings or an empty value.
+	 * @param string $category WAF configuration category.
+	 * @return mixed Setting or fallback when WAF storage is unavailable.
+	 */
+	private static function getWafReportingConfig($key, $default, $category = '') {
+		try {
+			return wfWAF::getInstance()->getStorageEngine()->getConfig($key, $default, $category);
+		}
+		catch (Exception $e) {
+		}
+		catch (Throwable $e) {
+		}
+		return $default;
+	}
+
+	/**
+	 * Send database-backed reports independently of WAF configuration availability.
+	 *
+	 * @return void
 	 */
 	public static function processAttackData() {
 		global $wpdb;
 		$table_wfHits = wfDB::networkTable('wfHits');
 		if (!defined('DONOTCACHEDB')) { define('DONOTCACHEDB', true); }
 		
-		$waf = wfWAF::getInstance();
-		if ($waf->getStorageEngine()->getConfig('attackDataKey', false) === false) {
-			$waf->getStorageEngine()->setConfig('attackDataKey', mt_rand(0, 0xfff));
-		}
-		
 		//Send alert email if needed
 		if (wfConfig::get('wafAlertOnAttacks')) {
-			$alertInterval = wfConfig::get('wafAlertInterval', 0);
+			$alertInterval = wfConfig::get('wafAlertInterval', wfConfig::DEFAULT_WAF_ALERT_INTERVAL);
+			$alertInterval = wfConfig::isPositiveInteger($alertInterval) && (int) $alertInterval >= wfConfig::MIN_WAF_ALERT_INTERVAL ? (int) $alertInterval : wfConfig::DEFAULT_WAF_ALERT_INTERVAL;
 			$cutoffTime = max(time() - $alertInterval, wfConfig::get('wafAlertLastSendTime'));
 			$wafAlertWhitelist = wfConfig::get('wafAlertWhitelist', '');
 			$wafAlertWhitelist = preg_split("/[,\r\n]+/", $wafAlertWhitelist);
@@ -8118,10 +8549,8 @@ SQL;
 			$attackData = $wpdb->get_results($attackDataQuery);
 			$attackCount = $wpdb->get_var($attackDataCountQuery);
 			unset( $attackDataQuery, $attackDataCountQuery );
-			$threshold = (int) wfConfig::get('wafAlertThreshold');
-			if ($threshold < 1) {
-				$threshold = 100;
-			}
+			$threshold = wfConfig::get('wafAlertThreshold', wfConfig::DEFAULT_WAF_ALERT_THRESHOLD);
+			$threshold = wfConfig::isPositiveInteger($threshold) ? (int) $threshold : wfConfig::DEFAULT_WAF_ALERT_THRESHOLD;
 			if ($attackCount >= $threshold) {
 				$durationMessage = wfUtils::makeDuration($alertInterval);
 				$message = sprintf(
@@ -8133,6 +8562,8 @@ SQL;
 				$message .= "\n\n";
 				$message .= __('Wordfence is blocking these attacks, and we\'re sending this notice to make you aware that there is a higher volume of the attacks than usual. Additionally, the Wordfence Real-Time IP Blocklist can block known attackers\' IP addresses automatically for Premium users, including any probing requests that may not be malicious on their own. All Wordfence users can also opt to block the attacking IPs manually if desired. As always, be sure to watch your scan results and keep your plugins, themes and WordPress core version updated.', 'wordfence');
 				$message .= "\n\n";
+				$message .= __('Learn more about Wordfence settings here:', 'wordfence');
+				$message .= "\nhttps://www.wordfence.com/help/basic-plugin-settings/\n\n";
 				$message .= __('Below is a sample of these recent attacks:', 'wordfence');
 				$attackTable = array();
 				$dateMax = $ipMax = $countryMax = 0;
@@ -8206,10 +8637,31 @@ SQL;
 		}
 
 		if (wfConfig::get('other_WFNet', true)) {
-			$response = wp_remote_get(sprintf(WFWAF_API_URL_SEC . "waf-rules/%d.txt", $waf->getStorageEngine()->getConfig('attackDataKey')), array('headers' => array('Referer' => false)));
+			$attackDataKey = self::getWafReportingConfig('attackDataKey', wfConfig::get('attackDataKey', false));
+			if ($attackDataKey === false) {
+				$attackDataKey = mt_rand(0, 0xfff);
+				wfConfig::set('attackDataKey', $attackDataKey, wfConfig::DONT_AUTOLOAD);
+				try {
+					wfWAF::getInstance()->getStorageEngine()->setConfig('attackDataKey', $attackDataKey);
+				}
+				catch (Exception $e) {
+				}
+				catch (Throwable $e) {
+				}
+			}
+			$response = wp_remote_get(sprintf(WFWAF_API_URL_SEC . "waf-rules/%d.txt", $attackDataKey), array('headers' => array('Referer' => false)));
 			if (!is_wp_error($response)) {
 				$okToSendBody = wp_remote_retrieve_body($response);
 				if ($okToSendBody === 'ok') {
+					$apiKey = self::getWafReportingConfig('apiKey', wfConfig::get('apiKey'), 'synced');
+					$installType = 'unknown';
+					try {
+						$installType = wfUtils::wafInstallationType();
+					}
+					catch (Exception $e) {
+					}
+					catch (Throwable $e) {
+					}
 					//Send attack data
 					$limit = 500;
 					$lastSendTime = wfConfig::get('lastAttackDataSendTime');
@@ -8286,10 +8738,9 @@ SQL;
 							
 							$homeurl = wfUtils::wpHomeURL();
 							$siteurl = wfUtils::wpSiteURL();
-							$installType = wfUtils::wafInstallationType();
 							$response = wp_remote_post(WFWAF_API_URL_SEC . "?" . http_build_query(array(
 									'action' => 'send_waf_attack_data',
-									'k'      => $waf->getStorageEngine()->getConfig('apiKey', null, 'synced'),
+									'k'      => $apiKey,
 									's'      => $siteurl,
 									'h'		 => $homeurl,
 									't'		 => microtime(true),
@@ -8337,12 +8788,15 @@ SQL;
 					
 					//Send false positives and WAF failures
 					$lastSendTime = wfConfig::get('lastFalsePositiveSendTime');
-					$whitelistedURLParams = wfWAF::getInstance()->getStorageEngine()->getConfig('whitelistedURLParams', array(), 'livewaf');
+					$whitelistedURLParams = self::getWafReportingConfig('whitelistedURLParams', array(), 'livewaf');
 					if (is_object($whitelistedURLParams)) {
 						$whitelistedURLParams = (array) $whitelistedURLParams;
 					}
+					elseif (!is_array($whitelistedURLParams)) {
+						$whitelistedURLParams = array();
+					}
 					$wafFailures = self::loadWafFailures($purgeWafFailures); /* @var callable $purgeWafFailures */
-					if (is_array($whitelistedURLParams) && count($whitelistedURLParams) || !empty($wafFailures)) {
+					if (!empty($whitelistedURLParams) || !empty($wafFailures)) {
 						$falsePositives = array();
 						$mostRecentWhitelisting = $lastSendTime;
 						$addedNeedsEvent = array();
@@ -8429,10 +8883,10 @@ SQL;
 						if (count($data)) {
 							$homeurl = wfUtils::wpHomeURL();
 							$siteurl = wfUtils::wpSiteURL();
-							$installType = wfUtils::wafInstallationType();
 							$response = wp_remote_post(WFWAF_API_URL_SEC . "?" . http_build_query(array(
 									'action' => 'send_waf_false_positives',
-									'k'      => $waf->getStorageEngine()->getConfig('apiKey', null, 'synced'),
+									'wf'     => defined('WORDFENCE_VERSION') && is_string(WORDFENCE_VERSION) ? WORDFENCE_VERSION : null,
+									'k'      => $apiKey,
 									's'      => $siteurl,
 									'h'		 => $homeurl,
 									't'		 => microtime(true),
@@ -8475,9 +8929,49 @@ SQL;
 		self::trimWfHits();
 	}
 
+	/**
+	 * End dedicated sync callbacks even when scheduling hints defer processing.
+	 *
+	 * @return void
+	 */
+	public static function syncAttackDataCallback() {
+		if (get_site_option('wordfence_syncingAttackData') <= time() - 60 && get_site_option('wordfence_lastSyncAttackData', 0) < time() - 8) {
+			self::syncAttackData(false);
+		}
+		exit;
+	}
+
+	/**
+	 * Synchronize attack data while holding a database-backed soft lease.
+	 *
+	 * @param bool $exit Whether to terminate the request after attempting synchronization.
+	 *
+	 * @return void
+	 */
 	public static function syncAttackData($exit = true) {
-		global $wpdb;
 		if (!defined('DONOTCACHEDB')) { define('DONOTCACHEDB', true); }
+		$lockToken = wfUtils::bigRandomHex();
+		if (wfConfig::createLock('attackDataSync', 60, $lockToken)) {
+			try {
+				update_site_option('wordfence_syncingAttackData', time());
+				self::syncAttackDataRecords();
+			}
+			finally {
+				wfConfig::releaseLock('attackDataSync', $lockToken);
+			}
+		}
+		if ($exit) {
+			exit;
+		}
+	}
+
+	/**
+	 * Process and truncate attack data using the existing reporting behavior.
+	 *
+	 * @return void
+	 */
+	private static function syncAttackDataRecords() {
+		global $wpdb;
 		$log = self::getLog();
 		$waf = wfWAF::getInstance();
 		$table_wfHits = wfDB::networkTable('wfHits');
@@ -8715,9 +9209,6 @@ SQL;
 		update_site_option('wordfence_syncingAttackData', 0);
 		update_site_option('wordfence_syncAttackDataAttempts', 0);
 		update_site_option('wordfence_lastSyncAttackData', time());
-		if ($exit) {
-			exit;
-		}
 	}
 
 	public static function addSyncAttackDataAjax() {
@@ -8768,7 +9259,7 @@ SQL;
 	}
 
 	public static function alertRateLimitNotice() {
-		echo '<div class="notice notice-warning"><p>' . esc_html(sprintf(/* translators: %d maximum alerts per hour */__("The rate limit for alert emails of %d alert(s) per hour from Wordfence has been reached. No alerts will be sent for the remainer of the hour.", "wordfence"), self::getAlertRateLimit())) . '</p></div>';
+		echo '<div class="notice notice-warning"><p>' . esc_html(sprintf(/* translators: %d maximum alerts per hour */__("The rate limit for alert emails of %d alert(s) per hour from Wordfence has been reached. No alerts will be sent for the remainder of the hour.", "wordfence"), self::getAlertRateLimit())) . '</p></div>';
 	}
 
 	public static function wafAutoPrependNotice() {
@@ -8782,7 +9273,7 @@ SQL;
 		echo '<div class="update-nag" id="wf-extended-protection-notice">' . $message . ' &nbsp;<a class="wf-btn wf-btn-default wf-btn-sm" href="' . esc_url($url) . '">' . __('Click here to configure', 'wordfence') . '</a>
 		<a class="wf-btn wf-btn-default wf-btn-sm wf-dismiss-link" href="#"  onclick="wordfenceExt.setOption(\'dismissAutoPrependNotice\', 1); jQuery(\'#wf-extended-protection-notice\').fadeOut(); return false;" role="button">' . __('Dismiss', 'wordfence') . '</a>
 		<br>
-		<em style="font-size: 85%;">' . wp_kses(sprintf(/* translators: Support URL. */ __('If you cannot complete the setup process, <a target="_blank" rel="noopener noreferrer" href="%s">click here for help<span class="screen-reader-text"> (opens in new tab)</span></a>.', 'wordfence'), wfSupportController::esc_supportURL(wfSupportController::ITEM_FIREWALL_WAF_INSTALL_MANUALLY)), array('a' => array('href' => array(), 'target' => array(), 'rel' => array()), 'span' => array('class' => array()))) . '</em>
+		<em style="font-size: 85%;"><a target="_blank" rel="noopener noreferrer" href="' . wfSupportController::esc_supportURL(wfSupportController::ITEM_FIREWALL_WAF_INSTALL_MANUALLY) . '">' . esc_html__('Get help completing the setup process.', 'wordfence') . '<span class="screen-reader-text"> (' . esc_html__('opens in new tab', 'wordfence') . ')</span></a></em>
 		</div>';
 	}
 

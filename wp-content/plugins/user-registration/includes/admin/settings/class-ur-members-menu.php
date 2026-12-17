@@ -388,11 +388,17 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 					return;
 				}
 
-				check_admin_referer( 'bulk-users' );
+				$action = sanitize_text_field( wp_unslash( $_REQUEST['action'] ) );
+
+				// edit/view only render the member for display (no state change), so they are not
+				// nonce-gated — lets the payment-success admin email "Click Here" deep link work.
+				// State-changing actions below stay nonce-protected.
+				if ( ! in_array( $action, array( 'edit', 'view' ), true ) ) {
+					check_admin_referer( 'bulk-users' );
+				}
 
 				if ( current_user_can( 'edit_users' ) ) {
 
-					$action  = sanitize_text_field( wp_unslash( $_REQUEST['action'] ) );
 					$userids = array();
 
 					if ( ! empty( $_REQUEST['users'] ) ) {
@@ -416,20 +422,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 
 							$userids = array_diff( $userids, array( get_current_user_id() ) );
 
-							/**
-							 * Check whether the user to be deleted has additional content in the site.
-							 *
-							 * @since 4.1
-							 */
-							$users_have_content = (bool) apply_filters( 'user_registration_users_have_additional_content', false, $userids );
-
-							if ( $userids && ! $users_have_content ) {
-								if ( $wpdb->get_var( "SELECT ID FROM {$wpdb->posts} WHERE post_author IN( " . implode( ',', $userids ) . ' ) LIMIT 1' ) ) {
-									$users_have_content = true;
-								} elseif ( $wpdb->get_var( "SELECT link_id FROM {$wpdb->links} WHERE link_owner IN( " . implode( ',', $userids ) . ' ) LIMIT 1' ) ) {
-									$users_have_content = true;
-								}
-							}
+							$users_have_content = UR_Admin_User_Manager::users_have_content( $userids );
 
 							if ( $users_have_content ) {
 								$redirect_url = add_query_arg(
@@ -449,16 +442,17 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 							$delete_count = 0;
 
 							foreach ( $userids as $id ) {
-								if ( ! current_user_can( 'delete_user', $id ) ) {
-									$user = get_userdata( $id );
-
-									$this->errors[] = new WP_Error( 'edit_users', __( "Sorry, you are not allowed to delete the user $user->user_login.", 'user-registration' ) );
+								try {
+									$deleted = ( new UR_Admin_User_Manager( $id ) )->delete();
+								} catch ( Exception $e ) {
+									$this->errors[] = new WP_Error( 'edit_users', $e->getMessage() );
 									continue;
 								}
 
-								// remove user profile picture and profile picture related information.
-								do_action( 'ur_remove_profile_pictures_and_metadata', $id );
-								wp_delete_user( $id );
+								if ( is_wp_error( $deleted ) ) {
+									$this->errors[] = $deleted;
+									continue;
+								}
 
 								++$delete_count;
 							}
@@ -526,7 +520,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 							}
 
 							$editable_roles = get_editable_roles();
-							$role           = $_REQUEST['new_role'];
+							$role           = isset( $_REQUEST['new_role'] ) ? sanitize_key( $_REQUEST['new_role'] ) : '';
 
 							if ( ! $role || empty( $editable_roles[ $role ] ) ) {
 								$this->errors[] = new WP_Error( 'edit_users', __( 'Sorry, you are not allowed to give users that role.', 'user-registration' ) );
@@ -541,14 +535,21 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 								$user = get_userdata( $id );
 
 								if ( ! current_user_can( 'promote_user', $id ) ) {
-									$this->errors[] = new WP_Error( 'edit_users', "Sorry, you are not allowed to change role for user {$user->user_login}." );
+									$this->errors[] = new WP_Error(
+										'edit_users',
+										sprintf(
+										/* translators: %s: Username */
+											esc_html__( 'Sorry, you are not allowed to change role for user %s.', 'user-registration' ),
+											esc_html( $user->user_login )
+										)
+									);
 								}
 
 								// If the user doesn't already belong to the blog, bail.
 								if ( is_multisite() && ! is_user_member_of_blog( $id ) ) {
 									wp_die(
-										'<h1>' . __( 'Something went wrong.' ) . '</h1>' .
-											'<p>' . __( 'One of the selected users is not a member of this site.' ) . '</p>',
+										'<h1>' . __( 'Something went wrong.', 'user-registration' ) . '</h1>' .
+											'<p>' . __( 'One of the selected users is not a member of this site.', 'user-registration' ) . '</p>',
 										403
 									);
 								}
@@ -590,18 +591,8 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 							foreach ( $userids as $user_id ) {
 								try {
 									$user_manager = new UR_Admin_User_Manager( $user_id );
-									$form_id      = ur_get_form_id_by_userid( $user_id );
-									$login_option = ur_get_single_post_meta( $form_id, 'user_registration_form_setting_login_options', get_option( 'user_registration_general_setting_login_options', 'default' ) );
 
-									$user_manager->approve();
-
-									if ( 'email_confirmation' === $login_option || 'admin_approval_after_email_confirmation' === $login_option ) {
-										update_user_meta( $user_id, 'ur_confirm_email', '1' );
-										delete_user_meta( $user_id, 'ur_confirm_email_token' );
-										if ( 'admin_approval_after_email_confirmation' === $login_option ) {
-											update_user_meta( $user_id, 'ur_admin_approval_after_email_confirmation', 'true' );
-										}
-									}
+									$user_manager->set_approval( true );
 
 									++$approval_count;
 								} catch ( Exception $e ) {
@@ -729,22 +720,12 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 							foreach ( $userids as $user_id ) {
 								try {
 									$user_manager = new UR_Admin_User_Manager( $user_id );
-									$form_id      = ur_get_form_id_by_userid( $user_id );
-									$login_option = ur_get_single_post_meta( $form_id, 'user_registration_form_setting_login_options', get_option( 'user_registration_general_setting_login_options', 'default' ) );
 
 									if ( current_user_can( 'manage_options' ) && $user_id === get_current_user_id() ) {
 										$this->errors[] = new WP_Error( 'edit_users', __( 'Sorry, Admin cannot deny themselves.', 'user_registration' ) );
 										continue;
 									}
-									$user_manager->deny();
-
-									if ( 'email_confirmation' === $login_option || 'admin_approval_after_email_confirmation' === $login_option ) {
-										update_user_meta( $user_id, 'ur_confirm_email', '0' );
-										delete_user_meta( $user_id, 'ur_confirm_email_token' );
-										if ( 'admin_approval_after_email_confirmation' === $login_option ) {
-											update_user_meta( $user_id, 'ur_admin_approval_after_email_confirmation', 'denied' );
-										}
-									}
+									$user_manager->set_approval( false );
 
 									++$denial_count;
 								} catch ( Exception $e ) {
@@ -908,7 +889,22 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * @since 4.1
 		 */
 		public function get_column_headers() {
-			if ( ur_check_module_activation( 'membership' ) ) {
+			$membership_repository = new MembershipRepository();
+			$membership_plans      = $membership_repository->get_all_membership();
+
+			if ( ( get_option( 'urm_onboarding_membership_type', 'normal' ) === 'normal' || get_option( 'user_registration_onboarding_skipped', false ) ) && empty( $membership_plans ) ) {
+				$column_headers = apply_filters(
+					'user_registration_users_table_column_headers',
+					array(
+						'cb'              => '<input type="checkbox" />',
+						'username'        => __( 'Username', 'user-registration' ),
+						'email'           => __( 'Email', 'user-registration' ),
+						'role'            => __( 'Role', 'user-registration' ),
+						'user_status'     => __( 'User Status', 'user-registration' ),
+						'user_registered' => __( 'Registered On', 'user-registration' ),
+					)
+				);
+			} else {
 				$headers = array(
 					'cb'                  => '<input type="checkbox" />',
 					'username'            => __( 'Username', 'user-registration' ),
@@ -924,18 +920,6 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 				$column_headers             = apply_filters(
 					'user_registration_users_table_column_headers',
 					$headers
-				);
-			} else {
-				$column_headers = apply_filters(
-					'user_registration_users_table_column_headers',
-					array(
-						'cb'              => '<input type="checkbox" />',
-						'username'        => __( 'Username', 'user-registration' ),
-						'email'           => __( 'Email', 'user-registration' ),
-						'role'            => __( 'Role', 'user-registration' ),
-						'user_status'     => __( 'User Status', 'user-registration' ),
-						'user_registered' => __( 'Registered On', 'user-registration' ),
-					)
 				);
 			}
 
@@ -1048,8 +1032,21 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 		 * @since 4.1
 		 */
 		public function render_members_view_page() {
-			$user_id = sanitize_text_field( wp_unslash( $_REQUEST['user_id'] ) );
-			$user    = get_userdata( $user_id );
+			// Read-only member view: protect by capability, not a nonce, so the payment-success
+			// admin email "Click Here" deep link works (a background email can't carry a valid
+			// nonce). A valid nonce still passes.
+			$has_valid_nonce = isset( $_REQUEST['_wpnonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_REQUEST['_wpnonce'] ) ), 'bulk-users' );
+			if ( ! $has_valid_nonce && ! current_user_can( 'list_users' ) && ! current_user_can( 'manage_user_registration' ) ) {
+				wp_die( esc_html__( 'Security check failed.', 'user-registration' ) );
+			}
+
+			$user_id = isset( $_REQUEST['user_id'] ) ? absint( $_REQUEST['user_id'] ) : 0;
+
+			if ( empty( $user_id ) ) {
+				return;
+			}
+
+			$user = get_userdata( $user_id );
 
 			if ( ! $user ) {
 				$redirect = admin_url( 'admin.php?page=user-registration-users' );
@@ -1151,11 +1148,25 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 				$display_name = $user->user_login;
 			}
 
+			$allowed_avatar_html = array(
+				'img' => array(
+					'src'      => true,
+					'srcset'   => true,
+					'alt'      => true,
+					'width'    => true,
+					'height'   => true,
+					'class'    => true,
+					'id'       => true,
+					'loading'  => true,
+					'decoding' => true,
+				),
+			);
+
 			?>
 			<div class="sidebar-box">
 				<div class="user-profile">
 					<div class="user-avatar">
-						<?php echo $avatar; ?>
+						<?php echo wp_kses( $avatar, $allowed_avatar_html ); ?>
 					</div>
 					<div class="user-login">
 						<p  class="user-display-name"><?php echo esc_html( $display_name ); ?> </p>
@@ -1191,7 +1202,11 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 					admin_url( 'admin.php?page=user-registration-users&view_user&action=edit' ),
 				);
 				$active_class = '';
-				if ( isset( $_GET['action'] ) && 'edit' == $_GET['action'] ) {
+
+				// phpcs:disable WordPress.Security.NonceVerification.Recommended
+				$action = isset( $_REQUEST['action'] ) ? sanitize_key( wp_unslash( $_REQUEST['action'] ) ) : '';
+
+				if ( 'edit' === $action ) {
 					$active_class = 'active';
 				}
 				// $actions['edit'] = sprintf(
@@ -1234,7 +1249,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 
 					$actions['approve'] = sprintf(
 						'<a href="%s">%s <p>%s</p></a>',
-						$approve_link,
+						esc_url( $approve_link ),
 						'<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
 							<path fill="#000" fill-rule="evenodd" d="M8.5 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm-5 3a5 5 0 1 1 10 0 5 5 0 0 1-10 0Zm-2.036 8.464A5 5 0 0 1 5 14h7a5 5 0 0 1 5 5v2a1 1 0 1 1-2 0v-2a3 3 0 0 0-3-3H5a3 3 0 0 0-3 3v2a1 1 0 1 1-2 0v-2a5 5 0 0 1 1.464-3.536Zm22.243-5.757a1 1 0 0 0-1.414-1.414L19 11.586l-1.293-1.293a1 1 0 1 0-1.414 1.414l2 2a1 1 0 0 0 1.414 0l4-4Z" clip-rule="evenodd"/>
 						</svg>',
@@ -1246,7 +1261,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 
 					$actions['deny'] = sprintf(
 						'<a href="%s" class="urm-deny">%s <span>%s</span></a>',
-						$deny_link,
+						esc_url( $deny_link ),
 						'<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
 							<path fill="#F25656" fill-rule="evenodd" d="M6 7a3 3 0 1 1 6 0 3 3 0 0 1-6 0Zm3-5a5 5 0 1 0 0 10A5 5 0 0 0 9 2ZM6 14a5 5 0 0 0-5 5v2a1 1 0 1 0 2 0v-2a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v2a1 1 0 1 0 2 0v-2a5 5 0 0 0-5-5H6Zm10.293-6.707a1 1 0 0 1 1.414 0L19.5 9.086l1.793-1.793a1 1 0 1 1 1.414 1.414L20.914 10.5l1.793 1.793a1 1 0 0 1-1.414 1.414L19.5 11.914l-1.793 1.793a1 1 0 0 1-1.414-1.414l1.793-1.793-1.793-1.793a1 1 0 0 1 0-1.414Z" clip-rule="evenodd"/>
 						</svg>',
@@ -1266,7 +1281,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 
 				$actions['request_password_reset'] = sprintf(
 					'<a href="%s" rel="noreferrer noopener" target="_blank">%s <p>%s</p></a>',
-					$password_reset_link,
+					esc_url( $password_reset_link ),
 					'<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
 						<path fill="#000" fill-rule="evenodd" d="M12 2h-.004a10.75 10.75 0 0 0-7.431 3.021l-.012.012L4 5.586V3a1 1 0 1 0-2 0v5a.997.997 0 0 0 1 1h5a1 1 0 0 0 0-2H5.414l.547-.547A8.75 8.75 0 0 1 12.001 4 8 8 0 1 1 4 12a1 1 0 1 0-2 0A10 10 0 1 0 12 2Z" clip-rule="evenodd"/>
 					</svg>',
@@ -1291,7 +1306,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 					);
 					$actions['disable_user'] = sprintf(
 						'<a href="%s" >%s <p>%s</p></a>',
-						$enable_link,
+						esc_url( $enable_link ),
 						'<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
 						<path fill="#000" fill-rule="evenodd" d="M12 2h-.004a10.75 10.75 0 0 0-7.431 3.021l-.012.012L4 5.586V3a1 1 0 1 0-2 0v5a.997.997 0 0 0 1 1h5a1 1 0 0 0 0-2H5.414l.547-.547A8.75 8.75 0 0 1 12.001 4 8 8 0 1 1 4 12a1 1 0 1 0-2 0A10 10 0 1 0 12 2Z" clip-rule="evenodd"/>
 					</svg>
@@ -1353,8 +1368,8 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 				);
 
 				$actions['delete'] = sprintf(
-					'<a class="urm-deny" href="%s" rel="noreferrer noopener" target="_blank" data-wp-delete-url="%s">%s<span>%s</span></a>',
-					$delete_link,
+					'<a class="urm-deny" href="%s" data-wp-delete-url="%s">%s<span>%s</span></a>',
+					esc_url( $delete_link ),
 					esc_url_raw( $wp_delete_url ),
 					'<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 18 18" fill="none">
 						<g clip-path="url(#clip0_3735_144)">
@@ -1372,13 +1387,56 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 
 			$actions = apply_filters( 'user_registration_pro_user_actions', $actions, $user_id );
 
+			$post_allowed                            = wp_kses_allowed_html( 'post' );
+			$post_allowed['a']['data-wp-delete-url'] = true;
+			$post_allowed['div']['data-nonce']       = true;
+
+			$allowed = array_merge(
+				$post_allowed,
+				array(
+					'svg'      => array(
+						'class'           => true,
+						'aria-hidden'     => true,
+						'aria-labelledby' => true,
+						'role'            => true,
+						'xmlns'           => true,
+						'width'           => true,
+						'height'          => true,
+						'viewbox'         => true, // <= Must be lower case!
+						'fill'            => true,
+					),
+					'g'        => array(
+						'fill'      => true,
+						'clip-path' => true,
+					),
+					'path'     => array(
+						'd'               => true,
+						'fill'            => true,
+						'fill-rule'       => true,
+						'clip-rule'       => true,
+						'stroke'          => true,
+						'stroke-width'    => true,
+						'stroke-linecap'  => true,
+						'stroke-linejoin' => true,
+					),
+					'title'    => array( 'title' => true ),
+					'defs'     => array(),
+					'clippath' => array( 'id' => true ),
+					'rect'     => array(
+						'width'  => true,
+						'height' => true,
+						'fill'   => true,
+					),
+				)
+			);
+
 			if ( ! empty( $actions ) ) {
 				?>
 				<div class="sidebar-box" id="user-registration-user-view-user-actions">
 					<ul>
 						<?php
 						foreach ( $actions as $key => $action_link ) {
-							echo '<li id="user-registration-user-action-' . $key . '">' . $action_link . '</li>';
+							echo '<li id="user-registration-user-action-' . esc_attr( $key ) . '">' . wp_kses( $action_link, $allowed ) . '</li>';
 						}
 						?>
 					</ul>
@@ -1426,7 +1484,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 					'value' => $user_id,
 				),
 				'user_role'       => array(
-					'value' => esc_html( ucfirst( implode( ' ', $user->roles ) ) ),
+					'value' => esc_html( implode( ', ', array_map( 'ucfirst', (array) $user->roles ) ) ),
 				),
 				'user_status'     => array(
 					'value' => $status,
@@ -1611,13 +1669,13 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 														$value = implode( ',', $values );
 													}
 												} elseif ( 'country' === $field_key ) {
-													$value         = get_user_meta( $user->ID, 'user_registration_' . $field_name, true );
+													$value  = get_user_meta( $user->ID, 'user_registration_' . $field_name, true );
 													$isJson = preg_match( '/^\{.*\}$/s', $value ) ? true : false;
 													if ( $isJson ) {
 														$country_data = json_decode( $value, true );
 														$country_code = isset( $country_data['country'] ) ? $country_data['country'] : '';
 														$state_code   = isset( $country_data['state'] ) ? $country_data['state'] : '';
-														$value = ur_format_country_field_data( $country_code, $state_code );
+														$value        = ur_format_country_field_data( $country_code, $state_code );
 													} else {
 														$country_class = ur_load_form_field_class( $field_key );
 														$countries     = $country_class::get_instance()->get_country();
@@ -1808,7 +1866,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 										?>
 										<div class="ur-form-row edit-user-save-btn-container">
 											<button class="button btn-primary save_user_details"
-												type="button"><?php echo __( 'Save Changes' ); ?>
+												type="button"><?php echo __( 'Save Changes', 'user-registration' ); ?>
 												<span></span>
 											</button>
 										</div>
@@ -1900,9 +1958,11 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 				$meta_value = get_user_meta( $user_id, 'ur_payment_invoices', true );
 
 				if ( 'membership' !== $user_source && ! empty( $meta_value ) && is_array( $meta_value ) ) {
-					foreach ( $meta_value as $values ) {
+					// The View link needs each invoice's position in the stored list, so the keys are kept.
+					foreach ( ur_get_valid_payment_invoices( $meta_value, true ) as $invoice_index => $values ) {
 						$total_items[] = array(
 							'user_id'        => $user_id,
+							'invoice_index'  => $invoice_index,
 							'transaction_id' => $values['invoice_no'] ?? '',
 							'post_title'     => $values['invoice_plan'] ?? '',
 							'status'         => get_user_meta( $user_id, 'ur_payment_status', true ),
@@ -1949,7 +2009,21 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 									$currency   = isset( $payment['currency'] ) && '' !== $payment['currency'] ? $payment['currency'] : 'USD';
 
 									$symbol = $currencies[ $currency ]['symbol'];
-									$amount = ( ! empty( $currencies[ $currency ]['symbol_pos'] ) && 'left' === $currencies[ $currency ]['symbol_pos'] ) ? $symbol . number_format( $amount, 2 ) : number_format( $amount, 2 ) . $symbol;
+									$amount = ( ! empty( $currencies[ $currency ]['symbol_pos'] ) && 'left' === $currencies[ $currency ]['symbol_pos'] ) ? $symbol . number_format( (float) $amount, 2 ) : number_format( (float) $amount, 2 ) . $symbol;
+
+									// Form payments have no order row — payment history edit expects user_id + type=form.
+									$order_id  = absint( $payment['order_id'] ?? $payment['ID'] ?? $payment['id'] ?? 0 );
+									$edit_id   = $order_id ? $order_id : absint( $payment['user_id'] ?? $user_id );
+									$edit_type = $order_id ? 'order' : 'form';
+									$edit_args = array(
+										'page'   => 'member-payment-history',
+										'action' => 'edit',
+										'id'     => $edit_id,
+										'type'   => $edit_type,
+									);
+									if ( ! $order_id && isset( $payment['invoice_index'] ) ) {
+										$edit_args['invoice'] = absint( $payment['invoice_index'] );
+									}
 
 									?>
 									<tr>
@@ -1958,7 +2032,7 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 										<td><?php echo esc_html( $payment['payment_method'] ); ?></td>
 										<td class="status-<?php echo esc_attr( $payment['status'] ); ?>"><?php echo esc_html( ucfirst( $payment['status'] ) ); ?></td>
 										<td><?php echo ! empty( $payment['created_at'] ) ? esc_html( date_i18n( 'Y-m-d', strtotime( $payment['created_at'] ) ) ) : __( 'N/A', 'user-registration' ); ?></td>
-										<td><a href="<?php echo esc_url( admin_url( 'admin.php?page=member-payment-history&action=edit&id=' . ( $payment['ID'] ?? 0 ) ) ); ?>"><?php esc_html_e( 'View', 'user-registration' ); ?></a></td>
+										<td><a href="<?php echo esc_url( add_query_arg( $edit_args, admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'View', 'user-registration' ); ?></a></td>
 									</tr>
 									<?php
 								}
@@ -1979,9 +2053,20 @@ if ( ! class_exists( 'User_Registration_Members_Menu' ) ) {
 			}
 
 			if ( 'error' === $this->notice_data['type'] ) {
-				echo '<div class="notice ur-toaster ur-users-notice notice-error is-dismissible"><p>' . esc_html( $this->notice_data['error']->get_error_message() ) . '</p></div>';
+				$error = $this->notice_data['error'];
 
+				if ( ! is_wp_error( $error ) ) {
+					$this->notice_data = array();
+					return;
+				}
+
+				$message = $error->get_error_message();
+
+				echo '<div class="notice ur-toaster ur-users-notice notice-error is-dismissible"><p>'
+					. esc_html( $message )
+					. '</p></div>';
 			}
+
 			$this->notice_data = array();
 		}
 	}

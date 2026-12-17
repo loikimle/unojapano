@@ -130,6 +130,16 @@ if ( ! class_exists( 'UR_Settings_Registration_Login' ) ) {
 									'css'      => 'min-width: 350px; min-height: 100px;',
 									'default'  => __( 'User registered. Wait until admin approves your registration.', 'user-registration' ),
 								),
+
+								array(
+									'title'    => __( 'Membership Registration', 'user-registration' ),
+									'desc'     => __( 'Enter the text message that appears after successful membership registration.', 'user-registration' ),
+									'id'       => 'user_registration_successful_membership_creation_message',
+									'type'     => 'textarea',
+									'desc_tip' => true,
+									'css'      => 'min-width: 350px; min-height: 100px;',
+									'default'  => __( 'New member has been successfully created.', 'user-registration' ),
+								),
 							),
 						),
 						'frontend_error_message_messages_settings' => array(
@@ -264,8 +274,8 @@ if ( ! class_exists( 'UR_Settings_Registration_Login' ) ) {
 					'show_logo'   => false,
 					'settings'    => array(
 						array(
-							'title'    => __( 'Force Captcha', 'user-registration' ),
-							'desc'     => __( 'Overrides other captchas and enforces URM Captcha on all forms for consistent spam protection.', 'user-registration' ),
+							'title'    => __( 'Prevent Captcha Conflicts', 'user-registration' ),
+							'desc'     => __( "When enabled, removes other plugins' captcha scripts (e.g. WPForms, Contact Form 7) site-wide to prevent duplicate or broken captcha widgets. It does not add or enable a captcha on your own forms - set that up separately for each form.", 'user-registration' ),
 							'id'       => 'urm_enable_no_conflict',
 							'default'  => false,
 							'type'     => 'toggle',

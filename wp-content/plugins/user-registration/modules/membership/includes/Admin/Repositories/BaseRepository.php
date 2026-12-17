@@ -2,6 +2,8 @@
 
 namespace WPEverest\URMembership\Admin\Repositories;
 
+use WPEverest\URMembership\TableList;
+
 class BaseRepository implements \WPEverest\URMembership\Admin\Interfaces\BaseInterface {
 	protected $table;
 
@@ -61,11 +63,18 @@ class BaseRepository implements \WPEverest\URMembership\Admin\Interfaces\BaseInt
 	 * @return bool|int|mixed|\mysqli_result|null
 	 */
 	public function update( $id, $data ) {
-		return $this->wpdb()->update(
+		$result = $this->wpdb()->update(
 			$this->table,
 			$data,
 			array( 'ID' => $id )
 		);
+
+		// Every order status change lands here, so a coupon use claimed at checkout is settled in one place.
+		if ( false !== $result && isset( $data['status'] ) && TableList::orders_table() === $this->table ) {
+			( new OrdersRepository() )->settle_coupon_claim( $id, $data['status'] );
+		}
+
+		return $result;
 	}
 
 	/**
@@ -76,8 +85,14 @@ class BaseRepository implements \WPEverest\URMembership\Admin\Interfaces\BaseInt
 	 * @return bool|int|\mysqli_result|void|null
 	 */
 	public function delete_multiple( $ids ) {
+		$id_array     = array_map( 'absint', explode( ',', $ids ) );
+		$id_array     = array_filter( $id_array );
+		if ( empty( $id_array ) ) {
+			return false;
+		}
+		$placeholders = implode( ',', array_fill( 0, count( $id_array ), '%d' ) );
 
-		return $this->wpdb()->query( "DELETE FROM $this->table WHERE ID IN (" . $ids . ')' );
+		return $this->wpdb()->query( $this->wpdb()->prepare( "DELETE FROM $this->table WHERE ID IN ($placeholders)", $id_array ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 
 	/**
@@ -89,5 +104,16 @@ class BaseRepository implements \WPEverest\URMembership\Admin\Interfaces\BaseInt
 	 */
 	public function delete( $id ) {
 		return $this->wpdb()->delete( $this->table, array( 'ID' => $id ) );
+	}
+
+	// Returns true if acquired, false on contention/timeout, null if the DB has no GET_LOCK support.
+	public function acquire_lock( $name, $timeout = 5 ) {
+		$result = $this->wpdb()->get_var( $this->wpdb()->prepare( 'SELECT GET_LOCK(%s, %d)', $name, $timeout ) );
+
+		return null === $result ? null : ( '1' === (string) $result );
+	}
+
+	public function release_lock( $name ) {
+		return $this->wpdb()->get_var( $this->wpdb()->prepare( 'SELECT RELEASE_LOCK(%s)', $name ) );
 	}
 }

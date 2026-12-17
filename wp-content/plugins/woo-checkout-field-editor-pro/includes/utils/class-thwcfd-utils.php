@@ -371,7 +371,7 @@ class THWCFD_Utils {
 			$instance = new THWCFD_Admin_Settings_Advanced();
 			$setting_fields = $instance->get_advanced_settings_fields();
 			foreach ($setting_fields as $name => $field) {
-				$value = $field['value'];
+				$value = isset($field['default']) ? $field['default'] : $field['value'];
 				$settings[$name] = $value;
 			}
 			$instance->save_advanced_settings($settings);

@@ -23,7 +23,7 @@ class HMWP_Models_Presets {
 		$presets = array(
 			1 => __( "Minimal (No Config Rewrites)", 'hide-my-wp' ),
 			2 => __( "Lite Mode + Firewall + Compatibility Settings", 'hide-my-wp' ),
-			3 => __( "Lite Mode + 8G Firewall + Brute Force + Events Log + Threats Log + Two factor", 'hide-my-wp' ),
+			3 => __( "Lite Mode + 2026 Ghost Firewall + Brute Force + Events Log + Threats Log + Two factor", 'hide-my-wp' ),
 		);
 
 		return $presets;
@@ -103,12 +103,18 @@ class HMWP_Models_Presets {
 				return __( 'Hide WordPress DNS Prefetch META Tags', 'hide-my-wp' );
 			case 'hmwp_hide_generator':
 				return __( 'Hide WordPress Generator META Tags', 'hide-my-wp' );
+			case 'hmwp_disable_xmlrpc':
+				return __( 'Disable XML-RPC and Pingback', 'hide-my-wp' );
+			case 'hmwp_hide_rsd':
+				return __( 'Hide Really Simple Discovery (RSD)', 'hide-my-wp' );
 			case 'hmwp_hide_comments':
 				return __( 'Hide HTML Comments', 'hide-my-wp' );
 			case 'hmwp_hide_source_map':
 				return __( 'Hide Source Map References', 'hide-my-wp' );
 			case 'hmwp_disable_embeds':
 				return __( 'Hide Embed scripts', 'hide-my-wp' );
+			case 'hmwp_disable_random':
+				return __( 'Disable Random Post URL', 'hide-my-wp' );
 			case 'hmwp_disable_manifest':
 				return __( 'Hide WLW Manifest scripts', 'hide-my-wp' );
 			case 'hmwp_mapping_text_show':
@@ -119,6 +125,8 @@ class HMWP_Models_Presets {
 				return __( 'Use Brute Force Protection', 'hide-my-wp' );
 			case 'hmwp_bruteforce_username':
 				return __( 'Wrong Username Protection', 'hide-my-wp' );
+			case 'hmwp_2falogin':
+				return __( 'Two-factor authentication', 'hide-my-wp' );
 			case 'hmwp_activity_log':
 				return __( 'User Events Log', 'hide-my-wp' );
 			case 'hmwp_threats_log':
@@ -228,6 +236,8 @@ class HMWP_Models_Presets {
 				return esc_html__( '7G Firewall', 'hide-my-wp' );
 			case 4:
 				return esc_html__( '8G Firewall', 'hide-my-wp' );
+			case 5:
+				return esc_html__( '2026 Ghost Firewall', 'hide-my-wp' );
 		}
 	}
 
@@ -313,14 +323,15 @@ class HMWP_Models_Presets {
 		$default = HMWP_Classes_Tools::$default;
 		$lite    = @array_merge( $default, HMWP_Classes_Tools::$lite );
 		$presets = array(
-			'hmwp_sqlinjection'        => 1, 'hmwp_sqlinjection_level' => 4, 'hmwp_hide_unsafe_headers' => 1,
-			'hmwp_hide_author'         => 1, 'hmwp_hide_author_enumeration' => 1, 'hmwp_disable_xmlrpc' => 1, 'hmwp_hide_oldpaths' => 1,
+			'hmwp_sqlinjection'        => 1, 'hmwp_sqlinjection_level' => 5, 'hmwp_hide_unsafe_headers' => 1,
+			'hmwp_hide_author'         => 1, 'hmwp_hide_author_enumeration' => 1, 'hmwp_disable_xmlrpc' => 1, 'hmwp_hide_rsd' => 1, 'hmwp_hide_oldpaths' => 1,
 			'hmwp_detectors_block'     => 1, 'hmwp_security_header' => 1, 'hmwp_hide_version' => 1,
 			'hmwp_hide_version_random' => 1, 'hmwp_hide_styleids' => 0, 'hmwp_hide_prefetch' => 1,
 			'hmwp_hide_generator'      => 1, 'hmwp_hide_comments' => 1, 'hmwp_hide_source_map' => 1, 'hmwp_disable_embeds' => 1,
 			'hmwp_disable_manifest'    => 1, 'hmwp_mapping_text_show' => 1, 'hmwp_mapping_url_show' => 1,
 			'hmwp_bruteforce'          => 1, 'hmwp_bruteforce_lostpassword' => 1, 'hmwp_bruteforce_register' => 1, 'hmwp_bruteforce_comments' => 1,
 			'hmwp_bruteforce_username' => 1, 'hmwp_activity_log' => 1, 'hmwp_threats_log' => 1,
+			'hmwp_2falogin'            => 1, 'hmwp_2fa_totp' => 1,
 		);
 
 		return array_merge( $lite, $presets );

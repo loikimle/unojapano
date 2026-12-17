@@ -85,13 +85,136 @@ if ( ! function_exists( 'ur_membership_verify_nonce' ) ) {
 	 * @throws WP_Error If the nonce is invalid.
 	 */
 	function ur_membership_verify_nonce( $nonce ) {
-		if ( ! check_ajax_referer( $nonce, 'security' ) ) {
+		if ( ! check_ajax_referer( $nonce, 'security', false ) ) {
 			wp_send_json_error(
 				array(
 					'message' => __( 'Nonce error please reload.', 'user-registration' ),
 				)
 			);
 		}
+	}
+}
+
+if ( ! function_exists( 'ur_membership_get_privileged_capabilities' ) ) {
+	/**
+	 * Capabilities that make a role unsafe to grant automatically through a membership.
+	 *
+	 * The stock editor role holds unfiltered_html and WooCommerce's shop_manager holds list_users,
+	 * so neither is listed here: both are roles a site may legitimately attach to a plan.
+	 *
+	 * @since 5.2.8
+	 *
+	 * @return array List of capability names.
+	 */
+	function ur_membership_get_privileged_capabilities() {
+		/**
+		 * Filters the capabilities that bar a role from being granted through a membership.
+		 *
+		 * @since 5.2.8
+		 *
+		 * @param array $capabilities List of capability names.
+		 */
+		return apply_filters(
+			'user_registration_membership_privileged_capabilities',
+			array(
+				'manage_options',
+				'promote_users',
+				'edit_users',
+				'create_users',
+				'delete_users',
+				'remove_users',
+				'install_plugins',
+				'activate_plugins',
+				'update_plugins',
+				'edit_plugins',
+				'install_themes',
+				'switch_themes',
+				'edit_themes',
+				'edit_files',
+				'edit_dashboard',
+			)
+		);
+	}
+}
+
+if ( ! function_exists( 'ur_membership_is_privileged_role' ) ) {
+	/**
+	 * Whether a role holds a capability that makes it unsafe to grant through a membership.
+	 *
+	 * @since 5.2.8
+	 *
+	 * @param string $role Role slug.
+	 * @return bool True when the role is too privileged to grant automatically.
+	 */
+	function ur_membership_is_privileged_role( $role ) {
+		$role_object = wp_roles()->get_role( sanitize_key( $role ) );
+
+		if ( ! $role_object ) {
+			return false;
+		}
+
+		foreach ( ur_membership_get_privileged_capabilities() as $capability ) {
+			if ( ! empty( $role_object->capabilities[ $capability ] ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+}
+
+if ( ! function_exists( 'ur_membership_get_safe_role' ) ) {
+	/**
+	 * Constrain the role a membership grants, as a backstop at the point of assignment.
+	 *
+	 * A plan's role is administrator-authored data, so a privileged value is honoured when the
+	 * plan was authored by someone entitled to assign roles, and refused otherwise. That keeps a
+	 * plan injected by a lower role from granting itself anything, without overriding a choice an
+	 * administrator deliberately made. Every refusal is logged, because a silent downgrade reads
+	 * as the membership simply not working.
+	 *
+	 * @since 5.2.8
+	 *
+	 * @param string $role          Role slug taken from the membership data.
+	 * @param int    $membership_id Membership post ID the role came from.
+	 * @param string $fallback      Role used when the requested one is missing or refused.
+	 * @return string Role slug safe to grant.
+	 */
+	function ur_membership_get_safe_role( $role, $membership_id = 0, $fallback = 'subscriber' ) {
+		$role = sanitize_key( $role );
+		$safe = $role;
+
+		if ( empty( $role ) || ! wp_roles()->is_role( $role ) ) {
+			$safe = $fallback;
+		} elseif ( ur_membership_is_privileged_role( $role ) ) {
+			$author_id = $membership_id ? (int) get_post_field( 'post_author', absint( $membership_id ) ) : 0;
+
+			if ( ! $author_id || ! user_can( $author_id, 'promote_users' ) ) {
+				$safe = $fallback;
+
+				ur_get_logger()->warning(
+					sprintf(
+						/* translators: 1: requested role slug, 2: membership ID, 3: role granted instead. */
+						'Refused to grant privileged role "%1$s" from membership %2$d because its author cannot assign roles; granted "%3$s" instead.',
+						$role,
+						absint( $membership_id ),
+						$fallback
+					),
+					array( 'source' => 'user-registration-membership' )
+				);
+			}
+		}
+
+		/**
+		 * Filters the role a membership grants, after the privilege backstop has run.
+		 *
+		 * @since 5.2.8
+		 *
+		 * @param string $safe          Role slug that will be granted.
+		 * @param string $role          Role slug requested by the membership data.
+		 * @param int    $membership_id Membership post ID the role came from.
+		 */
+		return apply_filters( 'user_registration_membership_safe_role', $safe, $role, $membership_id );
 	}
 }
 
@@ -320,7 +443,7 @@ if ( ! function_exists( 'ur_membership_redirect_to_thank_you_page' ) ) {
 		$params         = array(
 			'username'       => $user->user_login,
 			'transaction_id' => empty( $member_order['transaction_id'] ) ? $member_order['ID'] : $member_order['transaction_id'],
-			'payment_type'   => 'paid',
+			'payment_type'   => isset( $member_order['order_type'] ) ? $member_order['order_type'] : 'paid',
 		);
 		$url            = $thank_you_page . '?' . http_build_query( $params );
 
@@ -409,24 +532,26 @@ if ( ! function_exists( 'build_membership_list_frontend' ) ) {
 				'type'              => $membership_type,
 				'amount'            => ! empty( $membership_meta_value ) ? $membership['meta_value']['amount'] : 0,
 				'currency_symbol'   => $symbol,
-				'calculated_amount' => 'free' === $membership_type ? 0 : ( ! empty( $membership_meta_value ) ? round( $membership_meta_value['amount'] ) : 0 ),
+				'calculated_amount' => 'free' === $membership_type ? 0 : ( ! empty( $membership_meta_value ) ? (float) $membership_meta_value['amount'] : 0 ),
 				'period'            => 'free' === $membership_type ? __( 'Free', 'user-registration' ) : $subscription_period,
+				'trial_status'      => ! empty( $membership['meta_value']['trial_status'] ) ? $membership['meta_value']['trial_status'] : 'off',
+				'trial_data'        => ( ! empty( $membership['meta_value']['trial_data'] ) && is_array( $membership['meta_value']['trial_data'] ) ) ? $membership['meta_value']['trial_data'] : array(),
 			);
 
 			if ( isset( $membership['meta_value']['payment_gateways'] ) ) {
 
-				foreach ( $membership['meta_value']['payment_gateways'] as $key => $gateways ) {
-
-					if ( $is_new_installation ) {
-						if ( ! urm_is_payment_gateway_configured( $key ) ) {
-							continue;
-						}
+				if ( $is_new_installation ) {
+					// Get all active gateways.
+					$all_active_gateways = urm_get_all_active_payment_gateways( $membership_type ?: 'paid' );
+					foreach ( $all_active_gateways as $key => $label ) {
 						$active_payment_gateways[ $key ] = true;
-					} else {
+					}
+				} else {
+					foreach ( $membership['meta_value']['payment_gateways'] as $key => $gateways ) {
 						if ( isset( $gateways['status'] ) && 'on' !== $gateways['status'] ) {
 							continue;
 						}
-						$active_payment_gateways[ $key ] = isset( $gateways['status'] ) ? $gateways['status'] : 'off'; //setting users gateway to off for now if no status received.
+						$active_payment_gateways[ $key ] = isset( $gateways['status'] ) ? $gateways['status'] : 'off'; // setting users gateway to off for now if no status received.
 					}
 				}
 
@@ -531,13 +656,26 @@ if ( ! function_exists( 'urm_is_divi_active' ) ) {
 	/**
 	 * Check divi is active or not.
 	 *
-	 * @return array
+	 * @return bool
 	 */
 	function urm_is_divi_active() {
 		$active_theme_details = wp_get_theme();
 		$theme_name           = $active_theme_details->Name;
 
 		return 'Divi' === $theme_name;
+	}
+}
+
+if ( ! function_exists( 'urm_is_divi5_active' ) ) {
+	/**
+	 * Check if Divi 5 (Visual Builder 5) is active.
+	 *
+	 * Divi 5 defines ET_BUILDER_5_DIR; Divi 4 does not.
+	 *
+	 * @return bool
+	 */
+	function urm_is_divi5_active() {
+		return urm_is_divi_active() && defined( 'ET_BUILDER_5_DIR' );
 	}
 }
 
@@ -567,6 +705,66 @@ if ( ! function_exists( 'convert_to_days' ) ) {
 			default:
 				return $value;
 		}
+	}
+}
+
+if ( ! function_exists( 'urm_get_tax_details' ) ) {
+	/**
+	 * Resolve the tax rate and method for a country field value from the saved tax settings.
+	 *
+	 * @since 5.3.2
+	 *
+	 * @param string $country_value Country code, or the JSON the country field stores ({"country":"US","state":"CA"}).
+	 * @return array Empty when no tax is charged (no rate, or tax at checkout is off), else tax_rate and tax_calculation_method.
+	 */
+	function urm_get_tax_details( $country_value ) {
+		// With "add tax at checkout" off no tax is charged, so the order total must not add any either.
+		if ( ! ur_check_module_activation( 'taxes' ) || empty( $country_value ) || ! ur_string_to_bool( get_option( 'user_registration_tax_calculation_during_checkout', 'no' ) ) ) {
+			return array();
+		}
+
+		$location = json_decode( (string) $country_value, true );
+		$location = is_array( $location ) ? $location : array( 'country' => $country_value );
+		$country  = isset( $location['country'] ) ? sanitize_text_field( $location['country'] ) : '';
+		$state    = isset( $location['state'] ) ? sanitize_text_field( $location['state'] ) : '';
+		$settings = get_option( 'user_registration_tax_regions_and_rates', array() );
+
+		if ( empty( $settings['regions'][ $country ] ) ) {
+			return array();
+		}
+
+		$region = $settings['regions'][ $country ];
+		$rate   = isset( $region['states'][ $state ] ) && '' !== $state ? $region['states'][ $state ] : ( isset( $region['rate'] ) ? $region['rate'] : 0 );
+		$rate   = (float) $rate;
+
+		if ( $rate <= 0 || $rate > 100 ) {
+			return array();
+		}
+
+		return array(
+			'tax_rate'               => $rate,
+			'tax_calculation_method' => 'true',
+		);
+	}
+}
+
+if ( ! function_exists( 'urm_get_user_tax_details' ) ) {
+	/**
+	 * Resolve the tax details for a member from the country they saved on their account.
+	 *
+	 * @since 5.3.2
+	 *
+	 * @param int $user_id User ID.
+	 * @return array See urm_get_tax_details().
+	 */
+	function urm_get_user_tax_details( $user_id ) {
+		foreach ( (array) get_user_meta( absint( $user_id ) ) as $key => $values ) {
+			if ( 0 === strpos( $key, 'user_registration_country_' ) && ! empty( $values[0] ) ) {
+				return urm_get_tax_details( $values[0] );
+			}
+		}
+
+		return array();
 	}
 }
 
@@ -640,7 +838,7 @@ if ( ! function_exists( 'urm_get_gateway_image_url' ) ) {
 	 * Get payment gateway image URL.
 	 *
 	 * @param string $gateway_key Gateway key.
-	 * @param array $gateway_images Gateway images mapping.
+	 * @param array  $gateway_images Gateway images mapping.
 	 * @param string $plugin_url Plugin URL.
 	 *
 	 * @return string
@@ -734,6 +932,64 @@ if ( ! function_exists( 'urm_get_all_active_payment_gateways' ) ) {
 	}
 }
 
+if ( ! function_exists( 'urm_is_payment_gateway_enabled' ) ) {
+	/**
+	 * Whether a payment gateway's Enable toggle is on.
+	 *
+	 * Matches the enable/disable half of urm_is_payment_gateway_configured() so Field Sync
+	 * and other UI can hide a gateway that is switched off without also requiring API keys.
+	 *
+	 * @param string $gateway_key Payment gateway key (e.g. 'stripe', 'paypal', 'mollie', 'authorize').
+	 * @return bool
+	 * @since x.x.x
+	 */
+	function urm_is_payment_gateway_enabled( $gateway_key ) {
+		$is_new_installation = ur_string_to_bool( get_option( 'urm_is_new_installation', '' ) );
+		$enabled_option      = '';
+
+		switch ( $gateway_key ) {
+			case 'paypal':
+				$enabled_option = get_option( 'user_registration_paypal_enabled', '' );
+				break;
+			case 'stripe':
+				$enabled_option = get_option( 'user_registration_stripe_enabled', '' );
+				break;
+			case 'authorize':
+			case 'authorize-net':
+				$enabled_option = get_option( 'user_registration_authorize-net_enabled', '' );
+				break;
+			case 'mollie':
+				$enabled_option = get_option( 'user_registration_mollie_enabled', '' );
+				break;
+			case 'bank':
+				$enabled_option = get_option( 'user_registration_bank_enabled', '' );
+				break;
+			default:
+				/**
+				 * Filters whether an unknown gateway key is treated as enabled.
+				 *
+				 * @param bool   $enabled     Default false.
+				 * @param string $gateway_key Gateway key.
+				 */
+				return (bool) apply_filters( 'urm_is_payment_gateway_enabled', false, $gateway_key );
+		}
+
+		if ( '' === $enabled_option || null === $enabled_option ) {
+			$is_enabled = ! $is_new_installation;
+		} else {
+			$is_enabled = ur_string_to_bool( $enabled_option );
+		}
+
+		/**
+		 * Filters whether a payment gateway Enable toggle is on.
+		 *
+		 * @param bool   $is_enabled  Whether the gateway is enabled.
+		 * @param string $gateway_key Gateway key.
+		 */
+		return (bool) apply_filters( 'urm_is_payment_gateway_enabled', $is_enabled, $gateway_key );
+	}
+}
+
 if ( ! function_exists( 'urm_is_payment_gateway_configured' ) ) {
 	/**
 	 * Check if a payment gateway is configured (has settings).
@@ -747,50 +1003,25 @@ if ( ! function_exists( 'urm_is_payment_gateway_configured' ) ) {
 	 * @return bool True if gateway is configured, false otherwise.
 	 */
 	function urm_is_payment_gateway_configured( $gateway_key, $membership_type = 'paid' ) {
-		$is_configured       = false;
-		$is_new_installation = ur_string_to_bool( get_option( 'urm_is_new_installation', '' ) );
+		$is_configured = false;
 
 		// First check if the gateway is enabled
-		$enabled_option = '';
-		switch ( $gateway_key ) {
-			case 'paypal':
-				$enabled_option = get_option( 'user_registration_paypal_enabled', '' );
-				break;
-			case 'stripe':
-				$enabled_option = get_option( 'user_registration_stripe_enabled', '' );
-				break;
-			case 'authorize':
-				$enabled_option = get_option( 'user_registration_authorize-net_enabled', '' );
-				break;
-			case 'mollie':
-				$enabled_option = get_option( 'user_registration_mollie_enabled', '' );
-				break;
-			case 'bank':
-				$enabled_option = get_option( 'user_registration_bank_enabled', '' );
-				break;
-		}
-
-		if ( empty( $enabled_option ) ) {
-			$is_enabled = ! $is_new_installation;
-		} else {
-			$is_enabled = ur_string_to_bool( $enabled_option );
-		}
-
-		if ( ! $is_enabled ) {
+		if ( ! urm_is_payment_gateway_enabled( $gateway_key ) ) {
 			return false;
 		}
 
 		switch ( $gateway_key ) {
 			case 'paypal':
-				$mode         = get_option( 'user_registration_global_paypal_mode', 'test' ) == 'test' ? 'test' : 'live';
-				$paypal_email = get_option( sprintf( 'user_registration_global_paypal_%s_email_address', $mode ), get_option( 'user_registration_global_paypal_email_address' ) );
+				$mode                 = get_option( 'user_registration_global_paypal_mode', 'test' ) == 'test' ? 'test' : 'live';
+				$paypal_email         = get_option( sprintf( 'user_registration_global_paypal_%s_email_address', $mode ) );
+				$paypal_email         = $paypal_email ? $paypal_email : get_option( 'user_registration_global_paypal_email_address' );
+				$paypal_client_id     = get_option( sprintf( 'user_registration_global_paypal_%s_client_id', $mode ), get_option( 'user_registration_global_paypal_client_id' ) );
+				$paypal_client_secret = get_option( sprintf( 'user_registration_global_paypal_%s_client_secret', $mode ), get_option( 'user_registration_global_paypal_client_secret' ) );
 
-				if ( 'subscription' === $membership_type ) {
-					$paypal_client_id     = get_option( sprintf( 'user_registration_global_paypal_%s_client_id', $mode ), get_option( 'user_registration_global_paypal_client_id' ) );
-					$paypal_client_secret = get_option( sprintf( 'user_registration_global_paypal_%s_client_secret', $mode ), get_option( 'user_registration_global_paypal_client_secret' ) );
-					$is_configured        = ! empty( $paypal_email ) && ! empty( $paypal_client_id ) && ! empty( $paypal_client_secret );
+				if ( ur_is_paypal_old_installation() ) {
+					$is_configured = ! empty( $paypal_email ) || ! empty( $paypal_client_id ) || ! empty( $paypal_client_secret );
 				} else {
-					$is_configured = ! empty( $paypal_email );
+					$is_configured = ! empty( $paypal_client_id ) && ! empty( $paypal_client_secret );
 				}
 				break;
 
@@ -827,7 +1058,7 @@ if ( ! function_exists( 'urcr_build_migration_actions' ) ) {
 	 * Build migration actions array.
 	 *
 	 * @param string $migration_source Migration source type ('membership' or 'content').
-	 * @param int $timestamp Optional timestamp to use for action IDs. If not provided, generates a new one.
+	 * @param int    $timestamp Optional timestamp to use for action IDs. If not provided, generates a new one.
 	 *
 	 * @return array Actions array.
 	 */
@@ -875,7 +1106,7 @@ if ( ! function_exists( 'urcr_create_membership_rule' ) ) {
 	/**
 	 * Create a default membership rule.
 	 *
-	 * @param int $membership_id The membership ID.
+	 * @param int    $membership_id The membership ID.
 	 * @param string $membership_title Optional membership title.
 	 *
 	 * @return int|false Rule ID on success, false on failure.
@@ -975,7 +1206,7 @@ if ( ! function_exists( 'urcr_create_or_update_membership_rule' ) ) {
 	/**
 	 * Create or update membership rule with data from UI.
 	 *
-	 * @param int $membership_id The membership ID.
+	 * @param int   $membership_id The membership ID.
 	 * @param array $rule_data Optional rule data from UI (access_rule_data structure).
 	 *
 	 * @return int|false Rule ID on success, false on failure.

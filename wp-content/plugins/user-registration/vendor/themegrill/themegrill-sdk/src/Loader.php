@@ -32,7 +32,7 @@ final class Loader {
 	 *
 	 * @var string $version The class version.
 	 */
-	private static $version = '1.0.1';
+	private static $version = '1.0.7';
 	/**
 	 * Holds registered products.
 	 *
@@ -51,6 +51,8 @@ final class Loader {
 		'logger',
 		'notification',
 		'announcements',
+		'licenser',
+		'updater',
 	];
 	/**
 	 * Holds the labels for the modules.
@@ -59,16 +61,26 @@ final class Loader {
 	 */
 	public static $labels = [
 		'announcements' => [
-			'notice_link_label' => 'See the Offer',
-			'max_savings'       => 'Our biggest sale of the year: <strong>%s OFF everything!</strong>  Don\'t miss this limited-time offer.',
-			'black_friday'      => 'Black Friday Sale',
-			'time_left'         => '%s left',
+			'notice_link_label'     => 'See the Offer',
+			'max_savings'           => 'Our biggest sale of the year: <strong>Up to %s OFF on our products!</strong>  Don\'t miss this limited-time offer.',
+			'black_friday'          => 'Black Friday Sale',
+			'holiday'               => 'Christmas & New Year Sale',
+			'holiday_message'       => 'Our holiday sale is live: <strong>big savings on all our products until January 6.</strong> Start the new year with a better site.',
+			'unlicensed_title'      => '%s isn\'t getting updates',
+			'unlicensed_message'    => 'It\'s running without an active license, so new features and security fixes are passing you by. <strong>Our %s is the cheapest time to fix that.</strong>',
+			'unlicensed_link_label' => 'Get My License',
+			'one_time_offer'        => 'One time offer',
+			'time_left'             => '%s left',
+			'dont_show_again'       => 'Don\'t show again',
 		],
 		'uninstall'     => [
-			'heading_plugin' => 'What\'s wrong?',
+			'heading_plugin' => 'Quick feedback before you go',
 			'heading_theme'  => 'What does not work for you in {theme}?',
 			'submit'         => 'Submit',
 			'cta_info'       => 'What info do we collect?',
+			'time_note'      => 'Takes about 10 seconds',
+			'char_counter'   => '* %1$s/%2$s characters',
+			'close'          => 'Close',
 			'button_submit'  => 'Submit &amp; Deactivate',
 			'button_cancel'  => 'Skip &amp; Deactivate',
 			'disclosure'     => [
@@ -76,25 +88,25 @@ final class Loader {
 				'version' => '%s %s version %s %s %s %s',
 				'website' => '%sCurrent website:%s %s %s %s',
 				'usage'   => '%sUsage time:%s %s %s%s',
-				'reason'  => '%s Uninstall reason %s %s Selected reason from the above survey %s ',
+				'reason'  => '%s Uninstall reason %s %s Selected reason and any comment you write in the above survey %s ',
 			],
 
 			'options'        => [
 				'id3'   => [
 					'title'       => 'I found a better plugin',
-					'placeholder' => 'What\'s the plugin\'s name?',
+					'placeholder' => 'Which plugin? (optional)',
 				],
 				'id4'   => [
 					'title'       => 'I could not get the plugin to work',
-					'placeholder' => 'What problem are you experiencing?',
+					'placeholder' => 'What went wrong? (optional)',
 				],
 				'id5'   => [
 					'title'       => 'I no longer need the plugin',
-					'placeholder' => 'If you could improve one thing about our product, what would it be?',
+					'placeholder' => 'Anything else we should know? (optional)',
 				],
 				'id6'   => [
 					'title'       => 'It\'s a temporary deactivation. I\'m just debugging an issue.',
-					'placeholder' => 'What problem are you experiencing?',
+					'placeholder' => 'Anything else we should know? (optional)',
 				],
 				'id7'   => [
 					'title' => 'I don\'t know how to make it look like demo',
@@ -112,8 +124,8 @@ final class Loader {
 					'title' => 'I want to try a new design, I don\'t like {theme} style',
 				],
 				'id999' => [
-					'title'       => 'Other',
-					'placeholder' => 'What can we do better?',
+					'title'       => 'I have a different reason',
+					'placeholder' => 'What made you deactivate? A short sentence helps us fix it.',
 				],
 			],
 		],
@@ -158,7 +170,7 @@ final class Loader {
 		$cache_token = get_transient( 'themegrill_sdk_cache_token' );
 		if ( false === $cache_token ) {
 			$cache_token = wp_generate_password( 6, false );
-			set_transient( $cache_token, WEEK_IN_SECONDS );
+			set_transient( 'themegrill_sdk_cache_token', $cache_token, WEEK_IN_SECONDS );
 		}
 
 		return $cache_token;

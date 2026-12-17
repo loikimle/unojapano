@@ -119,6 +119,7 @@ class NotificationDecorator
             'inherit' => '',
             'danger'  => 'wps-notification-sidebar__danger',
             'info'    => 'wps-notification-sidebar__info',
+            'promo'   => 'wps-notification-sidebar__promo',
             'warning' => 'wps-notification-sidebar__warning',
             'success' => 'wps-notification-sidebar__success'
         ];
@@ -156,5 +157,95 @@ class NotificationDecorator
     public function getDismiss()
     {
         return $this->notification->dismiss ?? null;
+    }
+
+    /**
+     * Short text shown on the bell while this notification is unread (optional, from extra_data).
+     *
+     * @return string|null
+     */
+    public function getBadge()
+    {
+        return $this->notification->extra_data['badge'] ?? null;
+    }
+
+    /**
+     * Coupon code shown with a copy button (optional, from extra_data).
+     *
+     * @return string|null
+     */
+    public function getCode()
+    {
+        return $this->notification->extra_data['code'] ?? null;
+    }
+
+    /**
+     * Big headline line of a promo card (optional, from extra_data).
+     *
+     * @return string|null
+     */
+    public function getHighlight()
+    {
+        $value = $this->notification->extra_data['highlight'] ?? null;
+
+        return is_string($value) && $value !== '' ? $value : null;
+    }
+
+    /**
+     * Small uppercase line above the title of a promo card (optional, from extra_data).
+     *
+     * @return string|null
+     */
+    public function getEyebrow()
+    {
+        $value = $this->notification->extra_data['eyebrow'] ?? null;
+
+        return is_string($value) && $value !== '' ? $value : null;
+    }
+
+    /**
+     * Whether the "Ends in" countdown is shown. Off unless extra_data has a truthy countdown ("1", "on", "true", "yes").
+     *
+     * @return bool
+     */
+    public function showCountdown()
+    {
+        $value = $this->notification->extra_data['countdown'] ?? null;
+
+        if (is_bool($value)) {
+            return $value;
+        }
+
+        return is_scalar($value) && in_array(strtolower(trim((string)$value)), ['1', 'on', 'true', 'yes'], true);
+    }
+
+    /**
+     * End time in UTC (ISO 8601), used for the countdown.
+     *
+     * @return string|null
+     */
+    public function getEndsAt()
+    {
+        return $this->notification->ends_at ?? null;
+    }
+
+    /**
+     * Whether this notification uses the promo (hero card) style.
+     *
+     * @return bool
+     */
+    /**
+     * True for a notice made on this site (not from the server), such as the license alert. It has no Dismiss.
+     *
+     * @return bool
+     */
+    public function isLocal()
+    {
+        return !empty($this->notification->local);
+    }
+
+    public function isPromo()
+    {
+        return ($this->notification->background_color ?? '') === 'promo';
     }
 }

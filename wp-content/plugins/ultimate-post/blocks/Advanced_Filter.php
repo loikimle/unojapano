@@ -10,30 +10,22 @@ defined( 'ABSPATH' ) || exit;
  */
 class Advanced_Filter {
 	/**
-	 * Types of pro select filters supported by the advanced filter.
-	 *
-	 * @var array
-	 */
-	private $pro_select_types = array(
-		'adv_sort',
-		'custom_tax',
-	);
-
-	/**
 	 * Order Value for select
 	 *
 	 * @var array
 	 */
-	public $order = array(
-		array(
-			'id'   => 'DESC',
-			'name' => 'DESC',
-		),
-		array(
-			'id'   => 'ASC',
-			'name' => 'ASC',
-		),
-	);
+	public function get_order_options() {
+		return array(
+			array(
+				'id'   => 'DESC',
+				'name' => __( 'DESC', 'ultimate-post' ),
+			),
+			array(
+				'id'   => 'ASC',
+				'name' => __( 'ASC', 'ultimate-post' ),
+			),
+		);
+	}
 
 	/**
 	 * Order by Value for select
@@ -72,6 +64,49 @@ class Advanced_Filter {
 	);
 
 	/**
+	 * Put the user's own option text (the `optionLabels` attribute) in place of the default.
+	 *
+	 * Applies to the order, order-by and advanced sort filters. Handles both shapes the option
+	 * builders return: value => text, and a list of array( 'id' => ..., 'name' => ... ).
+	 *
+	 * @param array $data Options.
+	 * @param array $attr Block attributes.
+	 * @return array
+	 */
+	private function apply_option_labels( $data, $attr ) {
+		if ( ! is_array( $data ) || ! in_array( $attr['type'], array( 'order', 'order_by', 'adv_sort' ), true ) || empty( $attr['optionLabels'] ) ) {
+			return $data;
+		}
+		$labels = json_decode( (string) $attr['optionLabels'], true );
+		if ( ! is_array( $labels ) ) {
+			return $data;
+		}
+		$clean = array();
+		foreach ( $labels as $key => $text ) {
+			if ( is_scalar( $text ) && '' !== trim( (string) $text ) ) {
+				$clean[ strtolower( (string) $key ) ] = sanitize_text_field( (string) $text );
+			}
+		}
+		if ( empty( $clean ) ) {
+			return $data;
+		}
+		foreach ( $data as $key => $item ) {
+			if ( is_array( $item ) && isset( $item['id'], $item['name'] ) ) {
+				$id = strtolower( (string) $item['id'] );
+				if ( '_all' !== $id && isset( $clean[ $id ] ) ) {
+					$data[ $key ]['name'] = $clean[ $id ];
+				}
+			} elseif ( is_scalar( $item ) ) {
+				$id = strtolower( (string) $key );
+				if ( '_all' !== $id && isset( $clean[ $id ] ) ) {
+					$data[ $key ] = $clean[ $id ];
+				}
+			}
+		}
+		return $data;
+	}
+
+	/**
 	 * Filter_select_options
 	 *
 	 * @param MIXED | $options (ARRAY).
@@ -103,90 +138,32 @@ class Advanced_Filter {
 	 * Advanced_Filter constructor.
 	 */
 	public function __construct() {
-		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-		add_action( 'init', array( $this, 'register' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		add_action( 'init', array( $this, 'register' ) );
+		add_filter( 'render_block_data', array( $this, 'inherit_current_post_id' ), 10, 3 );
 	}
 
 	/**
-	 * Get_adv_filter_options
+	 * Give a select filter the post ID saved on its advanced filter block.
 	 *
+	 * The editor saves `currentPostId` on the advanced filter block but not on the select
+	 * filters inside it, so without this each select filter searches for the post that holds it.
+	 *
+	 * @param array          $parsed_block Block being rendered.
+	 * @param array          $source_block Block before filtering.
+	 * @param \WP_Block|null $parent_block Parent block when rendered as an inner block.
 	 * @return array
 	 */
-	private function get_adv_filter_options() {
-		return array(
-			array(
-				'id'   => 'popular_post_1_day_view',
-				'name' => __( 'Trending Today', 'ultimate-post' ),
-			),
-			array(
-				'id'   => 'popular_post_7_days_view',
-				'name' => __( 'This Week’s Popular Posts', 'ultimate-post' ),
-			),
-			array(
-				'id'   => 'popular_post_30_days_view',
-				'name' => __( 'Top Posts of the Month', 'ultimate-post' ),
-			),
-			array(
-				'id'   => 'popular_post_all_times_view',
-				'name' => __( 'All-Time Favorites', 'ultimate-post' ),
-			),
-			array(
-				'id'   => 'random_post',
-				'name' => __( 'Random Posts', 'ultimate-post' ),
-			),
-			array(
-				'id'   => 'random_post_7_days',
-				'name' => __( 'Random Posts (7 Days)', 'ultimate-post' ),
-			),
-			array(
-				'id'   => 'random_post_30_days',
-				'name' => __( 'Random Posts (30 Days)', 'ultimate-post' ),
-			),
-			array(
-				'id'   => 'latest_post_published',
-				'name' => __( 'Latest Posts - Published Date', 'ultimate-post' ),
-			),
-			array(
-				'id'   => 'latest_post_modified',
-				'name' => __( 'Latest Posts - Last Modified Date', 'ultimate-post' ),
-			),
-			array(
-				'id'   => 'oldest_post_published',
-				'name' => __( 'Oldest Posts - Published Date', 'ultimate-post' ),
-			),
-			array(
-				'id'   => 'oldest_post_modified',
-				'name' => __( 'Oldest Posts - Last Modified Date', 'ultimate-post' ),
-			),
-			array(
-				'id'   => 'alphabet_asc',
-				'name' => __( 'Alphabetical ASC', 'ultimate-post' ),
-			),
-			array(
-				'id'   => 'alphabet_desc',
-				'name' => __( 'Alphabetical DESC', 'ultimate-post' ),
-			),
-			array(
-				'id'   => 'sticky_posts',
-				'name' => __( 'Sticky Post', 'ultimate-post' ),
-			),
-			array(
-				'id'   => 'most_comment',
-				'name' => __( 'Most Comments', 'ultimate-post' ),
-			),
-			array(
-				'id'   => 'most_comment_1_day',
-				'name' => __( 'Most Comments (1 Day)', 'ultimate-post' ),
-			),
-			array(
-				'id'   => 'most_comment_7_days',
-				'name' => __( 'Most Comments (7 Days)', 'ultimate-post' ),
-			),
-			array(
-				'id'   => 'most_comment_30_days',
-				'name' => __( 'Most Comments (30 Days)', 'ultimate-post' ),
-			),
-		);
+	public function inherit_current_post_id( $parsed_block, $source_block = array(), $parent_block = null ) {
+		if (
+			is_array( $parsed_block ) && isset( $parsed_block['blockName'] ) && 'ultimate-post/filter-select' === $parsed_block['blockName']
+			&& isset( $parsed_block['attrs'] ) && is_array( $parsed_block['attrs'] ) && empty( $parsed_block['attrs']['currentPostId'] )
+			&& isset( $parent_block->parsed_block['attrs'] ) && is_array( $parent_block->parsed_block['attrs'] )
+			&& $parent_block instanceof \WP_Block && 'ultimate-post/advanced-filter' === $parent_block->name
+			&& ! empty( $parent_block->parsed_block['attrs']['currentPostId'] ) && is_scalar( $parent_block->parsed_block['attrs']['currentPostId'] )
+		) {
+			$parsed_block['attrs']['currentPostId'] = (string) $parent_block->parsed_block['attrs']['currentPostId'];
+		}
+		return $parsed_block;
 	}
 
 	/**
@@ -198,29 +175,16 @@ class Advanced_Filter {
 		return array(
 			'advanceId'           => '',
 			'blockId'             => '',
-			'advanceCss'          => '',
 			'filterStyle'         => 'dropdown',
 			'filterValues'        => '["_all"]',
 			'dropdownOptionsType' => 'all',
 			'dropdownOptions'     => '["_all"]',
 			'allText'             => 'All',
+			'optionLabels'        => '{}',
 			'sPlaceholderText'    => 'Search...',
 			'searchEnabled'       => false,
 			'inlineMultiSelect'   => true,
-		);
-	}
-
-	/**
-	 * Get_search_attributes
-	 *
-	 * @return array
-	 */
-	public function get_search_attributes() {
-		return array(
-			'advanceId'   => '',
-			'blockId'     => '',
-			'advanceCss'  => '',
-			'placeholder' => 'Search...',
+			'type'                => '',
 		);
 	}
 
@@ -276,9 +240,10 @@ class Advanced_Filter {
 	 * @param  mixed $post_types string.
 	 * @param  mixed $allText string.
 	 * @param  mixed $option string.
-	 * @return array
+	 * @param  mixed $order array.
+	 * @return array|null Null when no option applies to the type (an unknown type).
 	 */
-	public function get_button_data( $type, $data_ids, $post_types = '', $allText = 'All', $option = '' ) {
+	public function get_button_data( $type, $data_ids, $post_types = '', $allText = 'All', $option = '', $order = array() ) {
 
 		$res = array();
 
@@ -291,19 +256,7 @@ class Advanced_Filter {
 
 		$ids = implode( ',', $data_ids );
 
-		$adv_sort = $this->get_adv_filter_options();
-
 		switch ( $type ) {
-			case 'adv_sort':
-				$adv_sort_id = explode( ',', $ids );
-				foreach ( $adv_sort as $adv ) {
-					foreach ( $adv_sort_id as $id ) {
-						if ( $adv['id'] === $id ) {
-							$res[ $id ] = $adv['name'];
-						}
-					}
-				}
-				break;
 			case 'category':
 				$args = array(
 					'taxonomy'   => 'category',
@@ -319,17 +272,16 @@ class Advanced_Filter {
 
 				if ( ! is_wp_error( $categories ) && ! empty( $categories ) ) {
 					foreach ( $categories as $category ) {
-						$res['_all']            = $allText;
 						$res[ $category->slug ] = $category->name;
 					}
 				}
 				break;
 			case 'tags':
- 				$args = array(
+				$args = array(
 					'taxonomy'   => 'post_tag',
 					'hide_empty' => false,
 				);
-				if ( 'all' !== $option && ! empty( $ids ) && $ids !== '_all') {
+				if ( 'all' !== $option && ! empty( $ids ) && $ids !== '_all' ) {
 					$args['include'] = wp_parse_id_list( $ids );
 					$args['orderby'] = 'include';
 				}
@@ -342,14 +294,16 @@ class Advanced_Filter {
 				}
 				break;
 			case 'author':
-				if ( ! empty( $ids ) && $ids !== '_all' ) {
-					$authors = get_users(
-						array(
-							'per_page' => -1,
-							'role__in' => array( 'administrator', 'editor', 'author', 'contributor' ),
-							'include'  => $ids,
-						)
-					);
+				$author_args = array(
+					'number'   => -1,
+					'role__in' => array( 'administrator', 'editor', 'author', 'contributor' ),
+				);
+				if ( 'all' !== $option && ! empty( $ids ) && '_all' !== $ids ) {
+					$author_args['include'] = wp_parse_id_list( $ids );
+				}
+				// "All" options lists every public author; "Specific" lists only the chosen ones.
+				if ( 'all' === $option || isset( $author_args['include'] ) ) {
+					$authors = ultimate_post()->get_public_authors( $author_args, $post_types );
 
 					foreach ( $authors as $author ) {
 						$res[ $author->ID ] = $author->display_name;
@@ -358,12 +312,14 @@ class Advanced_Filter {
 
 				break;
 			case 'order':
-				foreach ( $this->order as $order ) {
-					$res[ $order['id'] ] = $order['name'];
+				foreach ( $order as $order_item ) {
+					if ( 'all' === $option || in_array( $order_item['id'], $data_ids, true ) ) {
+						$res[ $order_item['id'] ] = $order_item['name'];
+					}
 				}
 				break;
 			case 'order_by':
-				$orders = explode( ',', $ids );
+				$orders = 'all' === $option ? wp_list_pluck( $this->order_by, 'id' ) : explode( ',', $ids );
 				foreach ( $this->order_by as $order_by ) {
 					foreach ( $orders as $order ) {
 						if ( $order_by['id'] === $order ) {
@@ -372,49 +328,27 @@ class Advanced_Filter {
 					}
 				}
 				break;
-			case 'custom_tax':
-				if ( '' === $post_types ) {
-					break;
-				}
-
-				foreach ( $post_types as $post_type ) {
-					$taxonomies = get_object_taxonomies( $post_type );
-
-					foreach ( $taxonomies as $taxonomy ) {
-						if ( 'category' !== $taxonomy && 'post_tag' !== $taxonomy ) {
-							$terms = get_terms(
-								array(
-									'taxonomy'   => $taxonomy,
-									'hide_empty' => false,
-								)
-							);
-							foreach ( $terms as $term ) {
-								$should_add = true;
-								if ( 'specific' === $option ) {
-									$should_add = false;
-									if ( is_array( $data_ids ) ) {
-										$should_add = in_array( $term->slug, $data_ids, true );
-									} elseif ( is_string( $data_ids ) ) {
-										$data_ids_arr = array_filter( array_map( 'trim', explode( ',', $data_ids ) ), 'strlen' );
-										$should_add   = in_array( $term->slug, $data_ids_arr, true );
-									}
-								}
-								if ( $should_add ) {
-									$res[ $term->slug ] = array(
-										'name'     => $term->name,
-										'taxonomy' => $taxonomy,
-									);
-								}
-							}
-						}
-					}
-				}
-
 			default:
+				/**
+				 * Inline (button) options for a select filter type PostX does not render itself.
+				 *
+				 * @param array|null   $options    Null. Return the options keyed by value, without '_all' (PostX adds that
+				 *                                 when the button is enabled). Leave it null when the type is not handled.
+				 * @param string       $type       Filter type.
+				 * @param array        $data_ids   Values chosen in the block settings.
+				 * @param array|string $post_types Post types the filter applies to, or ''.
+				 * @param string       $option     'all' or 'specific'.
+				 */
+				$options = apply_filters( 'ultp_advanced_filter_button_options', null, $type, $data_ids, $post_types, $option );
+				if ( ! is_array( $options ) ) {
+					// Nothing answered. An unknown type draws no block; an empty type keeps the '_all' button.
+					return empty( $type ) ? $res : null;
+				}
+				$res = $res + $options;
 				break;
 		}
 
-		return $res;
+		return is_array( $res ) ? $res : array();
 	}
 
 	/**
@@ -434,8 +368,7 @@ class Advanced_Filter {
 		}
 	}
 
-	public function get_select_data( $type, $all_text, $post_types = '', $specific = array(), $mode = 'all' ) {
-
+	public function get_select_data( $type, $all_text, $post_types = '', $specific = array(), $mode = 'all', $order = array() ) {
 		$all               = null;
 		$all_idx           = array_search( '_all', $specific, true );
 		$filtered_specific = $specific;
@@ -453,8 +386,6 @@ class Advanced_Filter {
 				}
 			);
 		}
-
-		$adv_sort = $this->get_adv_filter_options();
 
 		switch ( $type ) {
 
@@ -516,12 +447,13 @@ class Advanced_Filter {
 
 				if ( 'all' === $mode || ( 'specific' === $mode && count( $filtered_specific ) > 0 ) ) {
 
-					$authors = get_users(
+					$authors = ultimate_post()->get_public_authors(
 						array(
-							'per_page'     => -1,
+							'number'       => -1,
 							'include'      => $filtered_specific,
 							'role__not_in' => array( 'subscriber', 'translator' ),
-						)
+						),
+						$post_types
 					);
 
 					$authors = array_map(
@@ -543,98 +475,66 @@ class Advanced_Filter {
 				$filtered_specific = array_map( 'strtoupper', $filtered_specific );
 
 				return 'specific' === $mode ?
-				$this->filter_select_options( $this->order, $filtered_specific )
-				: $this->order;
+				$this->filter_select_options( $order, $filtered_specific )
+				: $order;
 
 			case 'order_by':
 				return 'specific' === $mode ?
 				$this->filter_select_options( $this->order_by, $filtered_specific )
 				: $this->order_by;
 
-			case 'adv_sort':
-				$data = 'specific' === $mode ?
-				$this->filter_select_options( $adv_sort, $filtered_specific )
-				: $adv_sort;
+			default:
+				/**
+				 * Dropdown options for a select filter type PostX does not render itself.
+				 *
+				 * Return a list of array( 'id' => ..., 'name' => ... ) items, without the
+				 * '_all' item: PostX inserts that. Return null for an empty list. Return the
+				 * default, false, when the type is not handled: the block then draws nothing.
+				 *
+				 * @param array|null|false $data       False when no callback handles the type.
+				 * @param string           $type       Filter type.
+				 * @param array|string     $post_types Post types the filter applies to, or ''.
+				 * @param array            $specific   Values chosen in the block settings, without '_all'.
+				 * @param string           $mode       'all' or 'specific'.
+				 */
+				$data = apply_filters( 'ultp_advanced_filter_select_options', false, $type, $post_types, $filtered_specific, $mode );
 
-				$this->maybe_insert_all_option( $data, $all, $all_idx, $mode );
+				if ( false === $data ) {
+					// Nothing answered. An empty type draws an empty list; an unknown type draws no block.
+					return empty( $type ) ? array() : null;
+				}
 
-				return $data;
-
-			case 'custom_tax':
-				if ( '' === $post_types ) {
+				if ( ! is_array( $data ) ) {
+					// Null, or anything that is not a list: an empty list, without the '_all' item.
 					return array();
 				}
 
-				$data = array();
-
-				foreach ( $post_types as $post_type ) {
-					$taxonomies = get_object_taxonomies( sanitize_text_field( $post_type ) );
-					foreach ( $taxonomies as $taxonomy ) {
-						if ( 'category' !== $taxonomy && 'post_tag' !== $taxonomy ) {
-							$terms = array();
-
-							if ( 'specific' === $mode && count( $filtered_specific ) > 0 ) {
-								foreach ( $filtered_specific as $s ) {
-									$res = get_term_by( 'slug', $s, $taxonomy );
-									if ( ! empty( $res ) ) {
-										$terms[] = $res;
-									}
-								}
-							} else {
-								$terms = get_terms(
-									array(
-										'taxonomy'   => $taxonomy,
-										'hide_empty' => false,
-									)
-								);
-							}
-
-							foreach ( $terms as $term ) {
-								$existing_ids = array_column( $data, 'id' );
-								if ( ! in_array( $term->slug, $existing_ids, true ) ) {
-									$data[] = array(
-										'id'       => $term->slug,
-										'name'     => $term->name,
-										'taxonomy' => $taxonomy,
-									);
-								}
-							}
-						}
-					}
-				}
-
 				$this->maybe_insert_all_option( $data, $all, $all_idx, $mode );
 
 				return $data;
-			default:
-				return array();
 		}
 	}
 
 	public function select_content( $attr ) {
-		$block_name = 'filter-select';
-		$is_active  = ultimate_post()->is_lc_active();
 		$attr       = wp_parse_args( $attr, $this->get_select_attributes() );
-
-		if ( ! $is_active && in_array( $attr['type'], $this->pro_select_types ) ) {
-			return '';
-		}
 
 		$post_types = isset( $attr['postTypes'] ) ? $attr['postTypes'] : '';
 
 		if ( is_string( $post_types ) ) {
-			$post_types = json_decode( $post_types, true );
+			$post_types = ultimate_post()->decode_json_attr( $post_types, true, null );
 		}
 
-		if ( is_array( $post_types ) && in_array( 'customPostType', $post_types, true ) ) {
-			$post_types = json_decode( $attr['queryPostType'][0] ?? '[]', true );
-			if ( is_string( $post_types ) ) {
-				$post_types = json_decode( $post_types, true );
-			}
-		}
+		/**
+		 * Post types the filter applies to. The filter can resolve a source of its own.
+		 *
+		 * @param mixed $post_types Decoded `postTypes`.
+		 * @param array $attr       Block attributes.
+		 */
+		$post_types = apply_filters( 'ultp_advanced_filter_post_types', $post_types, $attr );
 
-		$attr['blockId'] = ultimate_post()->sanitize_attr( $attr, 'blockId', 'sanitize_html_class', 'missing_block_id' );
-		$attr['allText'] = ultimate_post()->sanitize_attr( $attr, 'allText', 'sanitize_text_field', 'missing_block_id' );
+		$attr['blockId']      = ultimate_post()->sanitize_attr( $attr, 'blockId', 'sanitize_html_class', 'missing_block_id' );
+		$attr['allText']      = ultimate_post()->sanitize_attr( $attr, 'allText', 'sanitize_text_field', 'missing_block_id' );
+		$current_page_post_id = ( isset( $attr['currentPostId'] ) && $attr['currentPostId'] ) ? sanitize_html_class( $attr['currentPostId'] ) : ultimate_post()->get_page_post_id( $attr['blockId'] );
 
 		if ( 'inline' === $attr['filterStyle'] ) {
 			$inline_values = json_decode( $attr['filterValues'], true );
@@ -643,22 +543,29 @@ class Advanced_Filter {
 				return '';
 			}
 
-			$data = $this->get_button_data( $attr['type'], $inline_values, $post_types, $attr['allText'], $attr['dropdownOptionsType'] );
+			$data = $this->get_button_data( $attr['type'], $inline_values, $post_types, $attr['allText'], $attr['dropdownOptionsType'], $this->get_order_options() );
+			if ( null === $data ) {
+				return '';
+			}
+			// Inline style shows each option as its own button: no "All" button.
+			unset( $data['_all'] );
+			$data = $this->apply_option_labels( $data, $attr );
 
 			$btn_wrapper_attrs = get_block_wrapper_attributes(
 				array(
-					'class'          => 'ultp-block-' . $attr['blockId'] . ' ultp-filter-button',
-					'role'           => 'button',
-					'data-blockId'   => $attr['blockId'],
-					'data-is-active' => 'false',
-					'data-builder'  => ultimate_post()->get_builder_attr( 'archiveBuilderFilter' ),
-					'data-current-postid'  => get_the_ID(),
-					'data-filter-label' => isset($attr['allText']) ? $attr['allText'] : 'All',
+					'class'               => 'ultp-block-' . $attr['blockId'] . ' ultp-filter-button',
+					'role'                => 'button',
+					'data-blockId'        => $attr['blockId'],
+					'data-is-active'      => 'false',
+					'data-builder'        => ultimate_post()->encode_shortcode_brackets( esc_attr( ultimate_post()->get_builder_attr( 'archiveBuilderFilter' ) ) ),
+					'data-current-postid' => $current_page_post_id,
+					'data-filter-label'   => isset( $attr['allText'] ) ? $attr['allText'] : 'All',
 				)
 			);
 
 			ob_start();
-			?>
+			try {
+				?>
 			<div class="ultp-block-<?php echo esc_attr( $attr['blockId'] ); ?>-wrapper" data-multiselect="<?php echo isset( $attr['inlineMultiSelect'] ) && $attr['inlineMultiSelect'] ? 'true' : 'false'; ?>"	>
 
 				<?php
@@ -668,21 +575,22 @@ class Advanced_Filter {
 					<?php
 					if ( is_array( $value ) ) {
 						$name = $value['name'];
-						$tax  = isset( $value['taxonomy'] ) ? 'data-tax="' . esc_attr( $value['taxonomy'] ) . '"' : '';
+						$tax  = isset( $value['taxonomy'] ) ? $value['taxonomy'] : null;
 					} else {
 						$name = $value;
-						$tax  = '';
+						$tax  = null;
 					}
 					?>
-				<div <?php echo $btn_wrapper_attrs; ?> <?php echo $tax; ?> data-selected="<?php echo esc_attr( $key ); ?>" data-type="<?php echo esc_attr( $attr['type'] ); ?>">
+				<div <?php echo $btn_wrapper_attrs; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built by get_block_wrapper_attributes(), which escapes each value with esc_attr(). ?> <?php echo null !== $tax ? 'data-tax="' . esc_attr( $tax ) . '"' : ''; ?> data-selected="<?php echo esc_attr( $key ); ?>" data-type="<?php echo esc_attr( $attr['type'] ); ?>">
 					<?php echo esc_html( $name ); ?>
 				</div>
 				<?php endforeach ?>
 			</div>
 				<?php
-
+			} finally {
 				$content = ob_get_clean();
-				return $content;
+			}
+			return $content;
 		} elseif ( 'dropdown' === $attr['filterStyle'] ) {
 
 			$mode     = 'all';
@@ -701,27 +609,32 @@ class Advanced_Filter {
 				}
 			}
 
-			$data = $this->get_select_data( $attr['type'], $attr['allText'], $post_types, $specific, $mode );
+			$data = $this->get_select_data( $attr['type'], $attr['allText'], $post_types, $specific, $mode, $this->get_order_options() );
+			if ( null === $data ) {
+				return '';
+			}
+			$data = $this->apply_option_labels( $data, $attr );
 
 			$def_value = ! empty( current( $data ) ) ? current( $data ) : null;
 
 			$wrapper_attrs = get_block_wrapper_attributes(
 				array(
-					'class'         => 'ultp-block-' . $attr['blockId'] . ' ultp-filter-select',
-					'data-selected' => isset( $def_value['id'] ) ? $def_value['id'] : 0,
-					'data-type'     => $attr['type'],
-					'data-blockId'  => $attr['blockId'],
-					'aria-expanded' => 'false',
-					'aria-label'    => 'Select Filter (' . $attr['type'] . ')',
-					'data-builder'  => ultimate_post()->get_builder_attr( 'archiveBuilderFilter' ),
-					'data-current-postid'  => get_the_ID(),
-					'data-filter-label' => isset($def_value['name']) ? $def_value['name'] : 'All',
+					'class'               => 'ultp-block-' . $attr['blockId'] . ' ultp-filter-select',
+					'data-selected'       => isset( $def_value['id'] ) ? $def_value['id'] : 0,
+					'data-type'           => $attr['type'],
+					'data-blockId'        => $attr['blockId'],
+					'aria-expanded'       => 'false',
+					'aria-label'          => 'Select Filter (' . $attr['type'] . ')',
+					'data-builder'        => ultimate_post()->encode_shortcode_brackets( esc_attr( ultimate_post()->get_builder_attr( 'archiveBuilderFilter' ) ) ),
+					'data-current-postid' => $current_page_post_id,
+					'data-filter-label'   => isset( $def_value['name'] ) ? $def_value['name'] : 'All',
 				)
 			);
 
 			ob_start();
-			?>
-			<div <?php echo $wrapper_attrs; ?>>
+			try {
+				?>
+			<div <?php echo $wrapper_attrs; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built by get_block_wrapper_attributes(), which escapes each value with esc_attr(). ?>>
 				<div class="ultp-filter-select-field ultp-filter-select__parent">
 					<span class="ultp-filter-select-field-selected ultp-filter-select__parent-inner">
 				<?php echo esc_html( isset( $def_value['name'] ) ? $def_value['name'] : '' ); ?>
@@ -743,10 +656,7 @@ class Advanced_Filter {
 					<?php endif; ?>
 
 						<?php foreach ( $data as $item ) : ?>
-							<?php
-							$tax = isset( $item['taxonomy'] ) ? 'data-tax="' . esc_attr( $item['taxonomy'] ) . '"' : '';
-							?>
-						<li class="ultp-filter-select__dropdown-inner" <?php echo $tax; ?> data-id="<?php echo esc_attr( $item['id'] ); ?>">
+						<li class="ultp-filter-select__dropdown-inner" <?php echo isset( $item['taxonomy'] ) ? 'data-tax="' . esc_attr( $item['taxonomy'] ) . '"' : ''; ?> data-id="<?php echo esc_attr( $item['id'] ); ?>">
 							<?php echo esc_html( $item['name'] ); ?>
 						</li>
 					<?php endforeach; ?>
@@ -755,8 +665,10 @@ class Advanced_Filter {
 			</div>
 
 				<?php
+			} finally {
 				$content = ob_get_clean();
-				return $content;
+			}
+			return $content;
 		}
 
 		return '';
@@ -765,46 +677,22 @@ class Advanced_Filter {
 		/**
 		 * Search_content
 		 *
+		 * The search filter is drawn through the `ultp_advanced_filter_search_content` filter;
+		 * PostX itself outputs nothing.
+		 *
 		 * @param  mixed $attr array.
 		 * @return string
 		 */
 	public function search_content( $attr ) {
-		$block_name = 'filter-search-adv';
-		$is_active  = ultimate_post()->is_lc_active();
+		/**
+		 * Front-end markup for the Advanced Filter search block.
+		 *
+		 * @param string $content Markup. Empty by default.
+		 * @param array  $attr    Block attributes, unsanitized.
+		 */
+		$content = apply_filters( 'ultp_advanced_filter_search_content', '', (array) $attr );
 
-		if ( ! $is_active ) {
-			return '';
-		}
-
-		$attr = wp_parse_args( $attr, $this->get_search_attributes() );
-
-		$attr['blockId']     = ultimate_post()->sanitize_attr( $attr, 'blockId', 'sanitize_html_class', 'missing_block_id' );
-		$attr['placeholder'] = ultimate_post()->sanitize_attr( $attr, 'placeholder', 'sanitize_text_field' );
-
-		$wrapper_attrs = get_block_wrapper_attributes(
-			array(
-				'class'      => 'ultp-block-' . $attr['blockId'] . ' ultp-filter-search',
-				'aria-label' => 'Search Filter',
-				'role'       => 'searchbox',
-			)
-		);
-
-		ob_start();
-		?>
-		<div <?php echo $wrapper_attrs; ?>>
-			<div class="ultp-filter-search-input">
-				<input
-					type="search"
-					placeholder="<?php echo esc_attr( $attr['placeholder'] ); ?>"
-				/>
-				<span class="ultp-filter-search-input-icon">
-					<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 47.05 47.05" fill="currentColor"><path stroke="currentColor" strokeMiterlimit="10" d="m43.051 45.948-9.618-9.616a20.183 20.183 0 1 1 2.9-2.9l9.617 9.616a2.05 2.05 0 1 1-2.9 2.9Zm-22.367-9.179A16.084 16.084 0 1 0 4.6 20.684a16.1 16.1 0 0 0 16.084 16.085Z"/></svg>
-				</span>
-			</div>
-		</div>
-			<?php
-			$content = ob_get_clean();
-			return $content;
+		return wp_kses( ultimate_post()->esc_filtered_markup( $content, '' ), ultimate_post()->rendered_content_allowed_html() );
 	}
 
 		/**
@@ -814,8 +702,6 @@ class Advanced_Filter {
 		 * @return array
 		 */
 	public function clear_content( $attr ) {
-		$block_name = 'filter-clear';
-		// $is_active     = ultimate_post()->is_lc_active();
 		$attr = wp_parse_args( $attr, $this->get_clear_attributes() );
 
 		$attr['blockId']         = ultimate_post()->sanitize_attr( $attr, 'blockId', 'sanitize_html_class', 'missing_block_id' );
@@ -836,10 +722,11 @@ class Advanced_Filter {
 		);
 
 		ob_start();
-		?>
+		try {
+			?>
 
-		<div class="ultp-block-<?php echo $attr['blockId']; ?>-wrapper">
-			<div <?php echo $selected_filter_wrapper_attr; ?>>
+		<div class="ultp-block-<?php echo esc_attr( sanitize_html_class( $attr['blockId'] ) ); ?>-wrapper">
+			<div <?php echo $selected_filter_wrapper_attr; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built by get_block_wrapper_attributes(), which escapes each value with esc_attr(). ?>>
 				<div class="ultp-selected-filter">
 					<span class="ultp-selected-filter-icon" role="button">
 						<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 31.1 31.25"><path stroke="rgba(0,0,0,0)" strokeMiterlimit="10" d="M27.1 30.153 15.549 18.601 4 30.153a2.05 2.05 0 0 1-2.9-2.9l11.551-11.55L1.1 4.153a2.05 2.05 0 0 1 2.9-2.9l11.549 11.552L27.1 1.253a2.05 2.05 0 0 1 2.9 2.9l-11.553 11.55L30 27.253a2.05 2.05 0 1 1-2.9 2.9Z"/></svg>
@@ -849,7 +736,7 @@ class Advanced_Filter {
 				</div>
 			</div>
 
-			<div <?php echo $wrapper_attrs; ?>>
+			<div <?php echo $wrapper_attrs; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Built by get_block_wrapper_attributes(), which escapes each value with esc_attr(). ?>>
 				<button class="ultp-clear-button">
 				<?php echo esc_html( $attr['clearButtonText'] ); ?>
 				</button>
@@ -857,7 +744,9 @@ class Advanced_Filter {
 		</div>
 
 			<?php
+		} finally {
 			$content = ob_get_clean();
-			return $content;
+		}
+		return $content;
 	}
 }

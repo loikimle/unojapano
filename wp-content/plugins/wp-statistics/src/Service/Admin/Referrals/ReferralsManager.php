@@ -2,6 +2,8 @@
 
 namespace WP_Statistics\Service\Admin\Referrals;
 
+if (!defined('ABSPATH')) exit; // Exit if accessed directly
+
 use WP_STATISTICS\Menus;
 use WP_STATISTICS\Option;
 use WP_STATISTICS\User;
@@ -34,6 +36,12 @@ class ReferralsManager
             // If visitor is referred from external sources, update referrals info
             if ($visitorProfile->isReferred()) {
                 $data['referred']       = $visitorProfile->getReferrer();
+                $data['source_channel'] = $visitorProfile->getSource()->getChannel();
+                $data['source_name']    = $visitorProfile->getSource()->getName();
+            } elseif (strpos((string)$visitorProfile->getSource()->getChannel(), 'paid_') === 0) {
+                // A paid click can come without a referrer (ChatGPT ads, Microsoft Ads), so it is
+                // recognised by its landing URL alone. It still counts as the visitor's last touch.
+                // `referred` is left as it was: there is no new referrer to store.
                 $data['source_channel'] = $visitorProfile->getSource()->getChannel();
                 $data['source_name']    = $visitorProfile->getSource()->getName();
             }

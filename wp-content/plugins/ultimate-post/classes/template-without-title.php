@@ -1,15 +1,15 @@
 <?php
 defined( 'ABSPATH' ) || exit;
 
-$is_block_theme = wp_is_block_theme();
+$ultp_is_block_theme = wp_is_block_theme();
 
 global $ULTP_HEADER_ID;
 global $ULTP_FOOTER_ID;
-$builder_active = ultimate_post()->get_setting( 'ultp_builder' ) != 'false';
-$has_header     = $builder_active ? $ULTP_HEADER_ID : '';
-$has_footer     = $builder_active ? $ULTP_FOOTER_ID : '';
+$ultp_builder_active = ultimate_post()->get_setting( 'ultp_builder' ) != 'false';
+$ultp_has_header     = $ultp_builder_active ? $ULTP_HEADER_ID : '';
+$ultp_has_footer     = $ultp_builder_active ? $ULTP_FOOTER_ID : '';
 
-if ( $is_block_theme ) {
+if ( $ultp_is_block_theme ) {
 	?><!DOCTYPE html>
 	<html <?php language_attributes(); ?>>
 	<head>
@@ -22,11 +22,10 @@ if ( $is_block_theme ) {
 	<?php
 	wp_body_open();
 
-	if ( ! $has_header ) {
-		ob_start();
-		block_template_part( 'header' );
-		$header = ob_get_clean();
-		echo '<header class="wp-block-template-part">' . $header . '</header>';
+	if ( ! $ultp_has_header ) {
+		// Returned instead of echoed, so no output buffer is needed.
+		$ultp_header = ultimate_post()->get_block_template_part( 'header' );
+		echo '<header class="wp-block-template-part">' . wp_kses( $ultp_header, ultimate_post()->rendered_content_allowed_html() ) . '</header>';
 	}
 } else {
 	get_header();
@@ -34,10 +33,10 @@ if ( $is_block_theme ) {
 
 do_action( 'ultp_before_content' );
 
-$width = ultimate_post()->get_setting( 'container_width' );
-$width = $width ? $width : '1140';
+$ultp_width = ultimate_post()->get_setting( 'container_width' );
+$ultp_width = $ultp_width ? $ultp_width : '1140';
 ?>
-<div class="ultp-template-container" style="margin:0 auto;max-width:<?php echo esc_attr( $width ); ?>px; padding: 0 15px; width: -webkit-fill-available; width: -moz-available;">
+<div class="ultp-template-container" style="margin:0 auto;max-width:<?php echo esc_attr( $ultp_width ); ?>px; padding: 0 15px; width: -webkit-fill-available; width: -moz-available;">
 	<?php
 	while ( have_posts() ) :
 		the_post();
@@ -51,19 +50,20 @@ $width = $width ? $width : '1140';
 
 <?php
 do_action( 'ultp_after_content' );
-if ( $is_block_theme ) {
+if ( $ultp_is_block_theme ) {
+	if ( ! $ultp_has_footer ) {
+		// Returned instead of echoed, so no output buffer is needed.
+		$ultp_footer = ultimate_post()->get_block_template_part( 'footer' );
+		if ( $ultp_footer ) {
+			echo '<footer class="wp-block-template-part">' . wp_kses( $ultp_footer, ultimate_post()->rendered_content_allowed_html() ) . '</footer>';
+		}
+	}
+	// wp_head(); // all ready wp head declared in header, i can not find any conflict to check that, if you find any conflict for removing then use it
+	wp_footer();
 	?>
 	</body>
 	</html>
 	<?php
-	if ( ! $has_footer ) {
-		ob_start();
-		block_template_part( 'footer' );
-		$footer = ob_get_clean();
-		echo '<footer class="wp-block-template-part">' . $footer . '</footer>';
-	}
-	// wp_head(); // all ready wp head declared in header, i can not find any conflict to check that, if you find any conflict for removing then use it
-	wp_footer();
 } else {
 	get_footer();
 }

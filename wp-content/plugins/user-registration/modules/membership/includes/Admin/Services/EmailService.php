@@ -15,6 +15,8 @@ namespace WPEverest\URMembership\Admin\Services;
 use UR_Settings_Admin_Email;
 use WPEverest\URMembership\Emails\User\UR_Settings_Membership_Cancellation_User_Email;
 use WPEverest\URMembership\Emails\Admin\UR_Settings_Membership_Cancellation_Admin_Email;
+use WPEverest\URMembership\Emails\User\UR_Settings_Membership_Downgraded_Free_User_Email;
+use WPEverest\URMembership\Emails\Admin\UR_Settings_Membership_Downgraded_Free_Admin_Email;
 use WPEverest\URMembership\Emails\User\UR_Settings_Membership_Ended_User_Email;
 use WPEverest\URMembership\Emails\User\UR_Settings_Membership_Expiring_Soon_User_Email;
 use WPEverest\URMembership\Emails\User\UR_Settings_Membership_Renewal_Reminder_User_Email;
@@ -50,12 +52,12 @@ class EmailService {
 				return $this->send_user_register_admin_email( $data );
 			case 'payment_successful': // payment successful message to member.
 				return self::send_payment_successful_email( $data );
+			case 'payment_successful_admin': // payment successful notification to admin.
+				return self::send_payment_successful_admin_email( $data );
 			case 'payment_retry_failed': // payment retry failed (single retry attempt failed)
 				return self::send_payment_retry_failed_email( $data );
 			case 'payment_retry_cancel': // payment retry exhausted -> final cancellation
 				return self::send_payment_retry_cancel_email( $data );
-			case 'payment_approval': // payment approval message to member.
-				return self::send_payment_approval_email( $data );
 			case 'membership_cancellation_email_user': // membership cancellation email to member.
 				return self::send_membership_cancellation_email_user( $data );
 			case 'membership_cancellation_email_admin': // membership cancellation email to admin.
@@ -66,6 +68,10 @@ class EmailService {
 				return self::send_membership_expiring_soon_email( $data );
 			case 'membership_ended': // membership_ended
 				return self::send_membership_ended_email( $data );
+			case 'membership_downgraded_free_user': // membership downgraded to free plan, email to member.
+				return self::send_membership_downgraded_free_email_user( $data );
+			case 'membership_downgraded_free_admin': // membership downgraded to free plan, email to admin.
+				return self::send_membership_downgraded_free_email_admin( $data );
 			default:
 				break;
 		}
@@ -114,9 +120,37 @@ class EmailService {
 		$login_option = ur_get_user_login_option( $user_id );
 		$email_status = get_user_meta( $user_id, 'ur_confirm_email', true );
 
-		if ( ( ( 'default' === $login_option || 'auto_login' === $login_option || ur_string_to_bool( $email_status ) ) && ur_string_to_bool( get_option( 'user_registration_enable_successfully_registered_email', true ) ) ) ) {
+		// 'payment' (Payment before login): the welcome is whitelisted below so it can be sent, but it must
+		// only go out once payment is confirmed — never before. urm_member_registered can fire before payment
+		// settles (bank transfer fires it at submission while the order is still pending), so hold the welcome
+		// here until the member's latest order is 'completed'. Async gateways and bank approval fire it only
+		// after completion, so the whitelist + this guard deliver it exactly once, after confirmation. UR-4681.
+		if ( 'payment' === $login_option && ! $this->is_member_payment_completed( $user_id ) ) {
+			return;
+		}
+
+		if ( ( ( 'default' === $login_option || 'auto_login' === $login_option || 'payment' === $login_option || ur_string_to_bool( $email_status ) ) && ur_string_to_bool( get_option( 'user_registration_enable_successfully_registered_email', true ) ) ) ) {
 			return \UR_Emailer::user_registration_process_and_send_email( sanitize_email( $data['email'] ), $subject, $message, $headers, array(), $template_id );
 		}
+	}
+
+	/**
+	 * Whether the member's latest membership order has been paid.
+	 *
+	 * Used to hold the "payment before login" welcome email until payment is confirmed. A member with no
+	 * order row (e.g. a free plan) is treated as paid so the welcome is not withheld. UR-4681.
+	 *
+	 * @param int $user_id Member user ID.
+	 * @return bool
+	 */
+	private function is_member_payment_completed( $user_id ) {
+		$order = ( new \WPEverest\URMembership\Admin\Repositories\MembersOrderRepository() )->get_member_orders( $user_id );
+
+		if ( empty( $order ) || empty( $order['status'] ) ) {
+			return true;
+		}
+
+		return 'completed' === $order['status'];
 	}
 
 	/**
@@ -203,8 +237,60 @@ class EmailService {
 		$headers = \UR_Emailer::ur_get_header();
 
 		if ( ur_string_to_bool( get_option( 'user_registration_enable_payment_success_email', true ) ) ) {
-			\UR_Emailer::user_registration_process_and_send_email( $email, $subject, $message, $headers, array(), $template_id );
+			return \UR_Emailer::user_registration_process_and_send_email( $email, $subject, $message, $headers, array(), $template_id );
+
 		}
+
+		return false;
+	}
+
+	/**
+	 * Send payment successful notification to admin.
+	 *
+	 * @param array $data Email data including member_id.
+	 *
+	 * @return bool
+	 */
+	public static function send_payment_successful_admin_email( $data ) {
+		$user_id              = absint( $data['member_id'] );
+		$user                 = get_user_by( 'ID', $user_id );
+		$form_id              = ur_get_form_id_by_userid( $user_id );
+		$data['username']     = $user->user_login;
+		$data['user_email']   = $user->user_email;
+		$subscription_service = new SubscriptionService();
+		$values               = array(
+			'membership_tags' => $subscription_service->get_membership_plan_details( $data ),
+		);
+		$values               = $data + $values;
+
+		$admin_email = get_option( 'user_registration_payments_admin_email_receipents', get_option( 'admin_email' ) );
+		$admin_email = explode( ',', $admin_email );
+		$admin_email = array_map( 'trim', $admin_email );
+
+		$subject  = get_option( 'user_registration_payment_success_admin_email_subject', __( 'Payment Received from {{username}}', 'user-registration' ) );
+		$settings = new \UR_Settings_Payment_Success_Admin_Email();
+		$message  = $settings->ur_get_payment_success_admin_email();
+		$message  = get_option( 'user_registration_payment_success_admin_email', $message );
+
+		list( $message, $subject ) = user_registration_email_content_overrider( $form_id, $settings, $message, $subject );
+
+		$template_id = ur_get_single_post_meta( $form_id, 'user_registration_select_email_template' );
+
+		$message = \UR_Emailer::parse_smart_tags( $message, $values );
+		$subject = \UR_Emailer::parse_smart_tags( $subject, $values );
+		$headers = \UR_Emailer::ur_get_header();
+
+		if ( ur_string_to_bool( get_option( 'user_registration_enable_payment_success_admin_email', true ) ) ) {
+			$result = true;
+			foreach ( $admin_email as $email ) {
+				if ( ! \UR_Emailer::user_registration_process_and_send_email( $email, $subject, $message, $headers, array(), $template_id ) ) {
+					$result = false;
+				}
+			}
+			return $result;
+		}
+
+		return false;
 	}
 
 	/**
@@ -226,8 +312,14 @@ class EmailService {
 		);
 		$values               = $data + $values;
 
+		$email_classes = apply_filters( 'user_registration_email_classes', array() );
+
+		if ( ! isset( $email_classes['UR_Settings_Payment_Retry_Failed_Email'] ) ) {
+			return;
+		}
+
 		$subject  = __( 'Payment Attempt Failed – Action Required on {{blog_info}}', 'user-registration' );
-		$settings = new \UR_Settings_Payment_Retry_Failed_Email();
+		$settings = $email_classes['UR_Settings_Payment_Retry_Failed_Email'];
 		$message  = $settings->ur_get_payment_retry_failed_email();
 		$message  = get_option( 'user_registration_payment_retry_failed_email', $message );
 		$message  = \UR_Emailer::parse_smart_tags( $message, $values );
@@ -256,8 +348,14 @@ class EmailService {
 		);
 		$values               = $data + $values;
 
+		$email_classes = apply_filters( 'user_registration_email_classes', array() );
+
+		if ( ! isset( $email_classes['UR_Settings_Payment_Retry_Cancel_Email'] ) ) {
+			return;
+		}
+
 		$subject  = __( 'Payment Cancelled – Registration Cancelled on {{blog_info}}', 'user-registration' );
-		$settings = new \UR_Settings_Payment_Retry_Cancel_Email();
+		$settings = $email_classes['UR_Settings_Payment_Retry_Cancel_Email'];
 		$message  = $settings->ur_get_payment_retry_cancel_email();
 		$message  = get_option( 'user_registration_payment_retry_cancel_email', $message );
 		$message  = \UR_Emailer::parse_smart_tags( $message, $values );
@@ -267,98 +365,64 @@ class EmailService {
 		return \UR_Emailer::user_registration_process_and_send_email( $email, $subject, $message, $headers, array(), 0 );
 	}
 
-	/**
-	 * Send payment successful email
-	 *
-	 * @param $data
-	 *
-	 * @return bool|mixed|void
-	 */
-	public function send_payment_approval_email( $data ) {
-		// Keeping for backward compatibility need to be removed on future releases.
-		if ( ! ur_string_to_bool( get_option( 'user_registration_enable_payment_approval_email', true ) ) || ! $this->validate_email_fields( $data ) ) {
-			return;
-		}
-		$subject        = __( 'Payment Approved!', 'user-registration' );
-		$currency       = get_option( 'user_registration_payment_currency', 'USD' );
-		$currencies     = ur_payment_integration_get_currencies();
-		$symbol         = $currencies[ $currency ]['symbol'];
-		$message        = sprintf( __( 'Hi <b><i>%1$s</i></b>, Your payment of amount %2$s for the membership: <b>%3$s</b> has been approved by admin.', 'user-registration' ), $data['display_name'] ?? '', number_format( $data['total_amount'], 2 ) . $symbol, $data['post_title'] ?? '' ) . "\n\n";
-		$extra_message  = __( 'You can now login as a member.' );
-		$final_greeting = __( 'Thank You.', 'user-registration' );
-
-		$template_file = locate_template( 'payment-approval-email.php' );
-
-		if ( ! $template_file ) {
-			$template_file = UR_MEMBERSHIP_DIR . 'includes/Templates/Emails/payment-approval-email.php';
-		}
-		ob_start();
-		require $template_file;
-
-		$message = ob_get_clean();
-		$message = apply_filters( 'ur_membership_payment_successful_email_custom_template', $message, $subject );
-		$headers = \UR_Emailer::ur_get_header();
-
-		return wp_mail( $data['user_email'], $subject, $message, $headers );
-	}
-	//  /**
-	//   * Send payment successful email
-	//   *
-	//   * @param $data
-	//   *
-	//   * @return bool|mixed|void
-	//   */
-	//  public function send_payment_successful_email( $data ) {
-	//      if ( ! $this->validate_email_fields( $data ) ) {
-	//          return false;
-	//      }
-	//      $subject          = __( 'Payment Received!', 'user-registration' );
-	//      $user             = get_userdata( $data['member_id'] );
-	//      $order            = $data['order'];
-	//      $subscription     = $data['subscription'];
-	//      $membership_metas = $data['membership_metas'];
-	//      $extra_message    = $data['extra_message'] ?? '';
-	//      $currency         = get_option( 'user_registration_payment_currency', 'USD' );
-	//      $currencies       = ur_payment_integration_get_currencies();
-	//      $symbol           = $currencies[ $currency ]['symbol'];
+	// **
+	// * Send payment successful email
+	// *
+	// * @param $data
+	// *
+	// * @return bool|mixed|void
+	// */
+	// public function send_payment_successful_email( $data ) {
+	// if ( ! $this->validate_email_fields( $data ) ) {
+	// return false;
+	// }
+	// $subject          = __( 'Payment Received!', 'user-registration' );
+	// $user             = get_userdata( $data['member_id'] );
+	// $order            = $data['order'];
+	// $subscription     = $data['subscription'];
+	// $membership_metas = $data['membership_metas'];
+	// $extra_message    = $data['extra_message'] ?? '';
+	// $currency         = get_option( 'user_registration_payment_currency', 'USD' );
+	// $currencies       = ur_payment_integration_get_currencies();
+	// $symbol           = $currencies[ $currency ]['symbol'];
 	//
-	//      $total = $order['total_amount'];
+	// $total = $order['total_amount'];
 	//
-	//      if ( isset( $order['coupon'] ) && ! empty( $order['coupon'] ) && "bank" !== $order['payment_method'] && isset( $membership_metas ) && ( "paid" === $membership_metas['type'] || ( "subscription" === $membership_metas['type'] && "off" === $order['trial_status'] ) ) ) {
-	//          $discount_amount = ( $order['coupon_discount_type'] === 'fixed' ) ? $order['coupon_discount'] : $order['total_amount'] * $order['coupon_discount'] / 100;
-	//          $total           = $order['total_amount'] - $discount_amount;
-	//      }
-	//      $billing_cycle = ( "subscription" === $membership_metas['type'] ) ? ( 'day' === $membership_metas['subscription']['duration'] ) ? esc_html( 'Daily', 'user-registration' ) : ( esc_html( ucfirst( $membership_metas['subscription']['duration'] . 'ly' ) ) ) : 'N/A';
+	// if ( isset( $order['coupon'] ) && ! empty( $order['coupon'] ) && "bank" !== $order['payment_method'] && isset( $membership_metas ) && ( "paid" === $membership_metas['type'] || ( "subscription" === $membership_metas['type'] && "off" === $order['trial_status'] ) ) ) {
+	// $discount_amount = ( $order['coupon_discount_type'] === 'fixed' ) ? $order['coupon_discount'] : $order['total_amount'] * $order['coupon_discount'] / 100;
+	// $total           = $order['total_amount'] - $discount_amount;
+	// }
+	// $billing_cycle = ( "subscription" === $membership_metas['type'] ) ? ( 'day' === $membership_metas['subscription']['duration'] ) ? esc_html( 'Daily', 'user-registration' ) : ( esc_html( ucfirst( $membership_metas['subscription']['duration'] . 'ly' ) ) ) : 'N/A';
 	//
-	//      $invoice_details = array(
-	//          'membership_name'   => esc_html( $membership_metas['post_title'] ),
-	//          'trial_status'      => esc_html( $order['trial_status'] ),
-	//          'trial_start_date'  => esc_html( $subscription['trial_start_date'] ),
-	//          'trial_end_date'    => esc_html( $subscription['trial_end_date'] ),
-	//          'next_billing_date' => esc_html( $subscription['next_billing_date'] ),
-	//          'payment_date'      => esc_html( $order['created_at'] ),
-	//          'billing_cycle'     => esc_html( $billing_cycle ),
-	//          'amount'            => $symbol . number_format( $membership_metas['amount'], 2 ),
-	//          'trial_amount'      => $symbol . number_format( ( 'on' === $order['trial_status'] ) ? $order['total_amount'] : 0, 2 ),
-	//          'coupon_discount'   => isset( $order['coupon_discount'] ) ? ( ( isset( $order['coupon_discount_type'] ) && $order['coupon_discount_type'] == 'percent' ) ? $order['coupon_discount'] . '%' : $symbol . $order['coupon_discount'] ) : '',
-	//          'coupon'            => esc_html( $order['coupon'] ?? '' ),
-	//          'total'             => $symbol . number_format( $total, 2 ),
-	//      );
+	// $invoice_details = array(
+	// 'membership_name'   => esc_html( $membership_metas['post_title'] ),
+	// 'trial_status'      => esc_html( $order['trial_status'] ),
+	// 'trial_start_date'  => esc_html( $subscription['trial_start_date'] ),
+	// 'trial_end_date'    => esc_html( $subscription['trial_end_date'] ),
+	// 'next_billing_date' => esc_html( $subscription['next_billing_date'] ),
+	// 'payment_date'      => esc_html( $order['created_at'] ),
+	// 'billing_cycle'     => esc_html( $billing_cycle ),
+	// 'amount'            => $symbol . number_format( $membership_metas['amount'], 2 ),
+	// 'trial_amount'      => $symbol . number_format( ( 'on' === $order['trial_status'] ) ? $order['total_amount'] : 0, 2 ),
+	// 'coupon_discount'   => isset( $order['coupon_discount'] ) ? ( ( isset( $order['coupon_discount_type'] ) && $order['coupon_discount_type'] == 'percent' ) ? $order['coupon_discount'] . '%' : $symbol . $order['coupon_discount'] ) : '',
+	// 'coupon'            => esc_html( $order['coupon'] ?? '' ),
+	// 'total'             => $symbol . number_format( $total, 2 ),
+	// );
 	//
-	//      $template_file = locate_template( 'payment-successful-email.php' );
+	// $template_file = locate_template( 'payment-successful-email.php' );
 	//
-	//      if ( ! $template_file ) {
-	//          $template_file = UR_MEMBERSHIP_DIR . 'includes/Templates/Emails/payment-successful-email.php';
-	//      }
-	//      ob_start();
-	//      require $template_file;
+	// if ( ! $template_file ) {
+	// $template_file = UR_MEMBERSHIP_DIR . 'includes/Templates/Emails/payment-successful-email.php';
+	// }
+	// ob_start();
+	// require $template_file;
 	//
-	//      $message = ob_get_clean();
-	//      $message = apply_filters( 'ur_membership_payment_successful_email_custom_template', $message, $subject );
-	//      $headers = \UR_Emailer::ur_get_header();
+	// $message = ob_get_clean();
+	// $message = apply_filters( 'ur_membership_payment_successful_email_custom_template', $message, $subject );
+	// $headers = \UR_Emailer::ur_get_header();
 	//
-	//      return wp_mail( $user->user_email, $subject, $message, $headers );
-	//  }
+	// return wp_mail( $user->user_email, $subject, $message, $headers );
+	// }
 
 	/**
 	 * Validate email fields
@@ -433,7 +497,7 @@ class EmailService {
 			'membership_tags' => $membership_tags,
 		);
 		$values  = $data + $values;
-		$message = apply_filters( 'user_registration_process_smart_tags', get_option( 'user_registration_membership_cancellation_admin_email_message', $settings->user_registration_get_membership_cancellation_user_email() ), $values, $form_id );
+		$message = apply_filters( 'user_registration_process_smart_tags', get_option( 'user_registration_membership_cancellation_user_email', $settings->user_registration_get_membership_cancellation_user_email() ), $values, $form_id );
 
 		$message     = apply_filters( 'ur_membership_membership_cancellation_email_custom_template', $message, $subject );
 		$template_id = ur_get_single_post_meta( $form_id, 'user_registration_select_email_template' );
@@ -450,11 +514,7 @@ class EmailService {
 	 * @since 1.0.0
 	 */
 	public static function is_membership_email_enabled( $option ) {
-		if ( ! ur_string_to_bool( get_option( 'user_registration_enable_membership_cancellation_admin_email', true ) ) ) {
-			return false;
-		}
-
-		return true;
+		return ur_string_to_bool( get_option( $option, true ) );
 	}
 
 	/**
@@ -495,7 +555,7 @@ class EmailService {
 		);
 		$values = $data + $values;
 
-		$message = apply_filters( 'user_registration_process_smart_tags', get_option( 'user_registration_membership_cancellation_admin_email_message', $settings->user_registration_get_membership_cancellation_admin_email() ), $values, $form_id );
+		$message = apply_filters( 'user_registration_process_smart_tags', get_option( 'user_registration_membership_cancellation_admin_email', $settings->user_registration_get_membership_cancellation_admin_email() ), $values, $form_id );
 
 		$message     = apply_filters( 'ur_membership_membership_cancellation_email_custom_template', $message, $subject );
 		$template_id = ur_get_single_post_meta( $form_id, 'user_registration_select_email_template' );
@@ -505,12 +565,96 @@ class EmailService {
 		return \UR_Emailer::user_registration_process_and_send_email( get_option( 'admin_email' ), $subject, $message, $headers, array(), $template_id );
 	}
 
+	/**
+	 * Send membership downgraded to free plan email to the member.
+	 *
+	 * @param $data
+	 *
+	 * @return bool|mixed|void
+	 */
+	public function send_membership_downgraded_free_email_user( $data ) {
+		if ( empty( $data['member_id'] ) || empty( $data['membership'] ) || ! ur_string_to_bool( get_option( 'user_registration_enable_membership_downgraded_free_user_email', true ) ) ) {
+			return false;
+		}
+
+		$user                          = get_userdata( $data['member_id'] );
+		$form_id                       = ur_get_form_id_by_userid( $data['member_id'] );
+		$settings                      = new UR_Settings_Membership_Downgraded_Free_User_Email();
+		$subscription_service          = new SubscriptionService();
+		$membership_tags               = $subscription_service->get_membership_plan_details( $data );
+		$previous_membership_plan_name = ! empty( $data['current_membership_id'] ) ? get_the_title( $data['current_membership_id'] ) : '';
+
+		$membership_tags['previous_membership_plan_name'] = $previous_membership_plan_name;
+
+		$values  = array(
+			'membership_tags' => $membership_tags,
+		);
+		$values  = $data + $values;
+		$subject = get_option( 'user_registration_membership_downgraded_free_user_email_subject', esc_html__( 'Your membership has changed to {{membership_plan_name}}', 'user-registration' ) );
+		$message = apply_filters( 'user_registration_process_smart_tags', get_option( 'user_registration_membership_downgraded_free_user_email', $settings->user_registration_get_membership_downgraded_free_user_email() ), $values, $form_id );
+
+		$message     = apply_filters( 'ur_membership_membership_downgraded_free_email_custom_template', $message, $subject );
+		$template_id = ur_get_single_post_meta( $form_id, 'user_registration_select_email_template' );
+		$subject     = \UR_Emailer::parse_smart_tags( $subject, $values );
+		// Not a recognized tag in UR_Smart_Tags's whitelist, so replace it directly here.
+		$subject = str_replace( '{{previous_membership_plan_name}}', $previous_membership_plan_name, $subject );
+		$message = str_replace( '{{previous_membership_plan_name}}', $previous_membership_plan_name, $message );
+		$headers = \UR_Emailer::ur_get_header();
+
+		return \UR_Emailer::user_registration_process_and_send_email( $user->user_email, $subject, $message, $headers, array(), $template_id );
+	}
+
+	/**
+	 * Send membership downgraded to free plan email to admin.
+	 *
+	 * @param $data
+	 *
+	 * @return bool|mixed|void
+	 */
+	public function send_membership_downgraded_free_email_admin( $data ) {
+		if ( empty( $data['member_id'] ) || empty( $data['membership'] ) || ! ur_string_to_bool( get_option( 'user_registration_enable_membership_downgraded_free_admin_email', true ) ) ) {
+			return false;
+		}
+
+		$form_id                       = ur_get_form_id_by_userid( $data['member_id'] );
+		$settings                      = new UR_Settings_Membership_Downgraded_Free_Admin_Email();
+		$subscription_service          = new SubscriptionService();
+		$membership_tags               = $subscription_service->get_membership_plan_details( $data );
+		$previous_membership_plan_name = ! empty( $data['current_membership_id'] ) ? get_the_title( $data['current_membership_id'] ) : '';
+
+		$membership_tags['previous_membership_plan_name'] = $previous_membership_plan_name;
+
+		$values  = array(
+			'membership_tags' => $membership_tags,
+		);
+		$values  = $data + $values;
+		$subject = get_option( 'user_registration_membership_downgraded_free_admin_email_subject', esc_html__( 'Membership Downgraded to Free: {{username}}', 'user-registration' ) );
+		$message = apply_filters( 'user_registration_process_smart_tags', get_option( 'user_registration_membership_downgraded_free_admin_email', $settings->user_registration_get_membership_downgraded_free_admin_email() ), $values, $form_id );
+
+		$message     = apply_filters( 'ur_membership_membership_downgraded_free_email_custom_template', $message, $subject );
+		$template_id = ur_get_single_post_meta( $form_id, 'user_registration_select_email_template' );
+		$subject     = \UR_Emailer::parse_smart_tags( $subject, $values );
+		// Not a recognized tag in UR_Smart_Tags's whitelist, so replace it directly here.
+		$subject = str_replace( '{{previous_membership_plan_name}}', $previous_membership_plan_name, $subject );
+		$message = str_replace( '{{previous_membership_plan_name}}', $previous_membership_plan_name, $message );
+		$headers = \UR_Emailer::ur_get_header();
+
+		return \UR_Emailer::user_registration_process_and_send_email( get_option( 'admin_email' ), $subject, $message, $headers, array(), $template_id );
+	}
+
 	public function send_membership_renewal_email( $data ) {
+		// Renewal reminder only applies to automatic renewal; a subscription under manual renewal gets the expiring soon email instead.
+		if ( 'automatic' !== urm_get_renewal_behaviour( $data['member_id'], $data['subscription_id'] ?? 0 ) ) {
+			return false;
+		}
+
 		$subject = get_option( 'user_registration_membership_renewal_reminder_user_email_subject', esc_html__( 'Your Membership Renews Soon', 'user-registration' ) );
 		$user    = get_userdata( $data['member_id'] );
 
 		$form_id  = ur_get_form_id_by_userid( $data['member_id'] );
 		$settings = new UR_Settings_Membership_Renewal_Reminder_User_Email();
+
+		$data['renewal_date'] = ! empty( $data['next_billing_date'] ) ? date_i18n( get_option( 'date_format' ), strtotime( $data['next_billing_date'] ) ) : '';
 
 		$message = apply_filters( 'user_registration_process_smart_tags', get_option( 'user_registration_membership_renewal_reminder_user_email_message', $settings->user_registration_get_membership_renewal_reminder_user_email() ), $data, $form_id );
 
@@ -525,6 +669,11 @@ class EmailService {
 	}
 
 	public function send_membership_expiring_soon_email( $data ) {
+		// Expiring soon only applies to manual renewal; a subscription under automatic renewal gets the renewal reminder email instead.
+		if ( 'manual' !== urm_get_renewal_behaviour( $data['member_id'], $data['subscription_id'] ?? 0 ) ) {
+			return false;
+		}
+
 		$subject = get_option( 'user_registration_membership_expiring_soon_user_email_subject', esc_html__( 'Your Membership Expires on {{membership_end_date}}', 'user-registration' ) );
 
 		$form_id              = ur_get_form_id_by_userid( $data['member_id'] );
@@ -532,7 +681,13 @@ class EmailService {
 		$subscription_service = new SubscriptionService();
 		$tags                 = $subscription_service->get_membership_plan_details( $data );
 
-		$message = apply_filters( 'user_registration_process_smart_tags', get_option( 'user_registration_membership_expiring_soon_user_email_message', $settings->user_registration_get_membership_expiring_soon_user_email() ), $tags, $form_id );
+		$membership_url = esc_url( ur_get_page_id( 'myaccount' ) > 0 ? ur_get_page_permalink( 'myaccount' ) : ur_get_page_permalink( 'login' ) );
+		$membership_url = trailingslashit( $membership_url ) . 'ur-membership/';
+
+		$values = array( 'membership_tags' => $tags, 'renewal_link' => $membership_url, 'email' => $data['user_email'] ) + $data;
+
+		$message = apply_filters( 'user_registration_process_smart_tags', get_option( 'user_registration_membership_expiring_soon_user_email_message', $settings->user_registration_get_membership_expiring_soon_user_email() ), $values, $form_id );
+		$subject = apply_filters( 'user_registration_process_smart_tags', $subject, $values, $form_id );
 
 		$message = apply_filters( 'ur_membership_expiring_soon_email_custom_template', $message, $subject );
 
@@ -564,7 +719,9 @@ class EmailService {
 		$subscription_service = new SubscriptionService();
 		$tags                 = $subscription_service->get_membership_plan_details( $data );
 
-		$message = apply_filters( 'user_registration_process_smart_tags', get_option( 'user_registration_membership_ended_user_email_message', $settings->user_registration_get_membership_ended_user_email() ), $tags, $form_id );
+		$values = array( 'membership_tags' => $tags, 'email' => $data['user_email'] ) + $data;
+
+		$message = apply_filters( 'user_registration_process_smart_tags', get_option( 'user_registration_membership_ended_user_email_message', $settings->user_registration_get_membership_ended_user_email() ), $values, $form_id );
 
 		$message = apply_filters( 'ur_membership_membership_ended_email_custom_template', $message, $subject );
 
@@ -603,6 +760,6 @@ class EmailService {
 		$message = apply_filters( 'ur_membership_registration_email_custom_template', $message, $subject );
 		$headers = \UR_Emailer::ur_get_header();
 
-		return wp_mail( $data['email'], $subject, $message, $headers );
+		return \UR_Emailer::user_registration_process_and_send_email( $data['email'], $subject, $message, $headers, array(), 0 );
 	}
 }

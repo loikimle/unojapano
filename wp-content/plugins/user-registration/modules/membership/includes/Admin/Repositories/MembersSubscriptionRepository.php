@@ -23,6 +23,32 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 	}
 
 	/**
+	 * Activate subscriptions that were left 'pending' even though their order is 'completed'.
+	 *
+	 * The real-time payment confirmation can mark an order completed without flipping the linked
+	 * subscription to active, and the event-window backfill skips orders that are already
+	 * completed — leaving such subscriptions stranded as 'pending' forever. A completed order is
+	 * proof of payment, so this heals them. Gateway-agnostic; runs off local data only.
+	 *
+	 * @return int Number of subscriptions activated.
+	 */
+	public function activate_pending_with_completed_orders() {
+		// Only activate subscriptions whose start date has already arrived, so a future-dated /
+		// scheduled subscription is never activated early. A completed order with a non-future
+		// start date that is still pending is an anomaly left by a partial confirmation.
+		$updated = $this->wpdb()->query(
+			"UPDATE $this->table s
+			 JOIN $this->orders_table o ON o.subscription_id = s.ID AND o.status = 'completed'
+			 SET s.status = 'active'
+			 WHERE s.status = 'pending'
+			   AND s.start_date IS NOT NULL
+			   AND s.start_date <= NOW()"
+		);
+
+		return is_numeric( $updated ) ? (int) $updated : 0;
+	}
+
+	/**
 	 * Get members subscription by their ID
 	 *
 	 * @param $member_id
@@ -82,6 +108,29 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 		);
 
 		return ! $result ? false : $result;
+	}
+
+	/**
+	 * Update a row only if it still carries the PayPal subscription ID the caller last read.
+	 *
+	 * Guards a webhook/backfill write against the row having switched to a different PayPal
+	 * subscription (e.g. an upgrade) between the caller's read and this write.
+	 *
+	 * @param int    $id                       Row ID.
+	 * @param array  $data                     Columns to update.
+	 * @param string $expected_subscription_id PayPal subscription ID the row must still carry.
+	 *
+	 * @return int|false Rows affected (0 means the row had already moved on), false on DB error.
+	 */
+	public function update_if_subscription_id_matches( $id, $data, $expected_subscription_id ) {
+		return $this->wpdb()->update(
+			$this->table,
+			$data,
+			array(
+				'ID'              => $id,
+				'subscription_id' => $expected_subscription_id,
+			)
+		);
 	}
 
 	/**
@@ -145,34 +194,60 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 	}
 
 	/**
-	 * Return all subscription which are about to be billed on the specified date
+	 * Return subscriptions whose next billing date falls in [ $start_date, $end_date ].
 	 *
-	 * @param $check_date
+	 * Used by renewal / expiring-soon reminder crons. A closed range (not a single day)
+	 * lets a missed daily cron catch up on later runs; callers must dedupe per billing
+	 * cycle so a recovered send is not repeated.
 	 *
-	 * @return array|object|stdClass[]
+	 * @param string $start_date Inclusive lower bound (Y-m-d or datetime).
+	 * @param string $end_date   Inclusive upper bound (Y-m-d or datetime).
+	 *
+	 * @return array
 	 */
-	public function get_about_to_expire_subscriptions( $check_date ) {
-		$sql = sprintf(
-			"
-						SELECT wu.user_email,
-						       wu.user_login as username,
-						       wu.ID as member_id,
-						       wp.post_title as membership_plan_name,
-						       wums.item_id as membership,
-						       wums.next_billing_date,
-						       wums.expiry_date
-						FROM  $this->table wums
-					    LEFT JOIN $this->users_table wu ON wums.user_id = wu.ID
-					    LEFT JOIN $this->posts_table wp ON wums.item_id = wp.ID
-						WHERE NOT wums.status = 'canceled'
-						AND wums.next_billing_date = '%s'
-						",
-			$check_date
+	public function get_about_to_expire_subscriptions( $start_date, $end_date = null ) {
+		// Back-compat: single argument used to mean an exact calendar day.
+		if ( null === $end_date ) {
+			$end_date   = $start_date;
+			$start_date = $start_date;
+		}
+
+		$result = $this->wpdb()->get_results(
+			$this->wpdb()->prepare(
+				"SELECT wu.user_email,
+				       wu.user_login as username,
+				       wu.ID as member_id,
+				       wp.post_title as membership_plan_name,
+				       wums.item_id as membership,
+				       wums.ID as subscription_id,
+				       wums.next_billing_date,
+				       wums.expiry_date
+				FROM {$this->table} wums
+				LEFT JOIN {$this->users_table} wu ON wums.user_id = wu.ID
+				LEFT JOIN {$this->posts_table} wp ON wums.item_id = wp.ID
+				WHERE wums.status != %s
+				AND DATE(wums.next_billing_date) >= DATE(%s)
+				AND DATE(wums.next_billing_date) <= DATE(%s)",
+				'canceled',
+				$start_date,
+				$end_date
+			),
+			ARRAY_A
 		);
 
-		$result = $this->wpdb()->get_results( $sql, ARRAY_A );
+		if ( ! $result ) {
+			return array();
+		}
 
-		return ! $result ? array() : $result;
+		// PHP filter, not a SQL join - the per-subscription usermeta key can't be indexed and forces a full table scan.
+		return array_values(
+			array_filter(
+				$result,
+				function ( $subscription ) {
+					return ! get_user_meta( $subscription['member_id'], 'urm_pending_cancel_' . $subscription['subscription_id'], true );
+				}
+			)
+		);
 	}
 
 	/**
@@ -190,13 +265,14 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 						       wu.ID as member_id,
 						       wp.post_title as membership_plan_name,
 						       wums.item_id as membership,
+						       wums.ID as subscription_id,
 						       wums.next_billing_date,
 						       wums.expiry_date
 						FROM  $this->table wums
 					    LEFT JOIN $this->users_table wu ON wums.user_id = wu.ID
 					    LEFT JOIN $this->posts_table wp ON wums.item_id = wp.ID
 						WHERE wums.status = 'expired'
-						AND wums.expiry_date = '%s'
+						AND wums.expiry_date >= '%s'
 						",
 			$check_date
 		);
@@ -222,6 +298,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 						       wp.post_title as membership_plan_name,
 						       wums.item_id as membership,
 						       wums.ID as subscription_id,
+						       wums.subscription_id as gateway_subscription_id,
 						       wums.next_billing_date,
 						       wums.expiry_date
 						FROM  $this->table wums
@@ -268,7 +345,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 		}
 
 		// Get retry settings
-		$retry_count = (int) get_option( 'user_registration_payment_retry_count', 3 );
+		$retry_count    = (int) get_option( 'user_registration_payment_retry_count', 3 );
 		$retry_interval = (int) get_option( 'user_registration_payment_retry_interval', 3 );
 
 		// Calculate a retry window in days
@@ -277,7 +354,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 		// Calculate the date from which we need to fetch subscriptions
 		// We want subscriptions updated within the last X days based on the retry window
 		$current_date = current_time( 'mysql' );
-		$check_date = date( 'Y-m-d H:i:s', strtotime( "-{$retry_window_days} days", strtotime( $current_date ) ) );
+		$check_date   = date( 'Y-m-d H:i:s', strtotime( "-{$retry_window_days} days", strtotime( $current_date ) ) );
 
 		$sql = sprintf(
 			"
@@ -297,7 +374,7 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 			LEFT JOIN $this->users_table wu ON wums.user_id = wu.ID
 			LEFT JOIN $this->posts_table wp ON wums.item_id = wp.ID
 			LEFT JOIN $this->orders_table wo ON wums.ID = wo.subscription_id
-			WHERE (wums.status = 'failed' OR wums.status = 'expired')
+			WHERE wums.status = 'expired'
 			AND wums.updated_at >= '%s'
 			ORDER BY wums.updated_at ASC
 			",
@@ -320,5 +397,27 @@ class MembersSubscriptionRepository extends BaseRepository implements MembersSub
 		);
 
 		return $result ? $result : false;
+	}
+
+	/**
+	 * Get all subscriptions paid via PayPal REST that have a PayPal subscription ID stored.
+	 *
+	 * @return array
+	 */
+	public function get_paypal_subscriptions_for_backfill() {
+		$result = $this->wpdb()->get_results(
+			"SELECT DISTINCT wums.*
+			 FROM {$this->table} wums
+			 LEFT JOIN {$this->orders_table} wo ON wums.ID = wo.subscription_id
+			 WHERE (
+			     wo.payment_method = 'paypal'
+			     OR wums.subscription_id LIKE 'I-%'
+			 )
+			 AND wums.subscription_id != ''
+			 AND wums.subscription_id IS NOT NULL",
+			ARRAY_A
+		);
+
+		return $result ? $result : array();
 	}
 }

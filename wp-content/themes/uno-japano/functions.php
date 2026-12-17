@@ -260,7 +260,7 @@ add_filter( 'learndash_quiz_continue_link', 'returnNextTestUrlOnQuizContinueLink
  */
 function returnNextTestUrlOnQuizContinueLink( $returnLink, $redirectUrl ) {
 	$redirectUrl  = home_url( 'activity' );
-	$nextTestLink = get_field( 'next_test_link' );
+	$nextTestLink = function_exists( 'get_field' ) ? get_field( 'next_test_link' ) : null;
 
 	if ( ! empty( $nextTestLink ) ) {
 		$redirectUrl = $nextTestLink;

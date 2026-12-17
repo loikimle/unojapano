@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInit1cdea6241c2f0f91931358c057d761fa
+class ComposerStaticIniteb868c9ca1ae6cdd8a66a85e711868d2
 {
     public static $prefixLengthsPsr4 = array (
         'C' =>
@@ -76,6 +76,7 @@ class ComposerStaticInit1cdea6241c2f0f91931358c057d761fa
         'WPSEO_Redirect_Apache_Exporter' => __DIR__ . '/../..' . '/classes/redirect/exporters/redirect-apache-exporter.php',
         'WPSEO_Redirect_CSV_Exporter' => __DIR__ . '/../..' . '/classes/redirect/exporters/redirect-csv-exporter.php',
         'WPSEO_Redirect_CSV_Loader' => __DIR__ . '/../..' . '/classes/redirect/loaders/redirect-csv-loader.php',
+        'WPSEO_Redirect_Control_Chars_Validation' => __DIR__ . '/../..' . '/classes/redirect/validation/redirect-control-chars-validation.php',
         'WPSEO_Redirect_Endpoint_Validation' => __DIR__ . '/../..' . '/classes/redirect/validation/redirect-endpoint-validation.php',
         'WPSEO_Redirect_Exporter' => __DIR__ . '/../..' . '/classes/redirect/exporters/redirect-exporter-interface.php',
         'WPSEO_Redirect_File_Exporter' => __DIR__ . '/../..' . '/classes/redirect/exporters/redirect-file-exporter.php',
@@ -94,7 +95,6 @@ class ComposerStaticInit1cdea6241c2f0f91931358c057d761fa
         'WPSEO_Redirect_Option' => __DIR__ . '/../..' . '/classes/redirect/redirect-option.php',
         'WPSEO_Redirect_Option_Exporter' => __DIR__ . '/../..' . '/classes/redirect/exporters/redirect-option-exporter.php',
         'WPSEO_Redirect_Page' => __DIR__ . '/../..' . '/classes/redirect/redirect-page.php',
-        'WPSEO_Redirect_Page_Presenter' => __DIR__ . '/../..' . '/src/deprecated/classes/redirect/presenters/redirect-page-presenter.php',
         'WPSEO_Redirect_Presence_Validation' => __DIR__ . '/../..' . '/classes/redirect/validation/redirect-presence-validation.php',
         'WPSEO_Redirect_Presenter' => __DIR__ . '/../..' . '/classes/redirect/presenters/redirect-presenter-interface.php',
         'WPSEO_Redirect_Quick_Edit_Presenter' => __DIR__ . '/../..' . '/classes/redirect/presenters/redirect-quick-edit-presenter.php',
@@ -130,6 +130,14 @@ class ComposerStaticInit1cdea6241c2f0f91931358c057d761fa
         'Yoast\\WP\\SEO\\Integrations\\Third_Party\\TranslationsPress' => __DIR__ . '/../..' . '/src/integrations/third-party/translationspress.php',
         'Yoast\\WP\\SEO\\Integrations\\Third_Party\\Wincher_Keyphrases' => __DIR__ . '/../..' . '/src/integrations/third-party/wincher-keyphrases.php',
         'Yoast\\WP\\SEO\\Models\\Prominent_Words' => __DIR__ . '/../..' . '/src/models/prominent-words.php',
+        'Yoast\\WP\\SEO\\Premium\\AI\\Bulk_Editor\\User_Interface\\Bulk_Editor_Premium_Integration' => __DIR__ . '/../..' . '/src/ai/bulk-editor/user-interface/bulk-editor-premium-integration.php',
+        'Yoast\\WP\\SEO\\Premium\\AI\\Bulk_Suggestions\\Application\\Bulk_Suggestions_Provider' => __DIR__ . '/../..' . '/src/ai/bulk-suggestions/application/bulk-suggestions-provider.php',
+        'Yoast\\WP\\SEO\\Premium\\AI\\Bulk_Suggestions\\Application\\Subject_Builder_Interface' => __DIR__ . '/../..' . '/src/ai/bulk-suggestions/application/subject-builder-interface.php',
+        'Yoast\\WP\\SEO\\Premium\\AI\\Bulk_Suggestions\\Domain\\Minimal_Content_Policy' => __DIR__ . '/../..' . '/src/ai/bulk-suggestions/domain/minimal-content-policy.php',
+        'Yoast\\WP\\SEO\\Premium\\AI\\Bulk_Suggestions\\Domain\\Subject' => __DIR__ . '/../..' . '/src/ai/bulk-suggestions/domain/subject.php',
+        'Yoast\\WP\\SEO\\Premium\\AI\\Bulk_Suggestions\\Domain\\Subject_Build_Exception' => __DIR__ . '/../..' . '/src/ai/bulk-suggestions/domain/subject-build-exception.php',
+        'Yoast\\WP\\SEO\\Premium\\AI\\Bulk_Suggestions\\Infrastructure\\WordPress_Subject_Builder' => __DIR__ . '/../..' . '/src/ai/bulk-suggestions/infrastructure/wordpress-subject-builder.php',
+        'Yoast\\WP\\SEO\\Premium\\AI\\Bulk_Suggestions\\User_Interface\\AI_Bulk_Suggestions_Route' => __DIR__ . '/../..' . '/src/ai/bulk-suggestions/user-interface/ai-bulk-suggestions-route.php',
         'Yoast\\WP\\SEO\\Premium\\AI\\Optimize\\Optimizer\\Application\\Optimizer' => __DIR__ . '/../..' . '/src/ai/optimize/optimizer/application/optimizer.php',
         'Yoast\\WP\\SEO\\Premium\\AI\\Optimize\\Optimizer\\Domain\\Suggestion' => __DIR__ . '/../..' . '/src/ai/optimize/optimizer/domain/suggestion.php',
         'Yoast\\WP\\SEO\\Premium\\AI\\Optimize\\Optimizer\\Domain\\Suggestion_Interface' => __DIR__ . '/../..' . '/src/ai/optimize/optimizer/domain/suggestion-interface.php',
@@ -142,20 +150,26 @@ class ComposerStaticInit1cdea6241c2f0f91931358c057d761fa
         'Yoast\\WP\\SEO\\Premium\\AI\\Summarize\\Application\\Summarizer' => __DIR__ . '/../..' . '/src/ai/summarize/application/summarizer.php',
         'Yoast\\WP\\SEO\\Premium\\AI\\Summarize\\User_Interface\\AI_Summarize_Integration' => __DIR__ . '/../..' . '/src/ai/summarize/user-interface/ai-summarize-integration.php',
         'Yoast\\WP\\SEO\\Premium\\AI\\Summarize\\User_Interface\\AI_Summarize_Route' => __DIR__ . '/../..' . '/src/ai/summarize/user-interface/ai-summarize-route.php',
-        'Yoast\\WP\\SEO\\Premium\\AI_Suggestions_Postprocessor\\Application\\AI_Suggestions_Serializer' => __DIR__ . '/../..' . '/src/deprecated/ai-suggestions-postprocessor/application/ai-suggestions-serializer.php',
-        'Yoast\\WP\\SEO\\Premium\\AI_Suggestions_Postprocessor\\Application\\AI_Suggestions_Unifier' => __DIR__ . '/../..' . '/src/deprecated/ai-suggestions-postprocessor/application/ai-suggestions-unifier.php',
-        'Yoast\\WP\\SEO\\Premium\\AI_Suggestions_Postprocessor\\Application\\Sentence_Processor' => __DIR__ . '/../..' . '/src/deprecated/ai-suggestions-postprocessor/application/sentence-processor.php',
-        'Yoast\\WP\\SEO\\Premium\\AI_Suggestions_Postprocessor\\Application\\Suggestion_Processor' => __DIR__ . '/../..' . '/src/deprecated/ai-suggestions-postprocessor/application/suggestion-processor.php',
-        'Yoast\\WP\\SEO\\Premium\\AI_Suggestions_Postprocessor\\Domain\\Suggestion' => __DIR__ . '/../..' . '/src/deprecated/ai-suggestions-postprocessor/domain/suggestion.php',
-        'Yoast\\WP\\SEO\\Premium\\AI_Suggestions_Postprocessor\\Domain\\Suggestion_Interface' => __DIR__ . '/../..' . '/src/deprecated/ai-suggestions-postprocessor/domain/suggestion-interface.php',
-        'Yoast\\WP\\SEO\\Premium\\Actions\\AI_Base_Action' => __DIR__ . '/../..' . '/src/deprecated/actions/ai-base-action.php',
-        'Yoast\\WP\\SEO\\Premium\\Actions\\AI_Generator_Action' => __DIR__ . '/../..' . '/src/deprecated/actions/ai-generator-action.php',
-        'Yoast\\WP\\SEO\\Premium\\Actions\\AI_Optimizer_Action' => __DIR__ . '/../..' . '/src/deprecated/actions/ai-optimizer-action.php',
+        'Yoast\\WP\\SEO\\Premium\\Abilities\\Application\\Bot_Blocking_Manager' => __DIR__ . '/../..' . '/src/abilities/application/bot-blocking-manager.php',
+        'Yoast\\WP\\SEO\\Premium\\Abilities\\Application\\Redirects_Collector' => __DIR__ . '/../..' . '/src/abilities/application/redirects-collector.php',
+        'Yoast\\WP\\SEO\\Premium\\Abilities\\Infrastructure\\Blockable_Bot_Map' => __DIR__ . '/../..' . '/src/abilities/infrastructure/blockable-bot-map.php',
+        'Yoast\\WP\\SEO\\Premium\\Abilities\\Infrastructure\\Date_Field_Validator' => __DIR__ . '/../..' . '/src/abilities/infrastructure/date-field-validator.php',
+        'Yoast\\WP\\SEO\\Premium\\Abilities\\Infrastructure\\Redirects_Provider' => __DIR__ . '/../..' . '/src/abilities/infrastructure/redirects-provider.php',
+        'Yoast\\WP\\SEO\\Premium\\Abilities\\Infrastructure\\User_Schema_Repository' => __DIR__ . '/../..' . '/src/abilities/infrastructure/user-schema-repository.php',
+        'Yoast\\WP\\SEO\\Premium\\Abilities\\User_Interface\\Abilities\\Abstract_Blocked_Bots_Ability' => __DIR__ . '/../..' . '/src/abilities/user-interface/abilities/abstract-blocked-bots-ability.php',
+        'Yoast\\WP\\SEO\\Premium\\Abilities\\User_Interface\\Abilities\\Get_Blocked_Bots_Ability' => __DIR__ . '/../..' . '/src/abilities/user-interface/abilities/get-blocked-bots-ability.php',
+        'Yoast\\WP\\SEO\\Premium\\Abilities\\User_Interface\\Abilities\\Get_Redirects_Ability' => __DIR__ . '/../..' . '/src/abilities/user-interface/abilities/get-redirects-ability.php',
+        'Yoast\\WP\\SEO\\Premium\\Abilities\\User_Interface\\Abilities\\Update_Blocked_Bots_Ability' => __DIR__ . '/../..' . '/src/abilities/user-interface/abilities/update-blocked-bots-ability.php',
+        'Yoast\\WP\\SEO\\Premium\\Abilities\\User_Interface\\Abilities_Integration' => __DIR__ . '/../..' . '/src/abilities/user-interface/abilities-integration.php',
+        'Yoast\\WP\\SEO\\Premium\\Abilities\\User_Interface\\Author_Fields_Integration' => __DIR__ . '/../..' . '/src/abilities/user-interface/author-fields-integration.php',
+        'Yoast\\WP\\SEO\\Premium\\Abilities\\User_Interface\\Global_Setting_Fields_Integration' => __DIR__ . '/../..' . '/src/abilities/user-interface/global-setting-fields-integration.php',
+        'Yoast\\WP\\SEO\\Premium\\Abilities\\User_Interface\\Organization_Fields_Integration' => __DIR__ . '/../..' . '/src/abilities/user-interface/organization-fields-integration.php',
         'Yoast\\WP\\SEO\\Premium\\Actions\\Link_Suggestions_Action' => __DIR__ . '/../..' . '/src/actions/link-suggestions-action.php',
         'Yoast\\WP\\SEO\\Premium\\Actions\\Prominent_Words\\Complete_Action' => __DIR__ . '/../..' . '/src/actions/prominent-words/complete-action.php',
         'Yoast\\WP\\SEO\\Premium\\Actions\\Prominent_Words\\Content_Action' => __DIR__ . '/../..' . '/src/actions/prominent-words/content-action.php',
         'Yoast\\WP\\SEO\\Premium\\Actions\\Prominent_Words\\Save_Action' => __DIR__ . '/../..' . '/src/actions/prominent-words/save-action.php',
         'Yoast\\WP\\SEO\\Premium\\Addon_Installer' => __DIR__ . '/../..' . '/src/addon-installer.php',
+        'Yoast\\WP\\SEO\\Premium\\Bulk_Editor\\User_Interface\\Bulk_Editor_Morphology_Integration' => __DIR__ . '/../..' . '/src/bulk-editor/user-interface/bulk-editor-morphology-integration.php',
         'Yoast\\WP\\SEO\\Premium\\Conditionals\\AI_Summarize_Disable_Conditional' => __DIR__ . '/../..' . '/src/conditionals/ai-summarize-disable-conditional.php',
         'Yoast\\WP\\SEO\\Premium\\Conditionals\\AI_Summarize_Support_Conditional' => __DIR__ . '/../..' . '/src/conditionals/ai-summarize-support-conditional.php',
         'Yoast\\WP\\SEO\\Premium\\Conditionals\\Admin_Or_Introductions_Route_Conditional' => __DIR__ . '/../..' . '/src/conditionals/admin-or-introductions-route-conditional.php',
@@ -173,20 +187,7 @@ class ComposerStaticInit1cdea6241c2f0f91931358c057d761fa
         'Yoast\\WP\\SEO\\Premium\\DOM_Manager\\Application\\Node_Processor' => __DIR__ . '/../..' . '/src/dom-manager/application/node-processor.php',
         'Yoast\\WP\\SEO\\Premium\\Database\\Migration_Runner_Premium' => __DIR__ . '/../..' . '/src/database/migration-runner-premium.php',
         'Yoast\\WP\\SEO\\Premium\\Exceptions\\Forbidden_Property_Mutation_Exception' => __DIR__ . '/../..' . '/src/exceptions/forbidden-property-mutation-exception.php',
-        'Yoast\\WP\\SEO\\Premium\\Exceptions\\Remote_Request\\Bad_Request_Exception' => __DIR__ . '/../..' . '/src/deprecated/exceptions/remote-request/bad-request-exception.php',
-        'Yoast\\WP\\SEO\\Premium\\Exceptions\\Remote_Request\\Forbidden_Exception' => __DIR__ . '/../..' . '/src/deprecated/exceptions/remote-request/forbidden-exception.php',
-        'Yoast\\WP\\SEO\\Premium\\Exceptions\\Remote_Request\\Internal_Server_Error_Exception' => __DIR__ . '/../..' . '/src/deprecated/exceptions/remote-request/internal-server-error-exception.php',
-        'Yoast\\WP\\SEO\\Premium\\Exceptions\\Remote_Request\\Not_Found_Exception' => __DIR__ . '/../..' . '/src/deprecated/exceptions/remote-request/not-found-exception.php',
-        'Yoast\\WP\\SEO\\Premium\\Exceptions\\Remote_Request\\Payment_Required_Exception' => __DIR__ . '/../..' . '/src/deprecated/exceptions/remote-request/payment-required-exception.php',
-        'Yoast\\WP\\SEO\\Premium\\Exceptions\\Remote_Request\\Remote_Request_Exception' => __DIR__ . '/../..' . '/src/deprecated/exceptions/remote-request/remote-request-exception.php',
-        'Yoast\\WP\\SEO\\Premium\\Exceptions\\Remote_Request\\Request_Timeout_Exception' => __DIR__ . '/../..' . '/src/deprecated/exceptions/remote-request/request-timeout-exception.php',
-        'Yoast\\WP\\SEO\\Premium\\Exceptions\\Remote_Request\\Service_Unavailable_Exception' => __DIR__ . '/../..' . '/src/deprecated/exceptions/remote-request/service-unavailable-exception.php',
-        'Yoast\\WP\\SEO\\Premium\\Exceptions\\Remote_Request\\Too_Many_Requests_Exception' => __DIR__ . '/../..' . '/src/deprecated/exceptions/remote-request/too-many-requests-exception.php',
-        'Yoast\\WP\\SEO\\Premium\\Exceptions\\Remote_Request\\Unauthorized_Exception' => __DIR__ . '/../..' . '/src/deprecated/exceptions/remote-request/unauthorized-exception.php',
-        'Yoast\\WP\\SEO\\Premium\\Exceptions\\Remote_Request\\WP_Request_Exception' => __DIR__ . '/../..' . '/src/deprecated/exceptions/remote-request/wp-request-exception.php',
         'Yoast\\WP\\SEO\\Premium\\Generated\\Cached_Container' => __DIR__ . '/../..' . '/src/generated/container.php',
-        'Yoast\\WP\\SEO\\Premium\\Helpers\\AI_Generator_Helper' => __DIR__ . '/../..' . '/src/deprecated/helpers/ai-generator-helper.php',
-        'Yoast\\WP\\SEO\\Premium\\Helpers\\AI_Optimizer_Helper' => __DIR__ . '/../..' . '/src/deprecated/helpers/ai-optimizer-helper.php',
         'Yoast\\WP\\SEO\\Premium\\Helpers\\Current_Page_Helper' => __DIR__ . '/../..' . '/src/helpers/current-page-helper.php',
         'Yoast\\WP\\SEO\\Premium\\Helpers\\Prominent_Words_Helper' => __DIR__ . '/../..' . '/src/helpers/prominent-words-helper.php',
         'Yoast\\WP\\SEO\\Premium\\Helpers\\Version_Helper' => __DIR__ . '/../..' . '/src/helpers/version-helper.php',
@@ -194,13 +195,11 @@ class ComposerStaticInit1cdea6241c2f0f91931358c057d761fa
         'Yoast\\WP\\SEO\\Premium\\Initializers\\Introductions_Initializer' => __DIR__ . '/../..' . '/src/initializers/introductions-initializer.php',
         'Yoast\\WP\\SEO\\Premium\\Initializers\\Plugin' => __DIR__ . '/../..' . '/src/initializers/plugin.php',
         'Yoast\\WP\\SEO\\Premium\\Initializers\\Redirect_Handler' => __DIR__ . '/../..' . '/src/initializers/redirect-handler.php',
+        'Yoast\\WP\\SEO\\Premium\\Initializers\\Register_Fields' => __DIR__ . '/../..' . '/src/initializers/register-fields.php',
         'Yoast\\WP\\SEO\\Premium\\Initializers\\Woocommerce' => __DIR__ . '/../..' . '/src/initializers/woocommerce.php',
         'Yoast\\WP\\SEO\\Premium\\Initializers\\Wp_Cli_Initializer' => __DIR__ . '/../..' . '/src/initializers/wp-cli-initializer.php',
         'Yoast\\WP\\SEO\\Premium\\Integrations\\Abstract_OpenGraph_Integration' => __DIR__ . '/../..' . '/src/integrations/abstract-opengraph-integration.php',
-        'Yoast\\WP\\SEO\\Premium\\Integrations\\Admin\\Ai_Consent_Integration' => __DIR__ . '/../..' . '/src/deprecated/integrations/admin/ai-consent-integration.php',
-        'Yoast\\WP\\SEO\\Premium\\Integrations\\Admin\\Ai_Generator_Integration' => __DIR__ . '/../..' . '/src/deprecated/integrations/admin/ai-generator-integration.php',
         'Yoast\\WP\\SEO\\Premium\\Integrations\\Admin\\Ai_Optimize_Fallback_Integration' => __DIR__ . '/../..' . '/src/integrations/admin/ai-optimize-fallback-integration.php',
-        'Yoast\\WP\\SEO\\Premium\\Integrations\\Admin\\Ai_Optimize_Integration' => __DIR__ . '/../..' . '/src/deprecated/integrations/admin/ai-optimize-integration.php',
         'Yoast\\WP\\SEO\\Premium\\Integrations\\Admin\\Cornerstone_Column_Integration' => __DIR__ . '/../..' . '/src/integrations/admin/cornerstone-column-integration.php',
         'Yoast\\WP\\SEO\\Premium\\Integrations\\Admin\\Cornerstone_Taxonomy_Column_Integration' => __DIR__ . '/../..' . '/src/integrations/admin/cornerstone-taxonomy-column-integration.php',
         'Yoast\\WP\\SEO\\Premium\\Integrations\\Admin\\Extension_Importer\\Content_Processor' => __DIR__ . '/../..' . '/src/integrations/admin/extension-importer/content-processor.php',
@@ -242,8 +241,6 @@ class ComposerStaticInit1cdea6241c2f0f91931358c057d761fa
         'Yoast\\WP\\SEO\\Premium\\Integrations\\OpenGraph_Term_Archive' => __DIR__ . '/../..' . '/src/integrations/opengraph-term-archive.php',
         'Yoast\\WP\\SEO\\Premium\\Integrations\\Organization_Schema_Integration' => __DIR__ . '/../..' . '/src/integrations/organization-schema-integration.php',
         'Yoast\\WP\\SEO\\Premium\\Integrations\\Publishing_Principles_Schema_Integration' => __DIR__ . '/../..' . '/src/integrations/publishing-principles-schema-integration.php',
-        'Yoast\\WP\\SEO\\Premium\\Integrations\\Routes\\AI_Generator_Route' => __DIR__ . '/../..' . '/src/deprecated/integrations/routes/ai-generator-route.php',
-        'Yoast\\WP\\SEO\\Premium\\Integrations\\Routes\\AI_Optimizer_Route' => __DIR__ . '/../..' . '/src/deprecated/integrations/routes/ai-optimizer-route.php',
         'Yoast\\WP\\SEO\\Premium\\Integrations\\Routes\\Workouts_Routes_Integration' => __DIR__ . '/../..' . '/src/integrations/routes/workouts-routes-integration.php',
         'Yoast\\WP\\SEO\\Premium\\Integrations\\Third_Party\\Algolia' => __DIR__ . '/../..' . '/src/integrations/third-party/algolia.php',
         'Yoast\\WP\\SEO\\Premium\\Integrations\\Third_Party\\EDD' => __DIR__ . '/../..' . '/src/integrations/third-party/edd.php',
@@ -256,7 +253,6 @@ class ComposerStaticInit1cdea6241c2f0f91931358c057d761fa
         'Yoast\\WP\\SEO\\Premium\\Integrations\\Watchers\\Stale_Cornerstone_Content_Watcher' => __DIR__ . '/../..' . '/src/integrations/watchers/stale-cornerstone-content-watcher.php',
         'Yoast\\WP\\SEO\\Premium\\Introductions\\Application\\AI_Optimize_Classic_Introduction' => __DIR__ . '/../..' . '/src/introductions/application/ai-optimize-classic-introduction.php',
         'Yoast\\WP\\SEO\\Premium\\Introductions\\Application\\Ai_Fix_Assessments_Introduction' => __DIR__ . '/../..' . '/src/introductions/application/ai-fix-assessments-introduction.php',
-        'Yoast\\WP\\SEO\\Premium\\Introductions\\Application\\Ai_Generate_Titles_And_Descriptions_Introduction' => __DIR__ . '/../..' . '/src/deprecated/introductions/application/ai-generate-titles-and-descriptions-introduction.php',
         'Yoast\\WP\\SEO\\Premium\\Main' => __DIR__ . '/../..' . '/src/main.php',
         'Yoast\\WP\\SEO\\Premium\\Presenters\\Icons\\Checkmark_Icon_Presenter' => __DIR__ . '/../..' . '/src/presenters/icons/checkmark-icon-presenter.php',
         'Yoast\\WP\\SEO\\Premium\\Presenters\\Icons\\Cross_Icon_Presenter' => __DIR__ . '/../..' . '/src/presenters/icons/cross-icon-presenter.php',
@@ -286,9 +282,9 @@ class ComposerStaticInit1cdea6241c2f0f91931358c057d761fa
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit1cdea6241c2f0f91931358c057d761fa::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit1cdea6241c2f0f91931358c057d761fa::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInit1cdea6241c2f0f91931358c057d761fa::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticIniteb868c9ca1ae6cdd8a66a85e711868d2::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticIniteb868c9ca1ae6cdd8a66a85e711868d2::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticIniteb868c9ca1ae6cdd8a66a85e711868d2::$classMap;
 
         }, null, ClassLoader::class);
     }

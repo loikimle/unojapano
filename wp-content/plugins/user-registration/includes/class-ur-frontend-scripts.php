@@ -202,9 +202,14 @@ class UR_Frontend_Scripts {
 				'deps'    => array( 'jquery', 'ur-jquery-validate', 'ur-inputmask' ),
 				'version' => UR_VERSION,
 			),
+			'ur-tooltip-sanitize'        => array(
+				'src'     => self::get_asset_url( 'assets/js/frontend/ur-tooltip-sanitize' . $suffix . '.js' ),
+				'deps'    => array(),
+				'version' => UR_VERSION,
+			),
 			'ur-form-validator'          => array(
 				'src'     => self::get_asset_url( 'assets/js/frontend/user-registration-form-validator' . $suffix . '.js' ),
-				'deps'    => array( 'jquery', 'user-registration' ),
+				'deps'    => array( 'jquery', 'user-registration', 'ur-tooltip-sanitize' ),
 				'version' => UR_VERSION,
 			),
 			'ur-lost-password'           => array(
@@ -233,7 +238,10 @@ class UR_Frontend_Scripts {
 				'version' => '3.0.0',
 			),
 			'ur-recaptcha-hcaptcha'      => array(
-				'src'     => 'https://hcaptcha.com/1/api.js?onload=onloadURHcaptchaCallback&render=explicit',
+				// recaptchacompat=off prevents hCaptcha from aliasing window.grecaptcha,
+				// which would otherwise collide with Google reCAPTCHA when another plugin
+				// (e.g. Gravity Forms reCAPTCHA add-on) loads Google's api.js on the same page.
+				'src'     => 'https://hcaptcha.com/1/api.js?onload=onloadURHcaptchaCallback&render=explicit&recaptchacompat=off',
 				'deps'    => array(),
 				'version' => UR_VERSION,
 			),
@@ -244,7 +252,7 @@ class UR_Frontend_Scripts {
 			),
 			'ur-my-account'              => array(
 				'src'     => self::get_asset_url( 'assets/js/frontend/my-account' . $suffix . '.js' ),
-				'deps'    => array( 'jquery', 'user-registration', 'sweetalert2' ),
+				'deps'    => array( 'jquery', 'user-registration', 'sweetalert2', 'ur-tooltip-sanitize' ),
 				'version' => UR_VERSION,
 			),
 			'ur-login'                   => array(
@@ -493,6 +501,7 @@ class UR_Frontend_Scripts {
 					'deps'    => '',
 					'version' => UR_VERSION,
 					'media'   => 'all',
+					'has_rtl' => true,
 				),
 			)
 		);
@@ -550,7 +559,7 @@ class UR_Frontend_Scripts {
 
 				return array(
 					'ajax_url'                             => admin_url( 'admin-ajax.php' ),
-					'user_registration_form_data_save'     => wp_create_nonce( 'user_registration_form_data_save_nonce' ),
+
 					'user_registration_update_state_field' => wp_create_nonce( 'user_registration_update_state_field_nonce' ),
 					'user_registration_profile_details_save' => wp_create_nonce( 'user_registration_profile_details_save_nonce' ),
 					'user_registration_profile_picture_upload_nonce' => wp_create_nonce( 'user_registration_profile_picture_upload_nonce' ),
@@ -580,8 +589,10 @@ class UR_Frontend_Scripts {
 						'user_under_approval'         => get_option( 'user_registration_successful_form_submission_message_admin_approval', esc_html__( 'User registered. Wait until admin approves your registration.', 'user-registration' ) ),
 						'user_email_pending'          => get_option( 'user_registration_successful_form_submission_message_email_confirmation', esc_html__( 'User registered. Verify your email by clicking on the link sent to your email.', 'user-registration' ) ),
 						'captcha_error'               => get_option( 'user_registration_form_submission_error_message_recaptcha', esc_html__( 'Captcha code error, please try again.', 'user-registration' ) ),
+						'captcha_pending'             => esc_html__( 'Verifying you are human. Please try again in a moment.', 'user-registration' ),
 						'hide_password_title'         => esc_html__( 'Hide Password', 'user-registration' ),
 						'show_password_title'         => esc_html__( 'Show Password', 'user-registration' ),
+						'dismiss'                     => esc_html__( 'Dismiss', 'user-registration' ),
 						'i18n_total_field_value_zero' => esc_html__( 'Total field value should be greater than zero.', 'user-registration' ),
 						'i18n_discount_total_zero'    => esc_html__( 'Discounted amount cannot be less than or equals to Zero. Please adjust your coupon code.', 'user-registration' ),
 						'password_strength_error'     => esc_html__( 'Password strength is not strong enough', 'user-registration' ),

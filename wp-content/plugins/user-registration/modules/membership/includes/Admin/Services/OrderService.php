@@ -21,7 +21,9 @@ class OrderService {
 	public function prepare_orders_data( $data, $member_id, $subscription, $upgrade_details = null, $is_renewal = false ) {
 
 		$current_user = wp_get_current_user();
-		$is_admin     = ( isset( $current_user->roles ) && ! empty( $current_user->roles ) && $current_user->roles[0] == 'administrator' );
+		// Only treat as admin-created when the order is built from the admin Members UI.
+		$is_frontend = isset( $data['context'] ) && 'frontend' === $data['context'];
+		$is_admin    = ! $is_frontend && ( ! empty( $current_user->roles ) && in_array( 'administrator', (array) $current_user->roles, true ) );
 
 		$membership = get_post( $data['membership_data']['membership'], ARRAY_A );
 
@@ -67,12 +69,28 @@ class OrderService {
 			$total      = number_format( $membership_meta['amount'], 2, '.', '' );
 		}
 
-		if ( isset( $membership_meta['trial_status'] ) && 'on' == $membership_meta['trial_status'] ) {
-			$total = 0;
-		} elseif ( 'bank' === $data['membership_data']['payment_method'] && ur_check_module_activation( 'coupon' ) && ! empty( $data['coupon_data'] ) ) {
+		// Pre-discount base, used as the ratio reference for manual local pricing below.
+		$base_amount = (float) $total;
 
-				$discount_amount = ( isset( $data['coupon_data']['coupon_discount_type'] ) && 'fixed' === $data['coupon_data']['coupon_discount_type'] ) ? $data['coupon_data']['coupon_discount'] : $total * $data['coupon_data']['coupon_discount'] / 100;
-				$total           = $total - $discount_amount;
+		$coupon_discount_amount = 0;
+		$has_trial              = isset( $membership_meta['trial_status'] ) && 'on' == $membership_meta['trial_status'];
+
+		if ( $has_trial ) {
+			$total = 0;
+		} elseif ( ur_check_module_activation( 'coupon' ) && ! empty( $data['coupon_data'] ) ) {
+			$coupon_discount_amount = ( isset( $data['coupon_data']['coupon_discount_type'] ) && 'fixed' === $data['coupon_data']['coupon_discount_type'] )
+				? floatval( $data['coupon_data']['coupon_discount'] )
+				: $total * floatval( $data['coupon_data']['coupon_discount'] ) / 100;
+			$total                  = max( 0, $total - $coupon_discount_amount );
+		}
+
+		// For upgrades, replace $total with the pre-tax prorated amount so that
+		// tax and total_amount are both calculated on the correct base.
+		// PayPal bills a trial-plan upgrade nothing up front, so its order stays 0; other gateways keep the prorated amount.
+		$is_proration_upgrade_order = false;
+		if ( ! empty( $upgrade_details ) && isset( $upgrade_details['chargeable_amount'] ) ) {
+			$total                      = ( $has_trial && 'paypal' === ( $data['membership_data']['payment_method'] ?? '' ) ) ? 0 : floatval( $upgrade_details['chargeable_amount'] );
+			$is_proration_upgrade_order = true;
 		}
 
 		$local_currency_converted_amount = 0;
@@ -82,12 +100,14 @@ class OrderService {
 			$ur_zone_id     = ! empty( $data['local_currency_details']['urm_zone_id'] ) ? $data['local_currency_details']['urm_zone_id'] : '';
 
 			if ( ! empty( $local_currency ) && ! empty( $ur_zone_id ) && ur_check_module_activation( 'local-currency' ) && UR_PRO_ACTIVE && class_exists( CoreFunctions::class ) ) {
-				$currency            = $local_currency;
 				$pricing_data        = CoreFunctions::ur_get_pricing_zone_by_id( $ur_zone_id );
 				$local_currency_data = ! empty( $membership_meta['local_currency'] ) ? $membership_meta['local_currency'] : array();
 
 				if ( ! empty( $local_currency_data ) && ur_string_to_bool( $local_currency_data['is_enable'] ) ) {
-					$total                           = CoreFunctions::ur_get_amount_after_conversion( $total, $currency, $pricing_data, $local_currency_data, $ur_zone_id );
+					$currency                        = $local_currency;
+					// Pass $base_amount so manual pricing scales the flat price by the discount
+					// ratio (a 100% coupon converts 0 to 0, not back to the full local price).
+					$total                           = CoreFunctions::ur_get_amount_after_conversion( $total, $currency, $pricing_data, $local_currency_data, $ur_zone_id, $base_amount );
 					$local_currency_converted_amount = CoreFunctions::ur_get_amount_after_conversion( $membership_meta['amount'], $currency, $pricing_data, $local_currency_data, $ur_zone_id );
 				}
 			}
@@ -119,8 +139,10 @@ class OrderService {
 			'created_by'      => isset( $current_user ) && $current_user->ID != 0 ? $current_user->ID : absint( $member_id ),
 			'transaction_id'  => $transaction_id,
 			'payment_method'  => ( $data['membership_data']['payment_method'] ) ? sanitize_text_field( $data['membership_data']['payment_method'] ) : '',
-			'total_amount'    => ! empty( $upgrade_details ) ? $upgrade_details['chargeable_amount'] : $total,
-			'status'          => ( 'free' === $membership_meta['type'] || $is_admin ) ? 'completed' : 'pending',
+			'total_amount'    => number_format( $total, 2, '.', '' ),
+			// UR-4386: a one-time free order (paid plan + 100% coupon, payment_method="free") has no
+			// gateway step, so complete it immediately like a free plan.
+			'status'          => ( 'free' === $membership_meta['type'] || $is_admin || ( 'free' === ( $data['membership_data']['payment_method'] ?? '' ) && 0.0 === (float) $total && $coupon_discount_amount > 0 ) ) ? 'completed' : 'pending',
 			'order_type'      => $order_type,
 			'trial_status'    => ( ! empty( $upgrade_details ) && ( 'on' === $upgrade_details['trial_status'] ) ) ? 'on' : ( isset( $membership_meta['trial_status'] ) ? sanitize_text_field( $membership_meta['trial_status'] ) : 'off' ),
 			'notes'           => $note,
@@ -137,6 +159,27 @@ class OrderService {
 			$orders_meta[] = array(
 				'meta_key'   => 'tax_data',
 				'meta_value' => json_encode( $tax_details ),
+			);
+		}
+
+		if ( $is_proration_upgrade_order ) {
+			$orders_meta[] = array(
+				'meta_key'   => 'is_proration_upgrade',
+				'meta_value' => '1',
+			);
+		}
+
+		if ( ! empty( $data['coupon_data'] ) && $coupon_discount_amount > 0 ) {
+			$orders_meta[] = array(
+				'meta_key'   => 'coupon_data',
+				'meta_value' => json_encode(
+					array(
+						'coupon_code'          => isset( $data['coupon_data']['coupon_code'] ) ? $data['coupon_data']['coupon_code'] : '',
+						'coupon_discount_type' => isset( $data['coupon_data']['coupon_discount_type'] ) ? $data['coupon_data']['coupon_discount_type'] : '',
+						'coupon_discount'      => isset( $data['coupon_data']['coupon_discount'] ) ? $data['coupon_data']['coupon_discount'] : 0,
+						'discount_amount'      => number_format( $coupon_discount_amount, 2, '.', '' ),
+					)
+				),
 			);
 		}
 

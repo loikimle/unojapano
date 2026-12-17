@@ -2,7 +2,7 @@
 /**
  * UR_FORMBRICKS Class to collect formbricks data.
  *
- * Explore more what information is shared https://docs.wpuserregistration.com/docs/miscellaneous-settings/#1-toc-title
+ * Explore more what information is shared https://docs.wpuserregistration.com/global-settings/advanced-settings/#allow-usage-tracking
  *
  * @package User_Registration
  * @since  xx.xx.xx
@@ -99,6 +99,10 @@ if ( ! class_exists( 'UR_FORMBRICKS' ) ) {
 		 * @return void
 		 */
 		public function supported_screen_ids() {
+			if ( ! function_exists( 'ur_get_screen_ids' ) ) {
+				include_once untrailingslashit( plugin_dir_path( UR_PLUGIN_FILE ) ) . '/includes/admin/functions-ur-admin.php';
+			}
+
 			$all_screen_id = ur_get_screen_ids();
 
 			return array_diff( $all_screen_id, array( 'profile', 'user-edit' ) );

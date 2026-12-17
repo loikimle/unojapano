@@ -462,6 +462,10 @@ if (
 							'Invalid suggestions response - not an array'
 						);
 						hideSuggestions( type );
+						enableBrowserAutofill(
+							addressInput,
+							document.activeElement === addressInput
+						);
 						return;
 					}
 
@@ -474,6 +478,10 @@ if (
 
 					if ( safeSuggestions.length === 0 ) {
 						hideSuggestions( type );
+						enableBrowserAutofill(
+							addressInput,
+							document.activeElement === addressInput
+						);
 						return;
 					}
 
@@ -679,6 +687,7 @@ if (
 			const setFieldValue = ( input, value ) => {
 				if ( input ) {
 					input.value = value;
+					input.setAttribute( 'value', value );
 					input.dispatchEvent( new Event( 'change' ) );
 
 					// Also trigger Select2 update if it's a Select2 field.

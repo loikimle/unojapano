@@ -79,9 +79,9 @@ jQuery( function( $ ) {
 					field.find( '.select2-selection__placeholder' ).text( fieldLocale.label );
 				}
 
-				// Required.
+				// Required. A field the locale hides is not required, as on the server.
 				if ( typeof fieldLocale.required !== 'undefined' ) {
-					field_is_required( field, fieldLocale.required );
+					field_is_required( field, fieldLocale.required && true !== fieldLocale.hidden );
 				} else {
 					field_is_required( field, false );
 				}
@@ -91,13 +91,12 @@ jQuery( function( $ ) {
 					field.data( 'priority', fieldLocale.priority );
 				}
 
-				// Hidden fields.
-				if ( 'state' !== key ) {
-					if ( typeof fieldLocale.hidden !== 'undefined' && true === fieldLocale.hidden ) {
-						field.hide().find( ':input' ).val( '' );
-					} else {
-						field.show();
-					}
+				// Hidden fields. country-select.js swaps the State input for a hidden
+				// one when the country has an empty state list; keep that row hidden.
+				if ( true === fieldLocale.hidden ) {
+					field.hide().find( ':input' ).val( '' );
+				} else if ( 'state' !== key || ! field.find( 'input[type="hidden"]' ).length ) {
+					field.show();
 				}
 
 				// Class changes.

@@ -1,1 +1,1 @@
-<?php return array('version' => '05becbfc0a0ae9d63c32');
+<?php return array('version' => 'ed532885a75fe302c53e');

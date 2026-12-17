@@ -15,6 +15,7 @@ if(!class_exists('THWCFD_Admin')):
 class THWCFD_Admin {
 	private $plugin_name;
 	private $version;
+	private $ui_revamp_announcement_dismissal_version = 'v2';
 	private $screen_id;
 
 	/**
@@ -31,6 +32,9 @@ class THWCFD_Admin {
 	
 	public function enqueue_styles_and_scripts($hook) {
 		if(strpos($hook, 'page_checkout_form_designer') !== false) {
+			if ( ! THWCFD_Admin_Checkout_Form_Revamp::use_legacy_admin_ui() ) {
+				return;
+			}
 			$debug_mode = apply_filters('thwcfd_debug_mode', false);
 			$suffix = $debug_mode ? '' : '.min';
 			
@@ -91,6 +95,10 @@ class THWCFD_Admin {
 	}
 	
 	public function output_settings(){
+		if ( ! THWCFD_Admin_Checkout_Form_Revamp::use_legacy_admin_ui() ) {
+			THWCFD_Admin_Checkout_Form_Revamp::render_page();
+			return;
+		}
 		echo '<div class="wrap">';
 		
 		echo '<h2>'. esc_html__('Checkout Form', 'woo-checkout-field-editor-pro') .'</h2>';
@@ -104,6 +112,10 @@ class THWCFD_Admin {
 		if($tab === 'advanced_settings'){			
 			$advanced_settings = THWCFD_Admin_Settings_Advanced::instance();	
 			$advanced_settings->render_page();
+			// Reload the revamped UI when saving turns legacy mode off.
+			if ( ! THWCFD_Admin_Checkout_Form_Revamp::use_legacy_admin_ui( true ) ) {
+				echo '<script>window.location.replace(' . wp_json_encode( admin_url( 'admin.php?page=checkout_form_designer&tab=advanced_settings' ) ) . ');</script>';
+			}
 		}elseif($tab === 'pro'){
 			$pro_details = THWCFD_Admin_Settings_Pro::instance();	
 			$pro_details->render_page();
@@ -140,7 +152,7 @@ class THWCFD_Admin {
 						
 						printf(
 							/* translators: %s: Support team link */
-							esc_html__("Our Checkout Field Editor now supports WooCommerce Checkout Blocks! Currently, a few field types are available, and more will be added soon. 
+							esc_html__("Our Checkout Field Editor now supports WooCommerce Checkout Blocks!
 							If you're using Block Checkout, make sure to switch to the Block Checkout Fields tab, otherwise, your changes won’t be reflected. Have questions or need help? 
 							Reach out to our  %s .", 'woo-checkout-field-editor-pro'),
 							'<a href="https://www.themehigh.com/docs/support/" target="_blank" class="quick-widget-support-link">' . esc_html__(' Support team', 'woo-checkout-field-editor-pro') . '</a>'
@@ -152,6 +164,107 @@ class THWCFD_Admin {
         </div>
 		<?php
 
+	}
+
+	/**
+	 * Save the current user's UI revamp announcement dismissal and redirect to settings.
+	 *
+	 * @internal
+	 */
+	public function ui_revamp_announcement_popup_actions(){
+		$page = isset($_GET['page']) && is_string($_GET['page']) ? sanitize_key(wp_unslash($_GET['page'])) : '';
+		if($page !== 'checkout_form_designer' || !isset($_GET['thwcfd_ui_revamp_announcement_dismiss'])){
+			return;
+		}
+
+		$nonce = isset($_GET['thwcfd_ui_revamp_announcement_nonce']) && is_string($_GET['thwcfd_ui_revamp_announcement_nonce']) ? sanitize_text_field(wp_unslash($_GET['thwcfd_ui_revamp_announcement_nonce'])) : false;
+		$nonce_action = 'thwcfd_ui_revamp_announcement_dismiss_' . $this->ui_revamp_announcement_dismissal_version;
+		$capability = THWCFD_Utils::wcfd_capability();
+		if(!wp_verify_nonce($nonce, $nonce_action) || !current_user_can($capability)){
+			return;
+		}
+
+		update_user_meta(get_current_user_id(), $this->get_ui_revamp_announcement_dismissal_key(), true);
+
+		$redirect_args = array('page' => 'checkout_form_designer');
+		foreach(array('tab', 'c_type', 'section') as $arg){
+			if(isset($_GET[$arg]) && is_string($_GET[$arg])){
+				$redirect_args[$arg] = sanitize_text_field(wp_unslash($_GET[$arg]));
+			}
+		}
+
+		wp_safe_redirect(esc_url_raw(add_query_arg($redirect_args, admin_url('admin.php'))));
+		exit;
+	}
+
+	/**
+	 * Display the UI revamp announcement in the new admin interface unless dismissed.
+	 *
+	 * @internal
+	 */
+	public function ui_revamp_announcement_popup(){
+		if ( THWCFD_Admin_Checkout_Form_Revamp::use_legacy_admin_ui() ) {
+			return;
+		}
+
+		$current_screen = get_current_screen();
+		if(!$current_screen || $current_screen->id !== 'woocommerce_page_checkout_form_designer'){
+			return;
+		}
+
+		if(!current_user_can(THWCFD_Utils::wcfd_capability())){
+			return;
+		}
+
+		// Preserve dismissals saved before the announcement identifiers were renamed.
+		$legacy_dismissal_key = 'thwcfd_announcement_dismissed_' . $this->ui_revamp_announcement_dismissal_version . '_' . get_current_blog_id();
+		if(get_user_meta(get_current_user_id(), $this->get_ui_revamp_announcement_dismissal_key(), true) || get_user_meta(get_current_user_id(), $legacy_dismissal_key, true)){
+			return;
+		}
+
+		$redirect_args = array(
+			'page' => 'checkout_form_designer',
+			'thwcfd_ui_revamp_announcement_dismiss' => '1',
+			'thwcfd_ui_revamp_announcement_nonce' => wp_create_nonce('thwcfd_ui_revamp_announcement_dismiss_' . $this->ui_revamp_announcement_dismissal_version),
+		);
+		foreach(array('tab', 'c_type', 'section') as $arg){
+			if(isset($_GET[$arg]) && is_string($_GET[$arg])){
+				$redirect_args[$arg] = sanitize_text_field(wp_unslash($_GET[$arg]));
+			}
+		}
+		$dismiss_url = add_query_arg($redirect_args, admin_url('admin.php'));
+		?>
+		<div class="thwcfd-ui-revamp-announcement-overlay">
+			<div class="thwcfd-ui-revamp-announcement-modal" role="dialog" aria-modal="true" aria-labelledby="thwcfd-ui-revamp-announcement-title" tabindex="-1">
+				<a class="thwcfd-ui-revamp-announcement-close" href="<?php echo esc_url($dismiss_url); ?>" aria-label="<?php esc_attr_e('Dismiss announcement', 'woo-checkout-field-editor-pro'); ?>">
+					<span aria-hidden="true">&times;</span>
+				</a>
+				<div class="thwcfd-ui-revamp-announcement-media">
+					<img class="thwcfd-ui-revamp-announcement-image" src="<?php echo esc_url(THWCFD_ASSETS_URL_ADMIN . 'images/thwcfd_revamp_pop.png'); ?>" alt="" width="679" height="212" />
+				</div>
+				<div class="thwcfd-ui-revamp-announcement-content">
+					<h2 id="thwcfd-ui-revamp-announcement-title">
+						<?php
+						/* translators: %1$s and %2$s wrap the highlighted words in the announcement heading. */
+						printf(esc_html__('A %1$sFresh New Experience%2$s Is Here', 'woo-checkout-field-editor-pro'), '<span class="thwcfd-ui-revamp-announcement-title-accent">', '</span>');
+						?>
+					</h2>
+					<p><?php esc_html_e('Checkout Field Editor now features a cleaner, smarter interface for easier navigation & field management.', 'woo-checkout-field-editor-pro'); ?></p>
+					<p class="thwcfd-ui-revamp-announcement-guidance"><?php esc_html_e('Check our documentation for guidance.', 'woo-checkout-field-editor-pro'); ?></p>
+					<a class="thwcfd-ui-revamp-announcement-docs" href="<?php echo esc_url('https://www.themehigh.com/docs/category/checkout-field-editor-for-woocommerce/'); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e('See Docs', 'woo-checkout-field-editor-pro'); ?> <span aria-hidden="true">&rarr;</span></a>
+				</div>
+			</div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Get the dismissal meta key for the current site and announcement version.
+	 *
+	 * @return string Announcement dismissal meta key.
+	 */
+	private function get_ui_revamp_announcement_dismissal_key(){
+		return 'thwcfd_ui_revamp_announcement_dismissed_' . $this->ui_revamp_announcement_dismissal_version . '_' . get_current_blog_id();
 	}
 
 	public function wcfd_notice_actions(){
@@ -243,236 +356,160 @@ class THWCFD_Admin {
 	}
 
 	public function review_banner_custom_css(){
-
 		?>
-        <style>
-			.thwcfd-custom-background {
-			    background: #ffffff;
-			}
-
+		<style>
 			.notice.thpladmin-notice.thwcfd-review-wrapper {
-			    padding: 0;
-			    border: 1px solid transparent;
-			    background-color: transparent;
-			    box-shadow: none;
+				padding: 0;
+				border: 0;
+				background: transparent;
+				box-shadow: none;
+				margin: 20px 0;
 			}
 
-			.thpladmin-notice {
-			    display: flex;
-			    align-items: center;
-			    justify-content: center;
-			    margin-top: 3rem;
+			.thwcfd-revamp > .notice.thwcfd-review-wrapper {
+				width: 100%;
+				max-width: none;
+				margin: 0 0 20px;
 			}
 
-			.thwcfd-content {
-			    display: flex;
-			    align-items: center;
-			    position: relative;
-			    border-radius: 1rem;
-			    gap: 1rem;
-			    padding: 0.5rem 1rem;
-			    width: 100%;
-			    color: #1E2327;
-				border: 1px solid #E7E7E7;
+			.thwcfd-review-wrapper .thwcfd-content {
+				box-sizing: border-box;
+				display: flex;
+				align-items: center;
+				gap: 24px;
+				min-height: 62px;
+				padding-inline-end: 24px;
+				border: 1px solid #E7E7F8;
+				border-radius: 5px;
+				background: #EFEFFF;
+				color: #1E2327;
 			}
 
-			.thwcfd-text-content {
-			    display: flex;
-			    align-items: center;
-			    justify-content: center;
-				margin-top: -10px;
+			.thwcfd-review-wrapper .thwcfd-review-icon {
+				align-self: stretch;
+				display: flex;
+				align-items: center;
+				justify-content: center;
+				flex: 0 0 62px;
+				min-height: 62px;
+				border-radius: 5px 0 0 5px;
+				background: #FFFFFF;
 			}
 
-			.thwcfd-hi-img,
-			.thwcfd-rating-img {
-			    width: 1.2rem; 
-			    height: 1.2rem;
-			    margin-left: 0.2rem;
+			.thwcfd-review-wrapper img {
+				display: block;
+				flex-shrink: 0;
 			}
 
-			.thwcfd-smile-img {
-			    width: 1.2rem;
-			    height: 1.2rem;
-			    margin-top: -0.1rem;
+			.thwcfd-review-wrapper .thwcfd-review-message {
+				margin: 0;
+				padding: 0;
+				font-size: 15px;
+				line-height: 1.5;
 			}
 
-			.thwcfd-rating-img {
-			    width: 1.2rem;
-			    height: 1.2rem;
-			    margin-top: -0.2rem;
+			.thwcfd-review-wrapper .thwcfd-buttons {
+				display: flex;
+				flex-shrink: 0;
+				gap: 10px;
+				margin-inline-start: 40px;
 			}
 
-			.thwcfd-main-content-wrapper h1 {
-			    font-weight: 700;
-			    font-size: 16px;
+			.thwcfd-review-wrapper .thwcfd-buttons a {
+				box-sizing: border-box;
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				min-width: 82px;
+				min-height: 31px;
+				padding: 6px 16px;
+				border-radius: 5px;
+				background: #E3DFFF;
+				color: #553DF8;
+				text-decoration: none;
 			}
 
-			.thwcfd-themehigh-logo {
-			    width: 2.4rem;
-			    height: 2.4rem;
+			.thwcfd-review-wrapper .thwcfd-buttons .thwcfd-yes {
+				background: #6A56F6;
+				color: #FFFFFF;
 			}
 
-			.thwcfd-sub-content-wrapper {
-			    display: flex;
-			    justify-content: center;
-			    flex-direction: column;
-			    align-items: start;
+			.thwcfd-review-wrapper .thwcfd-buttons a:hover {
+				background: #D6CFFF;
 			}
 
-			.thwcfd-buttons {
-			    display: grid;
-			    grid-template-columns: repeat(2, 1fr);
-			    color: white;
-			    gap: 0.5rem;
-			    margin-top: 0.25rem;
+			.thwcfd-review-wrapper .thwcfd-buttons .thwcfd-yes:hover {
+				background: #5036E5;
 			}
 
-			.thwcfd-buttons a {
-			    padding: 0.5rem 0.8rem;
-			    border-radius: 2px;
-			    font-size: 13px;
-			    background-color: #6A56F626;
-			    text-decoration: none;
-			    color: #24232B;
-			    text-align: center;
+			.thwcfd-review-wrapper a:focus-visible {
+				outline: 2px solid #553DF8;
+				outline-offset: 3px;
 			}
 
-			.thwcfd-buttons a:hover {
-			    background: #6A56F640;
-			    box-shadow: 0px 0px 0.9px 0px #00000040;
-			    cursor: pointer;
+			.thwcfd-review-wrapper .thwcfd-close {
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				flex: 0 0 24px;
+				min-height: 24px;
+				margin-inline-start: auto;
 			}
 
-			.thwcfd-buttons a:first-child {
-			    color: #FFFFFF; 
-			    background-color: #6A56F6;
-			    cursor: pointer;
+			@media (max-width: 1200px) {
+				.thwcfd-review-wrapper .thwcfd-content { gap: 16px; }
+				.thwcfd-review-wrapper .thwcfd-buttons { margin-inline-start: 0; }
 			}
 
-			.thwcfd-buttons a:first-child:hover {
-			    background-color: #5036E5;
-			    box-shadow: 0px 0px 6.5px 0px #00000040;
-			}
-
-			.thwcfd-banner {
-			    background-color: white;
-				padding: 2px 10px;
-			}
-
-			.thwcfd-banner h1 {
-			    font-size: 12px;
-			    font-weight: 400;
-				margin-top: -5px;
-				color: #9D9D9D;
-			}
-
-			.thwcfd-banner span {
-			    font-weight: bold;
-				color: #111933;
-			}
-
-			.thwcfd-close a {
-			    position: absolute;
-			    top: 2rem;
-			    right: 2rem;
-			    cursor: pointer;
-			}
-
-			/* lg */
-			@media (min-width: 1024px) {
-			    .thwcfd-content {
-			        gap: 2rem;
-			        padding: 1.5rem;
-			    }
-
-			    .thwcfd-themehigh-logo {
-			        width: 2.4rem;
-			        height: 2.4rem;
-			    }
-
-			    .thwcfd-sub-content-wrapper {
-			        flex-direction: row;
-			        justify-content: start;
-			    }
-
-			    .thwcfd-buttons {
-			        grid-template-columns: repeat(4, 1fr);
-			        gap: 1rem;
-			    }
-			}
-
-			/* md */
-			@media (min-width: 768px) {
-			    .thwcfd-content {
-			        padding: 0.5rem 1rem;
-			        gap: 2rem;
-			    }
-			}
-
-			/* xl */
-			@media (min-width: 1920px) and (max-width: 2560px) {
-				.thwcfd-main-content-wrapper h1 {
-					font-weight: 700;
-					font-size: 17px;
+			@media (max-width: 782px) {
+				.thwcfd-review-wrapper .thwcfd-content {
+					position: relative;
+					flex-wrap: wrap;
+					gap: 12px;
+					padding: 12px 40px 12px 12px;
 				}
-
-				.thwcfd-banner h1 {
-			    	font-size: 16px;
-			    	font-weight: 500;
-					margin-top: -5px;
+				.thwcfd-review-wrapper .thwcfd-review-icon {
+					flex-basis: 48px;
+					min-height: 36px;
+					border-radius: 5px;
+				}
+				.thwcfd-review-wrapper .thwcfd-review-message { flex: 1 1 180px; }
+				.thwcfd-review-wrapper .thwcfd-close {
+					position: absolute;
+					inset-block-start: 12px;
+					inset-inline-end: 8px;
 				}
 			}
-        </style>
-    <?php    
+		</style>
+		<?php
 	}
 
 	private function render_review_request_notice(){
 		$remind_url = add_query_arg(array('thwcfd_remind' => true, 'thwcfd_review_nonce' => wp_create_nonce( 'thwcfd_notice_security')));
 		$dismiss_url = add_query_arg(array('thwcfd_dissmis' => true, 'thwcfd_review_nonce' => wp_create_nonce( 'thwcfd_notice_security')));
-		$reviewed_url= add_query_arg(array('thwcfd_reviewed' => true, 'thwcfd_review_nonce' => wp_create_nonce( 'thwcfd_notice_security')));
 		?>
-		<div class="notice notice-info thpladmin-notice thwcfd-review-wrapper "  data-nonce="<?php echo esc_attr(wp_create_nonce( 'thwcfd_notice_security')); ?>">
-      	   <div class="thwcfd-custom-background thwcfd-content">
-       		<img src="<?php echo esc_url(THWCFD_URL .'admin/assets/images/logo.svg'); ?>" alt="Themehigh Logo" class="thwcfd-themehigh-logo" />
-        	<div class="thwcfd-main-content-wrapper">
-          		<h1>Redefining your checkout pages with our plugin?</h1>
-          		<div class="thwcfd-sub-content-wrapper">
-            		<div class="thwcfd-text-content">
-              			<p>We'd love to hear from you!</p>
-              			<img src="<?php echo esc_url(THWCFD_URL .'admin/assets/images/review-notice/smile.png'); ?>" alt="Smile" class="thwcfd-smile-img" />
-            		</div>
-            		<div class="thwcfd-text-content" style="margin-left: 4px;">
-              			<p>Give us a quick 
-							<span style="position: relative;">review</span>
-						</p>
-						<img src="<?php echo esc_url(THWCFD_URL .'admin/assets/images/review-notice/star.png'); ?>" alt="Star Rating" class="thwcfd-rating-img" />
-            		</div>
-          		</div>
-        	</div>
-        	<div class="thwcfd-buttons action-row">
-			<a class="thwcfd-notice-action thwcfd-yes" onclick="window.open('<?php echo esc_url( 'https://wordpress.org/support/plugin/woo-checkout-field-editor-pro/reviews/?rate=5#new-post' ); ?>', '_blank')">
-          			Yes, Today
+		<div class="notice notice-info thpladmin-notice thwcfd-review-wrapper" data-nonce="<?php echo esc_attr(wp_create_nonce( 'thwcfd_notice_security')); ?>">
+			<div class="thwcfd-content">
+				<div class="thwcfd-review-icon" aria-hidden="true">
+					<img src="<?php echo esc_url(THWCFD_URL . 'admin/assets/images/revamp-images/3stargroup-review.svg'); ?>" width="48" height="24" alt="" />
+				</div>
+				<p class="thwcfd-review-message"><?php
+					printf(
+						/* translators: %s: plugin name in bold. */
+						esc_html__('Got a moment to review our %s?', 'woo-checkout-field-editor-pro'),
+						'<strong>' . esc_html__('Checkout Field Editor', 'woo-checkout-field-editor-pro') . '</strong>'
+					);
+				?></p>
+				<img src="<?php echo esc_url(THWCFD_URL . 'admin/assets/images/revamp-images/5stargroup-review.svg'); ?>" width="94" height="17" alt="" aria-hidden="true" />
+				<div class="thwcfd-buttons action-row">
+					<a class="thwcfd-notice-action thwcfd-yes" href="<?php echo esc_url('https://wordpress.org/support/plugin/woo-checkout-field-editor-pro/reviews/?rate=5#new-post'); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e('Review', 'woo-checkout-field-editor-pro'); ?></a>
+					<a class="thwcfd-notice-action thwcfd-remind" href="<?php echo esc_url($remind_url); ?>"><?php esc_html_e('Later', 'woo-checkout-field-editor-pro'); ?></a>
+				</div>
+				<a class="thwcfd-close" href="<?php echo esc_url($dismiss_url); ?>" aria-label="<?php esc_attr_e('Dismiss review notice', 'woo-checkout-field-editor-pro'); ?>">
+					<img src="<?php echo esc_url(THWCFD_URL . 'admin/assets/images/revamp-images/close-icon-black.svg'); ?>" width="18" height="18" alt="" />
 				</a>
-				<a class="thwcfd-notice-action thwcfd-remind" href="<?php echo esc_url($remind_url); ?>" >
-					Maybe Later
-				</a>
-				<a class="thwcfd-notice-action thwcfd-dismiss" href="<?php echo esc_url($dismiss_url); ?>" >
-					No, Never
-				</a>
-				<a class="thwcfd-notice-action thwcfd-done" href="<?php echo esc_url($reviewed_url); ?>">
-					Already Did
-				</a>
-        	</div>
-        	<div class="thwcfd-banner">
-          		<h1>Checkout field editor </br>by <span>themehigh</span></h1>
-        	</div>
-        	<div class="thwcfd-close">
-          		<a href="<?php echo esc_url($dismiss_url); ?>"><img src="<?php echo esc_url(THWCFD_URL .'admin/assets/images/close-dark.png'); ?>" alt="Close" /></a>
-        	</div>
-			
-      	   </div>
-    	</div>
-
+			</div>
+		</div>
 		<?php
 	}
 
@@ -514,7 +551,7 @@ class THWCFD_Admin {
 		$admin_url  = 'admin.php?page=checkout_form_designer';
         $dismiss_url = $admin_url . '&thwcfd_discount_popup_dismiss=true&thwcfd_discount_popup_nonce=' . wp_create_nonce( 'thwcfd_discount_popup_security');
 
-		$url = "https://www.themehigh.com/?edd_action=add_to_cart&download_id=12&cp=lyCDSy&utm_source=wcfe_free&utm_medium=referral&utm_campaign=wcfe_premium_tab_upgrade_link";
+		$url = "https://www.themehigh.com/?edd_action=add_to_cart&download_id=12&edd_options[price_id]=1&cp=lyCDSy&utm_source=wcfe_free&utm_medium=referral&utm_campaign=wcfe_premium_tab_upgrade_link";
 
 		$current_page = isset( $_GET['page'] ) ? sanitize_text_field( wp_unslash($_GET['page']))  : '';
 		
@@ -550,7 +587,6 @@ class THWCFD_Admin {
 	}
 
 	public function quick_links(){
-
 		$current_screen = get_current_screen();
 		if($current_screen->id !== 'woocommerce_page_checkout_form_designer'){
 			return;
@@ -560,7 +596,7 @@ class THWCFD_Admin {
 		<div class="th_quick_widget-float">
 			<div id="myDIV" class="th_quick_widget">
 				<div class="th_whead">
-					<div class="th_whead_close_btn" onclick="thwcfdwidgetClose()">
+					<div class="th_whead_close_btn" role="button" tabindex="0" aria-label="<?php esc_attr_e( 'Close quick links', 'woo-checkout-field-editor-pro' ); ?>" onclick="thwcfdwidgetClose()">
 						<svg
 						width="8"
                 		height="8"
@@ -652,7 +688,7 @@ class THWCFD_Admin {
 			       	 	</ul>
 			   		</div>
 				</div>
-			<div id="myWidget" class="widget-popup" onclick="thwcfdwidgetPopUp()">
+			<div id="myWidget" class="widget-popup" role="button" tabindex="0" aria-label="<?php esc_attr_e( 'ThemeHigh quick links', 'woo-checkout-field-editor-pro' ); ?>" aria-controls="myDIV" aria-expanded="false" onclick="thwcfdwidgetPopUp()">
 				<span id="th_quick_border_animation"></span>
 				<div class="widget-popup-icon" id="th_arrow_head">
 					<svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">

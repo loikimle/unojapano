@@ -37,7 +37,6 @@ class UR_Admin_Notices
 	 * @var array
 	 */
 	private static $core_notices = array(
-		'update'                => 'update_notice',
 		'install'               => 'install_notice',
 		'continue_setup_wizard' => 'continue_setup_wizard_notice',
 	);
@@ -60,6 +59,7 @@ class UR_Admin_Notices
 		add_action('admin_init', array(__CLASS__, 'user_registration_install_pages_notice'));
 		add_action('admin_notices', array(__CLASS__, 'php_deprecation_notice'));
 		add_action('admin_init', array(__CLASS__, 'same_membership_in_group'));
+		add_action('admin_notices', array(__CLASS__, 'registration_disabled_notice'));
 
 		/**
 		 * Render Notice with Logo and Buttons.
@@ -506,7 +506,7 @@ class UR_Admin_Notices
 					// sprintf(
 					// '<p>%s</p>',
 					// __(
-					// 'Help us improve the plugin\'s features by sharing <a href="https://docs.wpuserregistration.com/docs/miscellaneous-settings/#1-toc-title" target="_blank">non-sensitive plugin data</a> with us.',
+					// 'Help us improve the plugin\'s features by sharing <a href="https://docs.wpuserregistration.com/global-settings/advanced-settings/#allow-usage-tracking" target="_blank">non-sensitive plugin data</a> with us.',
 					// 'user-registration'
 					// )
 					// )
@@ -773,6 +773,11 @@ class UR_Admin_Notices
 
 				foreach ($wp_filter[$wp_notice]->callbacks as $priority => $hooks) {
 					foreach ($hooks as $name => $arr) {
+						// Always keep the registration disabled notice, it blocks every registration form.
+						if (is_string($name) && false !== strpos($name, 'registration_disabled_notice')) {
+							continue;
+						}
+
 						// Remove all notices if the page is form builder page.
 						if ('add-new-registration' === $_REQUEST['page'] || 'user-registration-dashboard' === $_REQUEST['page']) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 							unset($wp_filter[$wp_notice]->callbacks[$priority][$name]);
@@ -829,25 +834,6 @@ class UR_Admin_Notices
 	}
 
 	/**
-	 * If we need to update, include a message with the update button.
-	 */
-	public static function update_notice()
-	{
-
-		if (version_compare(get_option('user_registration_db_version'), UR_VERSION, '<')) {
-			$updater = new UR_Background_Updater();
-
-			if ($updater->is_updating() || ! empty($_GET['do_update_user_registration'])) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-				include 'views/html-notice-updating.php';
-			} else {
-				include 'views/html-notice-update.php';
-			}
-		} else {
-			include 'views/html-notice-updated.php';
-		}
-	}
-
-	/**
 	 * If we have just installed, show a message with the install pages button.
 	 */
 	public static function install_notice()
@@ -897,6 +883,27 @@ class UR_Admin_Notices
 
 			echo wp_kses_post($notice);
 		}
+	}
+
+	/**
+	 * Notify admins when the WordPress "Anyone can register" option blocks registration.
+	 *
+	 * @since 5.2.7
+	 */
+	public static function registration_disabled_notice()
+	{
+		if (ur_users_can_register() || ! current_user_can('manage_options')) {
+			return;
+		}
+
+		$message = '<strong>' . esc_html__('User Registration & Membership: ', 'user-registration') . '</strong>';
+		$message .= sprintf(
+			/* translators: %1$s - WordPress general settings link. */
+			__('Your registration forms are showing "Registration is currently disabled." because the WordPress <strong>Anyone can register</strong> option is turned off. Enable it in <a href="%1$s">General Settings</a> to let visitors register.', 'user-registration'),
+			esc_url(admin_url('options-general.php#users_can_register'))
+		);
+
+		echo '<div class="notice notice-warning is-dismissible ur-registration-disabled-notice"><p>' . wp_kses_post($message) . '</p></div>';
 	}
 
 	/**

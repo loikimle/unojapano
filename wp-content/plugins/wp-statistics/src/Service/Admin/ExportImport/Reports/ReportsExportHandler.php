@@ -1,6 +1,8 @@
 <?php
 namespace WP_Statistics\Service\Admin\ExportImport\Reports;
 
+if (!defined('ABSPATH')) exit; // Exit if accessed directly
+
 use WP_Statistics\Service\Admin\AuthorAnalytics\AuthorAnalyticsDataProvider;
 use WP_Statistics\Service\Admin\CategoryAnalytics\CategoryAnalyticsDataProvider;
 use WP_Statistics\Service\Admin\Devices\DevicesDataProvider;
@@ -8,6 +10,7 @@ use WP_Statistics\Service\Admin\Exclusions\ExclusionsDataProvider;
 use WP_Statistics\Service\Admin\Geographic\GeographicDataProvider;
 use WP_Statistics\Service\Admin\PageInsights\PageInsightsDataProvider;
 use WP_Statistics\Service\Admin\Referrals\ReferralsDataProvider;
+use WP_Statistics\Service\Admin\Referrals\Views\TabsView;
 use WP_Statistics\Service\Admin\VisitorInsights\VisitorInsightsDataProvider;
 
 class ReportsExportHandler
@@ -98,13 +101,16 @@ class ReportsExportHandler
             return ReportsExportDataTransformer::transformReferrersData($data);
         }
 
+        // Same rows as the tab: free search or social by default, paid ads or both on request
         if ($report === 'search-engines') {
-            $data = $dataProvider->getSearchEngineReferrals()['referrers'];
+            $args['source_channel'] = TabsView::getSearchChannel($args['source_channel'] ?? null);
+            $data = (new ReferralsDataProvider($args))->getSearchEngineReferrals()['referrers'];
             return ReportsExportDataTransformer::transformReferrersData($data);
         }
 
         if ($report === 'social-media') {
-            $data = $dataProvider->getSocialMediaReferrals()['referrers'];
+            $args['source_channel'] = TabsView::getSocialChannel($args['source_channel'] ?? null);
+            $data = (new ReferralsDataProvider($args))->getSocialMediaReferrals()['referrers'];
             return ReportsExportDataTransformer::transformReferrersData($data);
         }
 

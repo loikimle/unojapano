@@ -10,7 +10,7 @@ use WP_STATISTICS\Referred;
 <div class="wps-card">
     <div class="wps-card__title">
         <h2>
-            <?php echo esc_html__('Top Referring', 'wp-statistics') ?>
+            <?php echo !empty($title) ? esc_html($title) : esc_html__('Top Referring', 'wp-statistics') ?>
             <?php if ($tooltip): ?>
                 <span class="wps-tooltip" title="<?php echo esc_attr($tooltip); ?>"><i class="wps-tooltip-icon info"></i></span>
             <?php endif ?>
@@ -23,10 +23,10 @@ use WP_STATISTICS\Referred;
                     <thead>
                     <tr>
                         <th scope="col" class="wps-pd-l">
-                            <?php echo esc_html__('Domain Address', 'wp-statistics') ?>
+                            <?php echo esc_html__('Website', 'wp-statistics') ?>
                         </th>
                         <th scope="col" class="wps-pd-l">
-                            <?php echo esc_html__('Number of Referrals', 'wp-statistics') ?>
+                            <?php echo esc_html__('Visitors', 'wp-statistics') ?>
                         </th>
                     </tr>
                     </thead>
@@ -46,9 +46,7 @@ use WP_STATISTICS\Referred;
                 </table>
             </div>
         <?php else : ?>
-            <div class="o-wrap o-wrap--no-data wps-center">
-                <?php esc_html_e('No recent data available.', 'wp-statistics') ?>
-            </div>
+            <?php \WP_Statistics\Components\View::load('components/objects/empty-state'); ?>
         <?php endif; ?>
     </div>
 

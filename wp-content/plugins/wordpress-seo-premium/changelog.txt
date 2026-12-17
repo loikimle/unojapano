@@ -1,6 +1,7 @@
 *** Yoast SEO premium Changelog ***
 
 
-2026-04-28 - version 27.5
-* update -  Bumps the minimum required version of Yoast SEO to 27.5.
+2026-12-14 - version 29.1
+* fix -  Fixes a bug where users able to create redirects could make the server send requests to internal addresses when the redirect target was validated.
+* update -  Bumps the minimum required version of Yoast SEO to 29.1.
 

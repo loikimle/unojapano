@@ -9,6 +9,7 @@ use WP_STATISTICS\IP;
 use WP_Statistics\Models\EventsModel;
 use WP_STATISTICS\Option;
 use WP_STATISTICS\Purge;
+use WP_STATISTICS\DB;
 use WP_Statistics\Service\Admin\NoticeHandler\Notice;
 use WP_Statistics\Service\Database\Managers\SchemaMaintainer;
 use WP_Statistics\Service\Database\Migrations\BackgroundProcess\BackgroundProcessFactory;
@@ -22,6 +23,8 @@ use WP_Statistics\Utils\Request;
 class OptimizationActions
 {
     use AjaxUtilityTrait;
+
+    const NONCE_ACTION = 'wp_statistics_optimization';
 
     public function register()
     {
@@ -47,7 +50,7 @@ class OptimizationActions
     {
         try {
             $this->verifyAjaxRequest();
-            $this->checkAdminReferrer('wp_rest', 'wps_nonce');
+            $this->checkAdminReferrer(self::NONCE_ACTION, 'wps_nonce');
             $this->checkCapability('manage');
 
             $purgeDays = Request::get('purge-days', 0, 'number');
@@ -71,7 +74,7 @@ class OptimizationActions
     {
         try {
             $this->verifyAjaxRequest();
-            $this->checkAdminReferrer('wp_rest', 'wps_nonce');
+            $this->checkAdminReferrer(self::NONCE_ACTION, 'wps_nonce');
             $this->checkCapability('manage');
 
             $hits     = Request::get('purge-hits');
@@ -117,6 +120,7 @@ class OptimizationActions
                 throw new Exception('Could not purge visitors. Please try again.', 500);
             }
 
+            /* translators: %s: string value */
             Ajax::success(sprintf(esc_html__('Removed %s visitors.', 'wp-statistics'), "<code>$result</code>"));
         } catch (Exception $e) {
             Ajax::error($e->getMessage(), null, $e->getCode());
@@ -130,7 +134,7 @@ class OptimizationActions
     {
         try {
             $this->verifyAjaxRequest();
-            $this->checkAdminReferrer('wp_rest', 'wps_nonce');
+            $this->checkAdminReferrer(self::NONCE_ACTION, 'wps_nonce');
             $this->checkCapability('manage');
 
             $result = Query::update('visitor')
@@ -154,7 +158,7 @@ class OptimizationActions
     {
         try {
             $this->verifyAjaxRequest();
-            $this->checkAdminReferrer('wp_rest', 'wps_nonce');
+            $this->checkAdminReferrer(self::NONCE_ACTION, 'wps_nonce');
             $this->checkCapability('manage');
 
             $result = Query::update('visitor')
@@ -178,7 +182,7 @@ class OptimizationActions
     {
         try {
             $this->verifyAjaxRequest();
-            $this->checkAdminReferrer('wp_rest', 'wps_nonce');
+            $this->checkAdminReferrer(self::NONCE_ACTION, 'wps_nonce');
             $this->checkCapability('manage');
 
             Option::deleteOptionGroup('word_count_process_initiated', 'jobs');
@@ -204,7 +208,7 @@ class OptimizationActions
     {
         try {
             $this->verifyAjaxRequest();
-            $this->checkAdminReferrer('wp_rest', 'wps_nonce');
+            $this->checkAdminReferrer(self::NONCE_ACTION, 'wps_nonce');
             $this->checkCapability('manage');
 
             // Get allowed query params
@@ -239,7 +243,7 @@ class OptimizationActions
     {
         try {
             $this->verifyAjaxRequest();
-            $this->checkAdminReferrer('wp_rest', 'wps_nonce');
+            $this->checkAdminReferrer(self::NONCE_ACTION, 'wps_nonce');
             $this->checkCapability('manage');
 
             $eventName = Request::get('event_name');
@@ -255,6 +259,7 @@ class OptimizationActions
                 throw new Exception('Could not remove event data. Please try again.', 500);
             }
 
+            /* translators: %s: string value */
             Ajax::success(sprintf(esc_html__('Event data removed for %s', 'wp-statistics'), "<code>$eventName</code>"));
         } catch (Exception $e) {
             Ajax::error($e->getMessage(), null, $e->getCode());
@@ -268,7 +273,7 @@ class OptimizationActions
     {
         try {
             $this->verifyAjaxRequest();
-            $this->checkAdminReferrer('wp_rest', 'wps_nonce');
+            $this->checkAdminReferrer(self::NONCE_ACTION, 'wps_nonce');
             $this->checkCapability('manage');
 
             $providerMap = [
@@ -287,6 +292,7 @@ class OptimizationActions
 
             Ajax::success(esc_html__('GeoIP update started.', 'wp-statistics'));
         } catch (Exception $e) {
+            /* translators: %s: string value */
             Ajax::error(sprintf(esc_html__('GeoIP update failed: %s', 'wp-statistics'), $e->getMessage()), null, $e->getCode());
         }
     }
@@ -298,13 +304,14 @@ class OptimizationActions
     {
         try {
             $this->verifyAjaxRequest();
-            $this->checkAdminReferrer('wp_rest', 'wps_nonce');
+            $this->checkAdminReferrer(self::NONCE_ACTION, 'wps_nonce');
             $this->checkCapability('manage');
 
             BackgroundProcessFactory::getBackgroundProcess('update_visitors_source_channel')->process();
 
             Ajax::success(esc_html__('Source channel update started.', 'wp-statistics'));
         } catch (Exception $e) {
+            /* translators: %s: string value */
             Ajax::error(sprintf(esc_html__('Source channel update failed: %s', 'wp-statistics'), $e->getMessage()), null, $e->getCode());
         }
     }
@@ -317,13 +324,15 @@ class OptimizationActions
     {
         try {
             $this->verifyAjaxRequest();
-            $this->checkAdminReferrer('wp_rest', 'wps_nonce');
+            $this->checkAdminReferrer(self::NONCE_ACTION, 'wps_nonce');
             $this->checkCapability('manage');
 
             $result = IP::Update_HashIP_Visitor();
 
+            /* translators: %d: number value */
             Ajax::success(sprintf(esc_html__('Anonymized `%d` IP addresses.', 'wp-statistics'), $result));
         } catch (Exception $e) {
+            /* translators: %s: string value */
             Ajax::error(sprintf(esc_html__('IP anonymization failed: %s', 'wp-statistics'), $e->getMessage()), null, $e->getCode());
         }
     }
@@ -335,7 +344,7 @@ class OptimizationActions
     {
         try {
             $this->verifyAjaxRequest();
-            $this->checkAdminReferrer('wp_rest', 'wps_nonce');
+            $this->checkAdminReferrer(self::NONCE_ACTION, 'wps_nonce');
             $this->checkCapability('manage');
 
             $schemaCheckResult = SchemaMaintainer::check(true);
@@ -358,20 +367,41 @@ class OptimizationActions
     {
         try {
             $this->verifyAjaxRequest();
-            $this->checkAdminReferrer('wp_rest', 'wps_nonce');
+            $this->checkAdminReferrer(self::NONCE_ACTION, 'wps_nonce');
             $this->checkCapability('manage');
 
-            $schemaRepairResult = SchemaMaintainer::repair();
+            $schemaRepairResult = SchemaMaintainer::repair(false, true);
             $databaseStatus     = $schemaRepairResult['status'] ?? null;
 
             if ($databaseStatus !== 'success') {
-                throw new Exception(esc_html__('Could not repair the database. Please try again.', 'wp-statistics'));
+                throw new Exception(esc_html(self::getRepairFailureMessage($schemaRepairResult)));
             }
 
             Ajax::success(esc_html__('Database schema issues were repaired.', 'wp-statistics'));
         } catch (Exception $e) {
+            /* translators: %s: string value */
             Ajax::error(sprintf(esc_html__('Failed to repair database schema: %s', 'wp-statistics'), $e->getMessage()), null, $e->getCode());
         }
+    }
+
+    /**
+     * Message for a failed schema repair, with the database's own text for each damaged table.
+     *
+     * @param array $schemaRepairResult Result of SchemaMaintainer::repair().
+     * @return string
+     */
+    public static function getRepairFailureMessage($schemaRepairResult)
+    {
+        $messages = [];
+
+        foreach ($schemaRepairResult['failed'] ?? [] as $failure) {
+            if (in_array($failure['issue']['type'] ?? '', ['table_crashed', 'table_unreadable'], true)) {
+                /* translators: 1: table name, 2: database error message */
+                $messages[] = sprintf(__('Table %1$s could not be repaired. Database said: %2$s', 'wp-statistics'), DB::table($failure['issue']['table']), $failure['message']);
+            }
+        }
+
+        return $messages ? implode(' ', $messages) : __('Could not repair the database. Please try again.', 'wp-statistics');
     }
 
     /**
@@ -381,7 +411,7 @@ class OptimizationActions
     {
         try {
             $this->verifyAjaxRequest();
-            $this->checkAdminReferrer('wps_optimization');
+            $this->checkAdminReferrer(self::NONCE_ACTION);
             $this->checkCapability('manage');
 
             $visitors = Request::get('visitors', 0, 'number');

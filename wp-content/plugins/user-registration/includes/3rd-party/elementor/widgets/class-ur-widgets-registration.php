@@ -111,11 +111,15 @@ class UR_Elementor_Widget_Registration extends Widget_Base {
 		$shortcode   = sprintf( apply_filters( 'user_registration_elementor_shortcode_registration_form', $shortcode, $settings ) );
 		return $shortcode;
 	}
+	public function get_style_depends() {
+		return array( 'user-registration-general' );
+	}
+
 	/**
 	 * Render widget output.
 	 */
 	protected function render() {
-		echo do_shortcode( $this->get_shortcode() );
+		echo ur_escape_shortcodes( do_shortcode( $this->get_shortcode() ) );
 	}
 	/**
 	 * Retrieve the  available UR forms.

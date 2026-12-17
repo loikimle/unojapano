@@ -33,7 +33,7 @@ use WP_Statistics\Components\View;
                         </div>
                     </td>
 
-                    <td class="wps-pd-l wps-middle-vertical"><a href="<?php echo Menus::admin_url('visitors', ['location' => $item->country, 'from' => $filters['date']['from'], 'to' => $filters['date']['to']]) ?>" target="_blank"><?php echo esc_html($item->visitors) ?></a></td>
+                    <td class="wps-pd-l wps-middle-vertical"><a href="<?php echo esc_url(Menus::admin_url('visitors', ['location' => $item->country, 'from' => $filters['date']['from'], 'to' => $filters['date']['to']])) ?>" target="_blank"><?php echo esc_html($item->visitors) ?></a></td>
                 </tr>
             <?php endforeach; ?>
             </tbody>
@@ -47,7 +47,8 @@ use WP_Statistics\Components\View;
     }
     View::load("components/objects/no-data", [
         'url'   => WP_STATISTICS_URL . 'assets/images/no-data/vector-3.svg',
-        'title' => $title
+        'title' => $title,
+        'date'  => $filters['date'] ?? null
     ]);
     ?>
 <?php endif; ?>

@@ -60,6 +60,9 @@ class THWCFD_Admin_Settings_Advanced extends THWCFD_Admin_Settings{
 
 	public function get_advanced_settings_fields(){
 		return array(
+			'use_legacy_admin_ui' => array(
+				'name'=>'use_legacy_admin_ui', 'label'=>__('Use legacy admin UI', 'woo-checkout-field-editor-pro'), 'type'=>'checkbox', 'value'=>'1', 'checked'=>0, 'default'=>''
+			),
 			'enable_label_override' => array(
 				'name'=>'enable_label_override', 'label'=>__('Enable label override for address fields.', 'woo-checkout-field-editor-pro'), 'type'=>'checkbox', 'value'=>'1', 'checked'=>1
 			),
@@ -182,6 +185,8 @@ class THWCFD_Admin_Settings_Advanced extends THWCFD_Admin_Settings{
 		$this->render_form_elm_row_cb($this->settings_fields['enable_class_override'], $settings, true);
 		$this->render_form_elm_row_cb($this->settings_fields['enable_priority_override'], $settings, true);
 		$this->render_form_elm_row_cb($this->settings_fields['enable_required_override'], $settings, true);
+		echo '<tr><td colspan="3" style="border-bottom: 1px dashed #cecece; padding-top: 15px;"></td></tr>';
+		$this->render_form_elm_row_cb($this->settings_fields['use_legacy_admin_ui'], $settings, true);
 	}
 
 	/************************************************

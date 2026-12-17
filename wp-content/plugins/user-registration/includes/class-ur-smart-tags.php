@@ -15,6 +15,28 @@ defined( 'ABSPATH' ) || exit;
 class UR_Smart_Tags {
 
 	/**
+	 * Strip registered shortcodes from data, including escaped/nested forms.
+	 *
+	 * A single strip_shortcodes() pass unwraps [[tag]] to executable [tag].
+	 * Encode remaining delimiters so fragments from separate fields cannot combine
+	 * into executable shortcodes. HTML rendering preserves literal brackets.
+	 *
+	 * @param mixed $value Untrusted replacement value.
+	 * @return string
+	 */
+	private static function strip_value_shortcodes( $value ) {
+		$value = (string) $value;
+		for ( $pass = 0; $pass < 8; ++$pass ) {
+			$stripped = strip_shortcodes( $value );
+			if ( $stripped === $value ) {
+				return str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), $value );
+			}
+			$value = $stripped;
+		}
+		return str_replace( array( '[', ']' ), array( '&#91;', '&#93;' ), $value );
+	}
+
+	/**
 	 * Constructor.
 	 */
 	public function __construct() {
@@ -67,6 +89,7 @@ class UR_Smart_Tags {
 		$smart_tags = array(
 			'{{blog_info}}'        => esc_html__( 'Blog Info', 'user-registration' ),
 			'{{home_url}}'         => esc_html__( 'Home URL', 'user-registration' ),
+			'{{ur_reset_pass_slug}}' => esc_html__( 'Reset Password Slug', 'user-registration' ),
 			'{{admin_email}}'      => esc_html__( 'Site Admin Email', 'user-registration' ),
 			'{{site_name}}'        => esc_html__( 'Site Name', 'user-registration' ),
 			'{{site_url}}'         => esc_html__( 'Site URL', 'user-registration' ),
@@ -88,6 +111,7 @@ class UR_Smart_Tags {
 			'{{unique_id}}'        => esc_html__( 'Unique ID', 'user-registration' ),
 			'{{sign_up}}'          => esc_html__( 'Sign Up', 'user-registration' ),
 			'{{log_in}}'           => esc_html__( 'Log In', 'user-registration' ),
+			'{{urm_bank_details}}' => esc_html__( 'Bank Details', 'user-registration' ),
 		);
 
 		/**
@@ -112,6 +136,7 @@ class UR_Smart_Tags {
 			'{{username}}'               => esc_html__( 'User Name', 'user-registration' ),
 			'{{email}}'                  => esc_html__( 'Email', 'user-registration' ),
 			'{{ur_login}}'               => esc_html__( 'UR Login', 'user-registration' ),
+			'{{force_logout_url}}'       => esc_html__( 'Force Logout URL', 'user-registration' ),
 			'{{all_fields}}'             => esc_html__( 'All Fields', 'user-registration' ),
 			'{{auto_pass}}'              => esc_html__( 'Auto Pass', 'user-registration' ),
 			'{{user_roles}}'             => esc_html__( 'User Roles', 'user-registration' ),
@@ -168,12 +193,12 @@ class UR_Smart_Tags {
 			$user_data = UR_Emailer::user_data_smart_tags( $values['email'] );
 
 			if ( ! empty( $values['context'] ) && 'thank_you_page' == $values['context'] ) {
-				$subscription_service = new SubscriptionService();
-				$user_data['member_id']       = $values['member_id'];
+				$subscription_service        = new SubscriptionService();
+				$user_data['member_id']      = $values['member_id'];
 				$user_data['context']        = $values['context'];
 				$user_data['transaction_id'] = ! empty( $values['transaction_id'] ) ? $values['transaction_id'] : '';
-				$values      = array(
-					'membership_tags' => $subscription_service->get_membership_plan_details( $user_data )
+				$values                      = array(
+					'membership_tags' => $subscription_service->get_membership_plan_details( $user_data ),
 				);
 			}
 
@@ -224,6 +249,9 @@ class UR_Smart_Tags {
 
 			foreach ( $values as $key => $value ) {
 				$value = ur_format_field_values( $key, $value );
+				if ( is_scalar( $value ) && in_array( $key, array( 'username', 'author_name', 'display_name', 'full_name', 'first_name', 'last_name', 'page_title', 'page_url', 'referrer_url' ), true ) ) {
+					$value = self::strip_value_shortcodes( $value );
+				}
 				if ( ! is_array( $value ) ) {
 					if ( 'profile_pic_url' === $key && $process_type ) {
 						$content = str_replace( '{{' . $key . '}}', '', $content );
@@ -271,7 +299,8 @@ class UR_Smart_Tags {
 						} else {
 							$name = isset( $values['username'] ) ? $values['username'] : '';
 						}
-						$content = str_replace( '{{' . $other_tag . '}}', $name, $content );
+						$name    = self::strip_value_shortcodes( $name );
+						$content = str_replace( '{{' . $other_tag . '}}', esc_html( $name ), $content );
 						break;
 
 					case 'ur_login':
@@ -285,6 +314,12 @@ class UR_Smart_Tags {
 						$ur_login = ( get_home_url() !== $ur_login_or_account_page ) ? $ur_login_or_account_page : wp_login_url();
 						$ur_login = str_replace( get_home_url() . '/', '', $ur_login );
 						$content  = str_replace( '{{' . $other_tag . '}}', $ur_login, $content );
+						break;
+
+					case 'force_logout_url':
+						// Only the prevent concurrent login email supplies this through $values; anywhere
+						// else there is no link to give, so drop the tag rather than print it.
+						$content = str_replace( '{{' . $other_tag . '}}', '', $content );
 						break;
 
 					case 'auto_pass':
@@ -380,7 +415,8 @@ class UR_Smart_Tags {
 							$all_fields = '';
 						}
 
-						$content = str_replace( '{{' . $other_tag . '}}', $all_fields, $content );
+						$all_fields = self::strip_value_shortcodes( $all_fields );
+						$content    = str_replace( '{{' . $other_tag . '}}', $all_fields, $content );
 						break;
 
 					case 'admin_email':
@@ -405,7 +441,7 @@ class UR_Smart_Tags {
 						}
 
 						$page_title = get_the_title( $id );
-						$content    = str_replace( '{{' . $other_tag . '}}', $page_title, $content );
+						$content    = str_replace( '{{' . $other_tag . '}}', self::strip_value_shortcodes( $page_title ), $content );
 						break;
 
 					case 'page_url':
@@ -417,7 +453,7 @@ class UR_Smart_Tags {
 							$page_url = get_permalink( $id );
 						}
 
-						$content = str_replace( '{{' . $other_tag . '}}', $page_url, $content );
+						$content = str_replace( '{{' . $other_tag . '}}', self::strip_value_shortcodes( $page_url ), $content );
 						break;
 
 					case 'page_id':
@@ -456,12 +492,13 @@ class UR_Smart_Tags {
 
 					case 'user_ip_address':
 						$user_ip_add = ur_get_ip_address();
+						$user_ip_add = rest_is_ip_address( $user_ip_add ) ? $user_ip_add : '';
 						$content     = str_replace( '{{' . $other_tag . '}}', $user_ip_add, $content );
 						break;
 
 					case 'referrer_url':
 						$referer = ! empty( $_SERVER['HTTP_REFERER'] ) ? $_SERVER['HTTP_REFERER'] : ''; // @codingStandardsIgnoreLine
-						$content = str_replace( '{{' . $other_tag . '}}', sanitize_text_field( $referer ), $content );
+						$content = str_replace( '{{' . $other_tag . '}}', self::strip_value_shortcodes( esc_url_raw( wp_unslash( $referer ) ) ), $content );
 						break;
 
 					case 'current_date':
@@ -502,6 +539,7 @@ class UR_Smart_Tags {
 
 					case 'author_name':
 						$author  = get_the_author_meta( 'display_name' );
+						$author  = self::strip_value_shortcodes( $author );
 						$content = str_replace( '{{' . $other_tag . '}}', sanitize_text_field( $author ), $content );
 						break;
 					case 'unique_id':
@@ -576,8 +614,9 @@ class UR_Smart_Tags {
 						break;
 					case 'display_name':
 						$user_id      = ! empty( $values['user_id'] ) ? $values['user_id'] : get_current_user_id();
-						$user_data    = get_userdata( $user_id );
-						$display_name = isset( $user_data->display_name ) ? $user_data->display_name : '';
+						$user_obj     = get_userdata( $user_id );
+						$display_name = isset( $user_obj->display_name ) ? $user_obj->display_name : '';
+						$display_name = self::strip_value_shortcodes( $display_name );
 						$content      = str_replace( '{{' . $tag . '}}', esc_html( $display_name ), $content );
 						break;
 
@@ -602,7 +641,8 @@ class UR_Smart_Tags {
 							$userdata  = get_userdata( get_current_user_id() );
 							$full_name = isset( $userdata->display_name ) ? $userdata->display_name : '';
 						}
-						$content = str_replace( '{{' . $tag . '}}', esc_html( $full_name ), $content );
+						$full_name = self::strip_value_shortcodes( $full_name );
+						$content   = str_replace( '{{' . $tag . '}}', esc_html( $full_name ), $content );
 						break;
 					case 'profile_details_link':
 						$endpoint             = ur_string_translation( 0, 'user_registration_edit-profile_slug', 'edit-profile' );
@@ -630,12 +670,14 @@ class UR_Smart_Tags {
 						break;
 					case 'manage_membership_link':
 						$endpoint               = 'ur-membership';
-						$manage_membership_link = '<a href="' . esc_url( ur_get_endpoint_url( $endpoint ) ) . '">' . esc_html__( 'Manage Membership', 'user-registration' ) . '</a>';
+						$my_account_url         = ur_get_page_id( 'myaccount' ) > 0 ? ur_get_page_permalink( 'myaccount' ) : ur_get_page_permalink( 'login' );
+						$manage_membership_link = '<a href="' . esc_url( ur_get_endpoint_url( $endpoint, '', $my_account_url ) ) . '">' . esc_html__( 'Manage Membership', 'user-registration' ) . '</a>';
 						$content                = str_replace( '{{' . $tag . '}}', wp_kses_post( $manage_membership_link ), $content );
 						break;
 					case 'reactivation_link':
 						$endpoint           = 'ur-membership';
-						$membership_tab_url = esc_url( ur_get_endpoint_url( $endpoint ) );
+						$my_account_url     = ur_get_page_id( 'myaccount' ) > 0 ? ur_get_page_permalink( 'myaccount' ) : ur_get_page_permalink( 'login' );
+						$membership_tab_url = esc_url( ur_get_endpoint_url( $endpoint, '', $my_account_url ) );
 						$reactivation_link  = '<a href="' . $membership_tab_url . '">' . esc_html__( 'Reactivate Membership', 'user-registration' ) . '</a>';
 						$content            = str_replace( '{{' . $tag . '}}', wp_kses_post( $reactivation_link ), $content );
 						break;
@@ -839,21 +881,24 @@ class UR_Smart_Tags {
 						$user       = get_user_by( 'login', $username );
 						$user_id    = isset( $user->ID ) ? $user->ID : 0;
 						$first_name = get_user_meta( $user_id, 'first_name', true );
-						$content    = str_replace( '{{' . $other_tag . '}}', $first_name, $content );
+						$first_name = self::strip_value_shortcodes( $first_name );
+						$content    = str_replace( '{{' . $other_tag . '}}', esc_html( $first_name ), $content );
 						break;
 					case 'first_name':
 						$username   = $values['username'] ?? $values['membership_tags']['username'] ?? null;
 						$user       = get_user_by( 'login', $username );
 						$user_id    = isset( $user->ID ) ? $user->ID : get_current_user_id();
 						$first_name = get_user_meta( $user_id, 'first_name', true );
-						$content    = str_replace( '{{' . $other_tag . '}}', $first_name, $content );
+						$first_name = self::strip_value_shortcodes( $first_name );
+						$content    = str_replace( '{{' . $other_tag . '}}', esc_html( $first_name ), $content );
 						break;
 					case 'last_name':
-						$username   = $values[ 'username' ] ?? $values[ 'membership_tags' ][ 'username' ] ?? null;
-						$user       = get_user_by( 'login', $username );
-						$user_id    = isset( $user->ID ) ? $user->ID : get_current_user_id();
+						$username  = $values['username'] ?? $values['membership_tags']['username'] ?? null;
+						$user      = get_user_by( 'login', $username );
+						$user_id   = isset( $user->ID ) ? $user->ID : get_current_user_id();
 						$last_name = get_user_meta( $user_id, 'last_name', true );
-						$content    = str_replace( '{{' . $other_tag . '}}', $last_name, $content );
+						$last_name = self::strip_value_shortcodes( $last_name );
+						$content   = str_replace( '{{' . $other_tag . '}}', esc_html( $last_name ), $content );
 						break;
 					case 'membership_end_date':
 						$membership_end_date = ( isset( $values['membership_tags'] ) && isset( $values['membership_tags']['membership_plan_expiry_date'] ) ) ? $values['membership_tags']['membership_plan_expiry_date'] : '';
@@ -863,9 +908,9 @@ class UR_Smart_Tags {
 					case 'registration_date':
 						$user_id = ! empty( $values['user_id'] ) ? $values['user_id'] : ( ! empty( $values['member_id'] ) ? $values['member_id'] : get_current_user_id() );
 						if ( $user_id ) {
-							$user_data = get_userdata( $user_id );
-							if ( $user_data && isset( $user_data->user_registered ) ) {
-								$registration_date = date_i18n( get_option( 'date_format' ), strtotime( $user_data->user_registered ) );
+							$user_obj = get_userdata( $user_id );
+							if ( $user_obj && isset( $user_obj->user_registered ) ) {
+								$registration_date = date_i18n( get_option( 'date_format' ), strtotime( $user_obj->user_registered ) );
 							} else {
 								$registration_date = '';
 							}
@@ -1061,14 +1106,24 @@ class UR_Smart_Tags {
 									$order_detail      = $orders_repository->get_order_detail( $latest_order['ID'] );
 									if ( ! empty( $order_detail ) && isset( $order_detail['total_amount'] ) ) {
 										$renewal_amount = $order_detail['total_amount'];
+
+										if ( ! empty( $order_detail['order_id'] ) ) {
+											$renewal_order_currency = $orders_repository->get_order_meta_by_order_id_and_meta_key( $order_detail['order_id'], 'local_currency' );
+										}
 									}
 								}
 							}
 						}
 						if ( ! empty( $renewal_amount ) ) {
-							// Format amount with currency if available.
-							$currency = get_option( 'user_registration_payment_currency', 'USD' );
-							if ( function_exists( 'ur_payment_integration_get_currencies' ) ) {
+							// Prefer the order's own currency over the store's global default.
+							$currency = ! empty( $renewal_order_currency['meta_value'] )
+								? $renewal_order_currency['meta_value']
+								: get_option( 'user_registration_payment_currency', 'USD' );
+
+							if ( function_exists( 'ur_get_currency_symbol' ) ) {
+								$symbol         = ur_get_currency_symbol( $currency );
+								$renewal_amount = $symbol . number_format( floatval( $renewal_amount ), 2 );
+							} elseif ( function_exists( 'ur_payment_integration_get_currencies' ) ) {
 								$currencies     = ur_payment_integration_get_currencies();
 								$symbol         = isset( $currencies[ $currency ]['symbol'] ) ? $currencies[ $currency ]['symbol'] : $currency;
 								$renewal_amount = $symbol . number_format( floatval( $renewal_amount ), 2 );
@@ -1116,10 +1171,10 @@ class UR_Smart_Tags {
 
 					case 'payment_amount':
 						$payment_amount = '';
-						// Check if user is a member by checking if membership_tags exists and has payment amount.
-						if ( ! empty( $values['membership_tags'] ) && isset( $values['membership_tags']['membership_plan_payment_amount'] ) ) {
-							// User is a member, use membership payment amount.
-							$payment_amount = $values['membership_tags']['membership_plan_payment_amount'];
+						// Member payment: use the actual paid total, not the plan's list price.
+						if ( ! empty( $values['membership_tags'] ) && isset( $values['membership_tags']['membership_plan_total'] ) ) {
+							// membership_plan_total is discount-applied, so a 100% coupon shows $0.00.
+							$payment_amount = $values['membership_tags']['membership_plan_total'];
 						} else {
 							// User is not a member, find single_item field value.
 							// Look for any key in $values that starts with 'single_item'.
@@ -1145,6 +1200,37 @@ class UR_Smart_Tags {
 							$password = '';
 						}
 						$content = str_replace( '{{' . $other_tag . '}}', $password, $content );
+						break;
+
+					case 'urm_bank_details':
+						$bank_details_content = '';
+						$payment_method       = '';
+
+						// Resolve payment method from available value sources.
+						if ( ! empty( $values['payment_method'] ) ) {
+							$payment_method = $values['payment_method'];
+						} elseif ( ! empty( $values['membership_tags']['membership_plan_payment_method'] ) ) {
+							$payment_method = $values['membership_tags']['membership_plan_payment_method'];
+						} else {
+							$user_id = ! empty( $values['user_id'] ) ? $values['user_id'] : ( ! empty( $values['member_id'] ) ? $values['member_id'] : get_current_user_id() );
+							if ( $user_id && class_exists( '\WPEverest\URMembership\Admin\Repositories\MembersOrderRepository' ) ) {
+								$members_order_repository = new \WPEverest\URMembership\Admin\Repositories\MembersOrderRepository();
+								$latest_order             = $members_order_repository->get_member_orders( $user_id );
+								if ( ! empty( $latest_order ) && isset( $latest_order['ID'] ) ) {
+									$orders_repository = new \WPEverest\URMembership\Admin\Repositories\OrdersRepository();
+									$order_detail      = $orders_repository->get_order_detail( $latest_order['ID'] );
+									if ( ! empty( $order_detail['payment_method'] ) ) {
+										$payment_method = $order_detail['payment_method'];
+									}
+								}
+							}
+						}
+
+						if ( 'bank' === strtolower( $payment_method ) ) {
+							$bank_details_content = get_option( 'user_registration_global_bank_details', '' );
+						}
+
+						$content = str_replace( '{{' . $other_tag . '}}', wp_kses_post( $bank_details_content ), $content );
 						break;
 				}
 			}
@@ -1347,7 +1433,7 @@ class UR_Smart_Tags {
 
 	private function handle_invoices_tags( $tag, $content, $values, $key ) {
 		global $wpdb;
-		$detail = '';
+		$detail        = '';
 		$tag_processed = false;
 
 		// List of invoice-related tags that this method handles
@@ -1376,12 +1462,12 @@ class UR_Smart_Tags {
 
 		$membership_enabled = get_user_meta( get_current_user_id(), 'ur_registration_source', true );
 		if ( $membership_enabled ) {
-			$transaction_id = $_GET[ 'transaction_id' ]; //one time payment.
-			$order_detail = $wpdb->get_row( $wpdb->prepare( "SELECT ID, item_id, updated_at, status  FROM {$wpdb->prefix}ur_membership_orders WHERE user_id=%d AND transaction_id=%s", get_current_user_id(), $transaction_id ), ARRAY_A );
-			$membership = get_post( $order_detail[ 'item_id' ], ARRAY_A );
+			$transaction_id = $_GET['transaction_id']; // one time payment.
+			$order_detail   = $wpdb->get_row( $wpdb->prepare( "SELECT ID, item_id, updated_at, status  FROM {$wpdb->prefix}ur_membership_orders WHERE user_id=%d AND transaction_id=%s", get_current_user_id(), $transaction_id ), ARRAY_A );
+			$membership     = get_post( $order_detail['item_id'], ARRAY_A );
 		}
-		switch( $tag ) {
-			//merchant details:
+		switch ( $tag ) {
+			// merchant details:
 			case 'business_name':
 			case 'business_address_line_1':
 			case 'business_address_line_2':
@@ -1390,30 +1476,30 @@ class UR_Smart_Tags {
 			case 'business_address_postal':
 			case 'business_email':
 			case 'business_phone':
-				$detail = get_option( 'urm_' . $tag, '' );
-				$content = str_replace( '{{' . $tag . '}}', $detail, $content );
+				$detail        = get_option( 'urm_' . $tag, '' );
+				$content       = str_replace( '{{' . $tag . '}}', $detail, $content );
 				$tag_processed = true;
 				break;
 			case 'invoice_title':
-				$detail = $membership[ 'post_title' ] ?? '';
-				$content = str_replace( '{{' . $tag . '}}', $detail, $content );
+				$detail        = $membership['post_title'] ?? '';
+				$content       = str_replace( '{{' . $tag . '}}', $detail, $content );
 				$tag_processed = true;
 				break;
 			case 'invoice_short_desc':
-				$detail = $membership[ 'post_description' ] ?? '';
-				$content = str_replace( '{{' . $tag . '}}', $detail, $content );
+				$detail        = $membership['post_description'] ?? '';
+				$content       = str_replace( '{{' . $tag . '}}', $detail, $content );
 				$tag_processed = true;
 				break;
 			case 'invoice_period':
 			case 'invoice_amount':
 			case 'total_amount':
 			case 'tax_amount':
-				$detail = get_user_meta( $order_detail[ 'user_id' ], "urm_$tag", true ) ?? '';
-				$content = str_replace( '{{' . $tag . '}}', $detail, $content );
+				$detail        = get_user_meta( $order_detail['user_id'], "urm_$tag", true ) ?? '';
+				$content       = str_replace( '{{' . $tag . '}}', $detail, $content );
 				$tag_processed = true;
 				break;
 			case 'invoice_status':
-				$content = str_replace( '{{' . $tag . '}}', $order_detail[ 'status' ], $content);
+				$content       = str_replace( '{{' . $tag . '}}', $order_detail['status'], $content );
 				$tag_processed = true;
 				break;
 		}

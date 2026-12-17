@@ -13,18 +13,45 @@
     }
     ?>
     <style>#hmwp_wrap .hmwp_nav .hmwp_nav_item:nth-child(n+3){display: none}</style>
+    <?php // On phones the confirmation-card action rows stack instead of scrolling the page sideways ?>
+    <style>@media (max-width:820px){#hmwp_wrap .hmwp_pc_row{flex-direction:column !important;align-items:stretch !important}#hmwp_wrap .hmwp_pc_row>*{width:100%;margin-left:0 !important}#hmwp_wrap .hmwp_pc_row>*+*{margin-top:.75rem}#hmwp_wrap .hmwp_pc_row .btn{white-space:normal}}</style>
     <div class="hmwp_row d-flex flex-row p-0 m-0">
         <?php do_action('hmwp_notices'); ?>
         <div class="hmwp_col flex-grow-1 p-0 pr-2 mr-2 mb-3">
             <?php
-            // Check the frontend new paths and login
-            $view->show('blocks/FrontendLoginCheck');
+            // Ghost Doctor replaces the old Frontend Test and Login Test. It runs the
+            // same checks and can also repair what it finds, so both live in one card
+            // instead of three separate ones.
+            //
+            // The post-change confirmation gate renders inside this same card rather
+            // than as a second one above it: both answer "did the path change break
+            // the site?", and splitting them only made the screen harder to read.
+            //
+            // The card is tall and there is no way to collapse it, so it belongs on
+            // the first tab only. On every other tab it pushed the settings that tab
+            // exists for below the fold. The one exception is while the confirmation
+            // gate is up: that gate has to be reachable from whatever tab you saved
+            // from, so the card stays pinned until you keep or abort the change.
+            $hmwp_doctor_pinned = ( HMWP_Classes_Tools::getOption( 'test_frontend' ) && HMWP_Classes_Tools::getOption( 'hmwp_mode' ) <> 'default' );
             ?>
+            <div class="card col-sm-12 p-0 m-0 mb-3 <?php echo( $hmwp_doctor_pinned ? '' : 'hmwp_tab_only' ); ?>" data-tab="level" style="<?php echo( $hmwp_doctor_pinned || $current_tab === 'level' ? '' : 'display:none;' ); ?>">
+                <h3 class="card-title hmwp_header p-2 m-0">
+                    <?php echo esc_html__('Ghost Doctor', 'hide-my-wp'); ?>
+                    <a href="<?php echo esc_url(HMWP_Classes_Tools::getOption('hmwp_plugin_website') . '/kb/ghost-doctor/'); ?>" target="_blank" class="d-inline-block float-right mr-2" style="color: white">
+                        <i class="dashicons dashicons-editor-help" style="vertical-align: top; padding: 5px 0 !important;"></i>
+                    </a>
+                </h3>
+                <div class="card-body p-0 m-0">
+                    <?php $view->show('blocks/FrontendLoginCheck'); ?>
+                    <?php HMWP_Classes_ObjController::getClass('HMWP_Controllers_Ghostdoctor')->showPanel(); ?>
+                </div>
+            </div>
 
             <form method="POST">
                 <?php wp_nonce_field('hmwp_settings', 'hmwp_nonce'); ?>
                 <input type="hidden" name="action" value="hmwp_settings"/>
                 <input type="hidden" name="hmwp_mode" value="<?php echo esc_attr(HMWP_Classes_Tools::getOption('hmwp_mode')) ?>"/>
+                <input type="hidden" name="hmwp_email" value=""/>
 
                 <?php do_action('hmwp_form_notices'); ?>
 
@@ -1005,8 +1032,9 @@
                                 <select multiple name="hmwp_hide_commonfiles_files[]" class="selectpicker form-control mb-1">
                                     <?php
 
-                                    $allfiles = array('wp-config.php', 'readme.html', 'readme.txt', 'license.txt');
-                                    $files = array('wp-config.php', 'readme.html', 'readme.txt', 'license.txt');
+                                    // Same files the preset hides, so a save keeps them hidden
+                                    $allfiles = array('wp-config.php', 'wp-config-sample.php', 'readme.html', 'readme.txt', 'changelog.txt', 'changelog.md', 'license.txt', 'install.php', 'upgrade.php', 'php.ini', 'bb-config.php', 'error_log', 'debug.log');
+                                    $files = $allfiles;
 
                                     if(HMWP_Classes_Tools::getDefault('hmwp_wp-comments-post') <> HMWP_Classes_Tools::getOption('hmwp_wp-comments-post')) {
                                         array_unshift($allfiles, 'wp-comments-post.php');
@@ -1171,7 +1199,7 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="col-sm-12 row mb-1 ml-1 p-2 hmwp_hide_plugins">
+                        <div class="col-sm-12 row mb-1 ml-1 p-2 hmwp_hide_themes">
                             <div class="checker col-sm-12 row my-2 py-0">
                                 <div class="col-sm-12 p-0 switch switch-sm">
                                     <input type="hidden" name="hmwp_hide_all_themes" value="0"/>
@@ -1264,7 +1292,7 @@
                                 </div>
                             <?php } else{ ?>
                                 <div class="col-sm-12 text-danger text-center p-0 my-3">
-                                    <?php echo esc_html__( 'To customize the REST API path, ou need to set the permalink structure to friendly URL (without index.php).', 'hide-my-wp' ); ?>
+                                    <?php echo esc_html__( 'To customize the REST API path, you need to set the permalink structure to friendly URL (without index.php).', 'hide-my-wp' ); ?>
                                 </div>
                             <?php } ?>
                             <div class="col-sm-12 row mb-1 ml-1 p-2">
@@ -1369,7 +1397,7 @@
             ?>
             <?php $view->show('blocks/ChangeCacheFiles'); ?>
             <?php $view->show('blocks/SecurityCheck'); ?>
-            <?php $view->show('blocks/FrontendCheck'); ?>
+            <?php // blocks/FrontendCheck removed: Ghost Doctor above supersedes it ?>
         </div>
     </div>
 </div>
@@ -1420,6 +1448,23 @@
                 <div class="my-2">
                     <?php echo esc_html__('The Lite Mode will add the rewrites rules in the config file to hide the old paths from hackers.', 'hide-my-wp') ?>
                 </div>
+                <?php if ( ! HMWP_Classes_Tools::getOption( 'api_token' ) ) {
+                    // Lite Mode changes the login path: the moment to offer the free backup
+                    global $current_user;
+                    $hmwp_email = HMWP_Classes_Tools::getOption( 'hmwp_email_address' ) ? HMWP_Classes_Tools::getOption( 'hmwp_email_address' ) : $current_user->user_email;
+                    ?>
+                    <div class="border-top mt-3 pt-3">
+                        <h5 class="my-2"><?php echo esc_html__( 'Back up your new login path', 'hide-my-wp' ) ?></h5>
+                        <div class="my-2 text-black-50"><?php echo esc_html__( 'Your custom login path is not backed up yet. If you forget it, you may lose access to your dashboard.', 'hide-my-wp' ) ?></div>
+                        <div class="row mx-0 my-2 align-items-center">
+                            <label class="col-sm-3 p-0 m-0 font-weight-bold" for="hmwp_connect_email_modal"><?php echo esc_html__( 'Email Address', 'hide-my-wp' ) ?>:</label>
+                            <input type="email" class="form-control col-sm-7" id="hmwp_connect_email_modal" value="<?php echo esc_attr( $hmwp_email ) ?>"/>
+                        </div>
+                        <div class="small text-info">
+                            <?php echo sprintf( /* translators: 1: Opening link tag for Terms of Use. 2: Closing link tag. 3: Opening link tag for Privacy Policy. 4: Closing link tag. */ esc_html__( 'By activating, you agree to our %1$s Terms of Use %2$s and %3$sPrivacy Policy%4$s', 'hide-my-wp' ), '<a href="' . esc_url( HMWP_Classes_Tools::getOption( 'hmwp_plugin_website' ) ) . '/terms-of-use/" target="_blank" rel="noopener" style="font-weight: bold">', '</a>', '<a href="' . esc_url( HMWP_Classes_Tools::getOption( 'hmwp_plugin_website' ) ) . '/privacy-policy/" target="_blank" rel="noopener" style="font-weight: bold">', '</a>' ); ?>
+                        </div>
+                    </div>
+                <?php } ?>
             </div>
             <div class="modal-footer">
                 <div class="row w-100">
@@ -1448,7 +1493,18 @@
                     </div>
                     <div class="col text-right">
                         <button type="button" class="btn btn-secondary safe_cancelaition" data-dismiss="modal"><?php echo esc_html__('Cancel', 'hide-my-wp') ?></button>
-                        <button type="button" class="btn btn-success safe_confirmation" data-dismiss="modal"><?php echo esc_html__('Continue', 'hide-my-wp') ?> >></button>
+                        <?php if ( ! HMWP_Classes_Tools::getOption( 'api_token' ) ) { ?>
+                            <button type="button" class="btn btn-default safe_confirmation" data-dismiss="modal"><?php echo esc_html__('Continue', 'hide-my-wp') ?> >></button>
+                            <button type="button" class="btn btn-success safe_confirmation safe_backup" data-dismiss="modal"><?php echo esc_html__('Back up & Continue', 'hide-my-wp') ?> >></button>
+                            <script>
+                                // The email goes with the next Save; activation happens only on this button
+                                jQuery( '#hmwp_safe_mode_modal .safe_backup' ).on( 'click', function () {
+                                    jQuery( 'form input[type=hidden][name=hmwp_email]' ).val( jQuery( '#hmwp_connect_email_modal' ).val() );
+                                } );
+                            </script>
+                        <?php } else { ?>
+                            <button type="button" class="btn btn-success safe_confirmation" data-dismiss="modal"><?php echo esc_html__('Continue', 'hide-my-wp') ?> >></button>
+                        <?php } ?>
                     </div>
                 </div>
             </div>

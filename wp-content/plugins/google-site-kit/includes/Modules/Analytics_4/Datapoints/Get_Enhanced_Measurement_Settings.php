@@ -6,6 +6,8 @@
  * @copyright 2026 Google LLC
  * @license   https://www.apache.org/licenses/LICENSE-2.0 Apache License 2.0
  * @link      https://sitekit.withgoogle.com
+ *
+ * phpcs:disable PHPCS.Commenting.RequireDocTagDescription -- Pre-existing violations; tracked for follow-up cleanup.
  */
 
 namespace Google\Site_Kit\Modules\Analytics_4\Datapoints;
@@ -52,9 +54,10 @@ class Get_Enhanced_Measurement_Settings extends Datapoint implements Executable_
 			);
 		}
 
-		$name = Analytics_4::normalize_property_id(
-			$data_request->data['propertyID']
-		) . '/dataStreams/' . $data_request->data['webDataStreamID'] . '/enhancedMeasurementSettings';
+		$name = Analytics_4::get_web_data_stream_name(
+			$data_request->data['propertyID'],
+			$data_request->data['webDataStreamID']
+		) . '/enhancedMeasurementSettings';
 
 		return $this->get_service()
 			->properties_dataStreams // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase

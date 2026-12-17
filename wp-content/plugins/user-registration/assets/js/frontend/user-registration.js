@@ -100,7 +100,7 @@
 			 * @since 4.2.1
 			 */
 			ur_remove_cookie: function (cookie_key) {
-				document.cookie = cookie_key + "=; Max-Age=-99999999; path=/";
+				document.cookie = cookie_key + "=; Max-Age=-99999999; path=/" + (window.location.protocol === 'https:' ? '; Secure' : '') + "; SameSite=Strict";
 			}
 		};
 
@@ -1156,11 +1156,10 @@
 										.prop("disabled", true);
 									var form_data;
 									var form_id = 0;
-									var form_nonce = "0";
 									var captchaResponse = "";
 									var registration_language = "";
 									if (
-										"hcaptcha" ===
+										"hCaptcha" ===
 										user_registration_params.recaptcha_type
 									) {
 										captchaResponse = $this
@@ -1225,21 +1224,6 @@
 											.val();
 									}
 
-									if (
-										$(this)
-											.closest("form")
-											.find(
-												'input[name="ur_frontend_form_nonce"]'
-											).length === 1
-									) {
-										form_nonce = $(this)
-											.closest("form")
-											.find(
-												'input[name="ur_frontend_form_nonce"]'
-											)
-											.val();
-									}
-
 									// Append tax details if available
 									var taxDetails =
 										$(document).find("#ur-tax-details");
@@ -1255,14 +1239,11 @@
 
 									var data = {
 										action: "user_registration_user_form_submit",
-										security:
-											user_registration_params.user_registration_form_data_save,
 										form_data: form_data,
 										captchaResponse: captchaResponse,
 										form_id: form_id,
 										registration_language:
-											registration_language,
-										ur_frontend_form_nonce: form_nonce
+											registration_language
 									};
 
 									var $error_message = {};
@@ -1421,18 +1402,6 @@
 								);
 							}
 
-							// Add security nonce
-							if (
-								$form.find('input[name="security"]').length ===
-								0
-							) {
-								$form.append(
-									'<input type="hidden" name="security" value="' +
-										user_registration_params.user_registration_form_data_save +
-										'" />'
-								);
-							}
-
 							// Add form data
 							if (
 								$form.find('input[name="form_data"]').length ===
@@ -1482,20 +1451,6 @@
 								$form.append(
 									'<input type="hidden" name="registration_language" value="' +
 										posted_data.registration_language +
-										'" />'
-								);
-							}
-
-							// Add form nonce
-							if (
-								posted_data.ur_frontend_form_nonce &&
-								$form.find(
-									'input[name="ur_frontend_form_nonce"]'
-								).length === 0
-							) {
-								$form.append(
-									'<input type="hidden" name="ur_frontend_form_nonce" value="' +
-										posted_data.ur_frontend_form_nonce +
 										'" />'
 								);
 							}
@@ -2009,7 +1964,7 @@
 										}
 									} catch (e) {
 										message.append(
-											"<li>" + e.message + "</li>"
+											$("<li></li>").text(e.message)
 										);
 									}
 
@@ -2307,6 +2262,14 @@
 												response.success === true
 											) {
 												type = "message";
+												$this
+													.find(".profile-pic-remove")
+													.hide();
+												$this
+													.find(
+														".user_registration_profile_picture_upload"
+													)
+													.show();
 												if (
 													typeof response.data
 														.profile_pic_id !==
@@ -2342,11 +2305,14 @@
 															.find(
 																".profile-pic-remove"
 															)
-															.data(
-																"attachment-id",
-																response.data
-																	.profile_pic_id
-															);
+															.data({
+																"attachment-id":
+																	response.data
+																		.profile_pic_id,
+																"saved-attachment-id":
+																	response.data
+																		.profile_pic_id
+															});
 													}
 												}
 											}
@@ -2572,7 +2538,7 @@
 											}
 										} catch (e) {
 											message.append(
-												"<li>" + e.message + "</li>"
+												$("<li></li>").text(e.message)
 											);
 										}
 
@@ -2639,18 +2605,22 @@
 					$(this).closest("form.register").ur_form_submission();
 				});
 
-				var urm_toast_content =
+				if (
 					user_registration_frontend_utils.ur_get_cookie(
 						"urm_toast_content"
-					);
-
-				if (
+					) &&
 					$(".user-registration-page .notice-container").length === 0
 				) {
-					// Adds the toast container on the top of page.
 					$(document)
 						.find(".user-registration-page")
-						.prepend(urm_toast_content);
+						.prepend(
+							'<div class="user-registration-membership-notice__container">' +
+								'<div class="ur-toaster user-registration-membership-notice__red">' +
+									'<span class="user-registration-membership-notice__message"></span>' +
+									'<button type="button" class="user-registration-membership__close_notice" aria-label="' + (user_registration_params.ursL10n.dismiss || "Dismiss") + '">&times;</button>' +
+								"</div>" +
+							"</div>"
+						);
 				}
 
 				var urm_toast_success_message =
@@ -2697,10 +2667,15 @@
 							$(this).closest("form")[0].submit();
 						}
 					});
-				if ($(".ur-flatpickr-field").length) {
+				if ($("input.ur-flatpickr-field").length) {
 					// create an array to store the flatpickr instances.
 					var flatpickrInstances = [];
-					$(".ur-flatpickr-field").each(function () {
+					// Static arrows: flatpickr would otherwise read these from data attributes and write them via innerHTML.
+					var flatpickrPrevArrow =
+						"<svg version='1.1' xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' viewBox='0 0 17 17'><g></g><path d='M5.207 8.471l7.146 7.147-0.707 0.707-7.853-7.854 7.854-7.853 0.707 0.707-7.147 7.146z' /></svg>";
+					var flatpickrNextArrow =
+						"<svg version='1.1' xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' viewBox='0 0 17 17'><g></g><path d='M13.207 8.472l-7.854 7.854-0.707-0.707 7.146-7.146-7.146-7.148 0.707-0.707 7.854 7.854z' /></svg>";
+					$("input.ur-flatpickr-field").each(function () {
 						var field = $(this);
 						// check if flatpickr has already been initialized for the field.
 						var instance = flatpickrInstances.find(function (i) {
@@ -2757,6 +2732,8 @@
 							// flatpickr has not been initialized for the field, so create a new instance.
 							instance = field.flatpickr({
 								disableMobile: true,
+								prevArrow: flatpickrPrevArrow,
+								nextArrow: flatpickrNextArrow,
 								onChange: function (
 									selectedDates,
 									dateString,
@@ -2835,7 +2812,7 @@
 									.val()
 							); // Add username in disallowedList.
 
-							var strength = wp.passwordStrength.meter(
+							var strength = wp.passwordStrength?.meter(
 								$this.val(),
 								disallowedListArray
 							);
@@ -2949,73 +2926,6 @@
 			}
 		});
 	};
-	var update_nonce = function (all_forms_ids) {
-		$.ajax({
-			url: user_registration_params.ajax_url,
-			data: {
-				action: "user_registration_get_recent_nonce",
-				form_ids: all_forms_ids,
-				nonce_for: "registration"
-			},
-			type: "POST",
-			async: true,
-			complete: function (ajax_response) {
-				var response = JSON.parse(ajax_response.responseText);
-				if (response.success) {
-					$.each(response.data, function (index, item) {
-						$("#user-registration-form-" + index)
-							.find("#ur_frontend_form_nonce")
-							.val(item);
-					});
-				}
-			}
-		});
-	};
-	var update_nonce = function (all_forms_ids) {
-		$.ajax({
-			url: user_registration_params.ajax_url,
-			data: {
-				action: "user_registration_get_recent_nonce",
-				form_ids: all_forms_ids,
-				nonce_for: "registration"
-			},
-			type: "POST",
-			async: true,
-			complete: function (ajax_response) {
-				var response = JSON.parse(ajax_response.responseText);
-				if (response.success) {
-					$.each(response.data, function (index, item) {
-						$("#user-registration-form-" + index)
-							.find("#ur_frontend_form_nonce")
-							.val(item);
-					});
-				}
-			}
-		});
-	};
-	var update_nonce = function (all_forms_ids) {
-		$.ajax({
-			url: user_registration_params.ajax_url,
-			data: {
-				action: "user_registration_get_recent_nonce",
-				form_ids: all_forms_ids,
-				nonce_for: "registration"
-			},
-			type: "POST",
-			async: true,
-			complete: function (ajax_response) {
-				var response = JSON.parse(ajax_response.responseText);
-				if (response.success) {
-					$.each(response.data, function (index, item) {
-						$("#user-registration-form-" + index)
-							.find("#ur_frontend_form_nonce")
-							.val(item);
-					});
-				}
-			}
-		});
-	};
-
 	function user_registration_count() {
 		$("textarea").each(function () {
 			var input_count;
@@ -3095,14 +3005,6 @@
 			}
 		});
 	});
-	var all_forms_ids = "";
-	/**
-	 * Update nonce on page load everytime
-	 */
-	$("form.register").each(function () {
-		all_forms_ids += $(this).data("form-id") + ",";
-	});
-	update_nonce(all_forms_ids);
 	user_registration_form_init();
 
 	/**
@@ -3194,30 +3096,23 @@
 				$stateWrapper.append('<span class="ur-front-spinner"></span>');
 			},
 			success: function (response) {
-				var html = "";
+				var $stateElement;
 
-				if (
-					response.success &&
-					response.data.has_state &&
-					"" !== response.data.state
-				) {
-					html +=
-						'<select class="ur-field-address-state select ur-frontend-field" name="' +
-						fieldId +
-						'_state">';
-					html += response.data.state;
-					html += "</select>";
+				if (response.success && response.data.has_state && '' !== response.data.state) {
+					var $select = $('<select class="ur-field-address-state select ur-frontend-field"></select>');
+					$select.attr('name', fieldId + '_state');
+					$select.append($($.parseHTML(response.data.state, null, false)).filter('option'));
+					$stateElement = $select;
 				} else {
-					html +=
-						'<input type="text" class="ur-field-address-state input-text ur-frontend-field" name="' +
-						fieldId +
-						'_state"/>';
+					var $input = $('<input type="text" class="ur-field-address-state input-text ur-frontend-field"/>');
+					$input.attr('name', fieldId + '_state');
+					$stateElement = $input;
 				}
 
-				$(document).find(".ur-front-spinner").remove();
-				var $stateElement = $(html);
+				$( document ).find( '.ur-front-spinner' ).remove();
 
 				$stateWrapper.append($stateElement);
+				$stateElement.trigger('change');
 			}
 		});
 	});
@@ -3338,6 +3233,8 @@
 	 * @since 5.0.0
 	 */
 	function calculate_total(membershipData, taxRate) {
+		taxRate = Number(taxRate);
+		taxRate = Number.isFinite(taxRate) && taxRate >= 0 && taxRate <= 100 ? taxRate : 0;
 		var total_input = $("#ur-membership-total");
 
 		let membershipPrice = parseFloat(membershipData.total);
@@ -3388,19 +3285,14 @@
 
 		$("#ur-tax-details").remove();
 
-		var taxDetailsInput =
-			'<input type="hidden" ' +
-			'id="ur-tax-details" ' +
-			'name="ur_tax_details" ' +
-			'data-tax-rate="' +
-			taxRate +
-			'" ' +
-			'data-tax-calculation-method="' +
-			user_registration_params.tax_calculation_method +
-			'" ' +
-			'data-total="' +
-			total +
-			'">';
+		var taxDetailsInput = $("<input>", {
+			type: "hidden",
+			id: "ur-tax-details",
+			name: "ur_tax_details",
+			"data-tax-rate": taxRate,
+			"data-tax-calculation-method": user_registration_params.tax_calculation_method,
+			"data-total": total,
+		});
 
 		total_input.after(taxDetailsInput);
 	}
@@ -3556,7 +3448,7 @@ jQuery(document).ready(function ($) {
 		return;
 	}
 
-	$(document).on("focus", ".ur-flatpickr-field", function () {
+	$(document).on("focus", "input.ur-flatpickr-field", function () {
 		var $input = $(this);
 
 		setTimeout(function () {
@@ -3582,3 +3474,4 @@ jQuery(document).ready(function ($) {
 function convert_to_array($object) {
 	return Object.values($object).reverse().slice(2).reverse();
 }
+

@@ -10,6 +10,8 @@
 use Automattic\WooCommerce\Enums\OrderStatus;
 use Automattic\WooCommerce\Enums\ProductTaxStatus;
 use Automattic\WooCommerce\Enums\ProductType;
+use Automattic\WooCommerce\Utilities\ArrayUtil;
+use Automattic\WooCommerce\Utilities\MetaDataUtil;
 use Automattic\WooCommerce\Utilities\NumberUtil;
 
 defined( 'ABSPATH' ) || exit;
@@ -175,48 +177,53 @@ class WC_Order_Item_Product extends WC_Order_Item {
 	 * but scalar values (floats/strings) are accepted for legacy compatibility.
 	 */
 	public function set_taxes( $raw_tax_data ) {
-		$raw_tax_data = maybe_unserialize( $raw_tax_data );
+		$raw_tax_data = MetaDataUtil::maybe_unserialize_no_classes( $raw_tax_data );
 		$tax_data     = array(
 			'total'    => array(),
 			'subtotal' => array(),
 		);
-		if ( ! empty( $raw_tax_data['total'] ) && ! empty( $raw_tax_data['subtotal'] ) ) {
+		if ( is_array( $raw_tax_data ) && ! empty( $raw_tax_data['total'] ) && ! empty( $raw_tax_data['subtotal'] ) ) {
 			$subtotal = $raw_tax_data['subtotal'];
 			$total    = $raw_tax_data['total'];
 
-			// Handle legacy data where total/subtotal might be floats/strings instead of arrays.
-			// Convert scalar values to array format to preserve the tax amount.
-			$has_legacy_data = ! is_array( $subtotal ) || ! is_array( $total );
+			if (
+				( is_scalar( $total ) || ArrayUtil::is_flat_scalar_array( $total ) )
+				&& ( is_scalar( $subtotal ) || ArrayUtil::is_flat_scalar_array( $subtotal ) )
+			) {
+				// Handle legacy data where total/subtotal might be floats/strings instead of arrays.
+				// Convert scalar values to array format to preserve the tax amount.
+				$has_legacy_data = ! is_array( $subtotal ) || ! is_array( $total );
 
-			if ( $has_legacy_data ) {
-				$order = $this->get_order();
-				if ( ! is_array( $subtotal ) ) {
-					$subtotal = $this->convert_legacy_tax_value_to_array( $subtotal, $order );
+				if ( $has_legacy_data ) {
+					$order = $this->get_order();
+					if ( ! is_array( $subtotal ) ) {
+						$subtotal = $this->convert_legacy_tax_value_to_array( $subtotal, $order );
+					}
+					if ( ! is_array( $total ) ) {
+						$total = $this->convert_legacy_tax_value_to_array( $total, $order );
+					}
+					// Log legacy data format for debugging purposes.
+					wc_get_logger()->warning(
+						sprintf(
+							/* translators: %d: order item ID */
+							__( 'Order item #%d contains legacy tax data format. Tax rate ID information is unavailable.', 'woocommerce' ),
+							$this->get_id()
+						),
+						array(
+							'source'        => 'woocommerce-order-item-product',
+							'order_item_id' => $this->get_id(),
+							'order_id'      => $order ? $order->get_id() : 0,
+						)
+					);
 				}
-				if ( ! is_array( $total ) ) {
-					$total = $this->convert_legacy_tax_value_to_array( $total, $order );
+
+				$tax_data['subtotal'] = array_map( 'wc_format_decimal', $subtotal );
+				$tax_data['total']    = array_map( 'wc_format_decimal', $total );
+
+				// Subtotal cannot be less than total!
+				if ( NumberUtil::array_sum( $tax_data['subtotal'] ) < NumberUtil::array_sum( $tax_data['total'] ) ) {
+					$tax_data['subtotal'] = $tax_data['total'];
 				}
-				// Log legacy data format for debugging purposes.
-				wc_get_logger()->warning(
-					sprintf(
-						/* translators: %d: order item ID */
-						__( 'Order item #%d contains legacy tax data format. Tax rate ID information is unavailable.', 'woocommerce' ),
-						$this->get_id()
-					),
-					array(
-						'source'        => 'woocommerce-order-item-product',
-						'order_item_id' => $this->get_id(),
-						'order_id'      => $order ? $order->get_id() : 0,
-					)
-				);
-			}
-
-			$tax_data['subtotal'] = array_map( 'wc_format_decimal', $subtotal );
-			$tax_data['total']    = array_map( 'wc_format_decimal', $total );
-
-			// Subtotal cannot be less than total!
-			if ( NumberUtil::array_sum( $tax_data['subtotal'] ) < NumberUtil::array_sum( $tax_data['total'] ) ) {
-				$tax_data['subtotal'] = $tax_data['total'];
 			}
 		}
 		$this->set_prop( 'taxes', $tax_data );
@@ -244,12 +251,13 @@ class WC_Order_Item_Product extends WC_Order_Item {
 	}
 
 	/**
-	 * Set properties based on passed in product object.
+	 * Aggregate and set properties based on passed in product object.
 	 *
 	 * @param WC_Product $product Product instance.
+	 * @return void
 	 */
 	public function set_product( $product ) {
-		if ( ! is_a( $product, 'WC_Product' ) ) {
+		if ( ! ( $product instanceof \WC_Product ) ) {
 			$this->error( 'order_item_product_invalid_product', __( 'Invalid product', 'woocommerce' ) );
 		}
 		if ( $product->is_type( ProductType::VARIATION ) ) {
@@ -258,6 +266,11 @@ class WC_Order_Item_Product extends WC_Order_Item {
 			$this->set_variation( is_callable( array( $product, 'get_variation_attributes' ) ) ? $product->get_variation_attributes() : array() );
 		} else {
 			$this->set_product_id( $product->get_id() );
+			$this->set_variation_id( 0 );
+			// Any variation attribute meta written by a previous set_variation() call is left in
+			// place on purpose: it is stored with the `attribute_` prefix stripped, so a key like
+			// `color` is indistinguishable from a merchant's own custom meta and clearing it here
+			// risks deleting real data. Removing that stale display meta is tracked in #66733.
 		}
 		$this->set_name( $product->get_name() );
 		$this->set_tax_class( $product->get_tax_class() );
@@ -386,18 +399,34 @@ class WC_Order_Item_Product extends WC_Order_Item {
 	 * @return WC_Product|bool
 	 */
 	public function get_product() {
-		if ( $this->get_variation_id() ) {
-			$product = wc_get_product( $this->get_variation_id() );
-		} else {
-			$product = wc_get_product( $this->get_product_id() );
-		}
+		$product_id = $this->get_variation_id() ? $this->get_variation_id() : $this->get_product_id();
+		$product    = wc_get_product( $product_id );
 
 		// Backwards compatible filter from WC_Order::get_product_from_item().
+		/** @var WC_Product|false $product */ // phpcs:ignore Generic.Commenting.DocComment.MissingShort
 		if ( has_filter( 'woocommerce_get_product_from_item' ) ) {
+			/**
+			 * Modifies the product object returned by \WC_Order_Item_Product::get_product.
+			 *
+			 * @since 2.7.0 filter introduction.
+			 *
+			 * @param WC_Product|false      $product   Product instance.
+			 * @param WC_Order_Item_Product $line_item Line item instance.
+			 * @param WC_Order              $order     Order Instance.
+			 */
 			$product = apply_filters( 'woocommerce_get_product_from_item', $product, $this, $this->get_order() );
 		}
+		/**
+		 * Modifies the product object returned by \WC_Order_Item_Product::get_product.
+		 *
+		 * @since 2.7.0 filter introduction.
+		 *
+		 * @param WC_Product|false      $product   Product instance.
+		 * @param WC_Order_Item_Product $line_item Line item instance.
+		 */
+		$product = apply_filters( 'woocommerce_order_item_product', $product, $this );
 
-		return apply_filters( 'woocommerce_order_item_product', $product, $this );
+		return $product;
 	}
 
 	/**
@@ -431,47 +460,55 @@ class WC_Order_Item_Product extends WC_Order_Item {
 		$order      = $this->get_order();
 		$product_id = $this->get_variation_id() ? $this->get_variation_id() : $this->get_product_id();
 
-		if ( $product && $order && $product->is_downloadable() && $order->is_download_permitted() ) {
-			$email_hash         = function_exists( 'hash' ) ? hash( 'sha256', $order->get_billing_email() ) : sha1( $order->get_billing_email() );
-			$data_store         = WC_Data_Store::load( 'customer-download' );
-			$customer_downloads = $data_store->get_downloads(
-				array(
-					'user_email' => $order->get_billing_email(),
-					'order_id'   => $order->get_id(),
-					'product_id' => $product_id,
-				)
-			);
-			foreach ( $customer_downloads as $customer_download ) {
-				$download_id = $customer_download->get_download_id();
-
-				if ( $product->has_file( $download_id ) ) {
-					$file                  = $product->get_file( $download_id );
-					$files[ $download_id ] = $file->get_data();
-					$files[ $download_id ]['downloads_remaining'] = $customer_download->get_downloads_remaining();
-					$files[ $download_id ]['access_expires']      = $customer_download->get_access_expires();
-					$files[ $download_id ]['download_url']        = add_query_arg(
-						array(
-							'download_file' => $product_id,
-							'order'         => $order->get_order_key(),
-							'uid'           => $email_hash,
-							'key'           => $download_id,
-						),
-						trailingslashit( home_url() )
-					);
-				}
-			}
-
-			/**
-			 * Filters the list of downloadable files for an order item.
-			 *
-			 * @since 2.7.0
-			 *
-			 * @param array                 $files Array of downloadable file data.
-			 * @param WC_Order_Item_Product $item  The order item product object.
-			 * @param WC_Order              $order The order object.
-			 */
-			return apply_filters( 'woocommerce_get_item_downloads', $files, $this, $order );
+		if ( ! $product || ! $order || ! $product->is_downloadable() || ! $order->is_download_permitted() ) {
+			return array();
 		}
+
+		$email_hash         = function_exists( 'hash' ) ? hash( 'sha256', $order->get_billing_email() ) : sha1( $order->get_billing_email() );
+		$data_store         = WC_Data_Store::load( 'customer-download' );
+		$customer_downloads = $data_store->get_downloads(
+			array(
+				'user_email' => $order->get_billing_email(),
+				'order_id'   => $order->get_id(),
+				'product_id' => $product_id,
+			)
+		);
+		foreach ( $customer_downloads as $customer_download ) {
+			$download_id = $customer_download->get_download_id();
+
+			if ( $product->has_file( $download_id ) ) {
+				$file                  = $product->get_file( $download_id );
+				$files[ $download_id ] = $file->get_data();
+				$files[ $download_id ]['downloads_remaining'] = $customer_download->get_downloads_remaining();
+				$files[ $download_id ]['access_expires']      = $customer_download->get_access_expires();
+				$files[ $download_id ]['download_url']        = add_query_arg(
+					array(
+						'download_file' => $product_id,
+						'order'         => $order->get_order_key(),
+						'uid'           => $email_hash,
+						'key'           => $download_id,
+					),
+					trailingslashit( home_url() )
+				);
+			}
+		}
+
+		/**
+		 * Filters the list of downloadable files for an order item.
+		 *
+		 * @since 2.7.0
+		 *
+		 * @param array                 $files Array of downloadable file data.
+		 * @param WC_Order_Item_Product $item  The order item product object.
+		 * @param WC_Order              $order The order object.
+		 */
+		$files = apply_filters( 'woocommerce_get_item_downloads', $files, $this, $order );
+
+		if ( ! is_array( $files ) ) {
+			return array();
+		}
+
+		return $files;
 	}
 
 	/**

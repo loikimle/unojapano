@@ -38,18 +38,24 @@ class THWCFD_Admin_Settings_Pro extends THWCFD_Admin_Settings{
 		$this->render_content();
 	}
 	
-	private function render_content(){
+	/** Resolve the upgrade offer consistently for the legacy and React pages. */
+	public static function get_upgrade_url(){
 		$thwcfd_since = get_option('thwcfd_since');
 		$now = time();
 		$render_time  = apply_filters('thwcfd_get_pro_button_offer', 6 * MONTH_IN_SECONDS);
 		$render_time = $thwcfd_since + $render_time;
 
 		if($now > $render_time){
-			$url = "https://www.themehigh.com/?edd_action=add_to_cart&download_id=12&cp=lyCDSy&utm_source=wcfe_free&utm_medium=referral&utm_campaign=wcfe_premium_tab_upgrade_link";
+			$url = "https://www.themehigh.com/?edd_action=add_to_cart&download_id=12&edd_options[price_id]=1&cp=lyCDSy&utm_source=wcfe_free&utm_medium=referral&utm_campaign=wcfe_premium_tab_upgrade_link";
 		}else{
 			$url = "https://www.themehigh.com/product/woocommerce-checkout-field-editor-pro/?utm_source=wcfe_free&utm_medium=referral&utm_campaign=wcfe_premium_tab_upgrade_link";
 		}
 
+		return $url;
+	}
+
+	private function render_content(){
+		$url = self::get_upgrade_url();
 		?>
 		<div class="th-nice-box">
 			<div class="th-ad-banner">

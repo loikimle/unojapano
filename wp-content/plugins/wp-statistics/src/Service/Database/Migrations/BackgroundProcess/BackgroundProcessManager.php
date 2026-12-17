@@ -2,6 +2,8 @@
 
 namespace WP_Statistics\Service\Database\Migrations\BackgroundProcess;
 
+if (!defined('ABSPATH')) exit; // Exit if accessed directly
+
 use WP_Statistics\Abstracts\BaseMigrationManager;
 use WP_STATISTICS\Admin_Assets;
 use WP_STATISTICS\Menus;
@@ -378,7 +380,8 @@ class BackgroundProcessManager extends BaseMigrationManager
 
             /* translators: 1: job title, 2: percent complete, 3: processed count, 4: total count, 5: appended background-running note */
             $message = sprintf(
-                __('<div id="wp-statistics-async-background-process-notice">%1$s: <span class="percentage">%2$d%%</span> complete (<span class="processed">%3$d</span>/%4$d).<br/> %5$s</div>', 'wp-statistics'),
+                /* translators: %1$s: string value, %2$d: number value, %3$d: number value, %4$d: number value, %5$s: string value */
+                '<div id="wp-statistics-async-background-process-notice">' . __('%1$s: <span class="percentage">%2$d%%</span> complete (<span class="processed">%3$d</span>/%4$d).<br/> %5$s', 'wp-statistics') . '</div>',
                 esc_html($label),
                 (int)$percent,
                 (int)$processed,
@@ -542,7 +545,7 @@ class BackgroundProcessManager extends BaseMigrationManager
             $adminUrlargs['tab'] = $tab;
         }
 
-        wp_redirect(Menus::admin_url($redirect, $adminUrlargs));
+        wp_safe_redirect(Menus::admin_url($redirect, $adminUrlargs));
         exit;
     }
 }

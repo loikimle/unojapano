@@ -117,19 +117,10 @@ class UR_Admin_Registrations_Table_List extends UR_List_Table {
 		}
 		$duplicate_nonce = wp_create_nonce( 'ur_duplicate_post_' . $row->ID );
 		if ( current_user_can( $post_type_object->cap->edit_post, $row->ID ) ) {
-			$preview_link = add_query_arg(
-				array(
-					'ur_preview' => 'true',
-					'form_id'    => absint( $row->ID ),
-
-				),
-				home_url()
-			);
-
 			$duplicate_link = admin_url( 'admin.php?page=user-registration&action=duplicate&nonce=' . $duplicate_nonce . '&post-id=' . $row->ID );
 
-			if ( 'trash' !== $post_status ) {
-				$actions['view'] = '<a href="' . esc_url( $preview_link ) . '" rel="bookmark" rel="noreferrer noopener" target="_blank">' . esc_html__( 'Preview', 'user-registration' ) . '</a>';
+			if ( 'trash' !== $post_status && current_user_can( 'manage_user_registration' ) ) {
+				$actions['view'] = '<a href="' . esc_url( UR_Preview::get_form_preview_url( $row->ID ) ) . '" rel="bookmark" rel="noreferrer noopener" target="_blank">' . esc_html__( 'Preview', 'user-registration' ) . '</a>';
 			}
 
 			if ( 'publish' === $post_status ) {
@@ -370,7 +361,7 @@ class UR_Admin_Registrations_Table_List extends UR_List_Table {
 				'</a>',
 				esc_url( remove_query_arg( 'paged', $current_url ) ),
 				/* translators: Hidden accessibility text. */
-				__( 'First page' ),
+				__( 'First page', 'user-registration' ),
 				'&laquo;'
 			);
 		}
@@ -385,7 +376,7 @@ class UR_Admin_Registrations_Table_List extends UR_List_Table {
 				'</a>',
 				esc_url( add_query_arg( 'paged', max( 1, $current - 1 ), $current_url ) ),
 				/* translators: Hidden accessibility text. */
-				__( 'Previous page' ),
+				__( 'Previous page', 'user-registration' ),
 				'&lsaquo;'
 			);
 		}
@@ -397,7 +388,7 @@ class UR_Admin_Registrations_Table_List extends UR_List_Table {
 				'<span id="table-paging" class="paging-input">' .
 				'<span class="tablenav-paging-text">',
 				/* translators: Hidden accessibility text. */
-				__( 'Current Page' )
+				__( 'Current Page', 'user-registration' )
 			);
 		} else {
 			$html_current_page = sprintf(
@@ -406,7 +397,7 @@ class UR_Admin_Registrations_Table_List extends UR_List_Table {
 					name='paged' value='%s' size='%d' aria-describedby='table-paging' />" .
 				"<span class='tablenav-paging-text'>",
 				/* translators: Hidden accessibility text. */
-				__( 'Current Page' ),
+				__( 'Current Page', 'user-registration' ),
 				$current,
 				strlen( $total_pages )
 			);
@@ -416,7 +407,7 @@ class UR_Admin_Registrations_Table_List extends UR_List_Table {
 
 		$page_links[] = $total_pages_before . sprintf(
 			/* translators: 1: Current page, 2: Total pages. */
-			_x( '%1$s of %2$s', 'paging' ),
+			_x( '%1$s of %2$s', 'paging', 'user-registration' ),
 			$html_current_page,
 			$html_total_pages
 		) . $total_pages_after;
@@ -431,7 +422,7 @@ class UR_Admin_Registrations_Table_List extends UR_List_Table {
 				'</a>',
 				esc_url( add_query_arg( 'paged', min( $total_pages, $current + 1 ), $current_url ) ),
 				/* translators: Hidden accessibility text. */
-				__( 'Next page' ),
+				__( 'Next page', 'user-registration' ),
 				'&rsaquo;'
 			);
 		}
@@ -446,7 +437,7 @@ class UR_Admin_Registrations_Table_List extends UR_List_Table {
 				'</a>',
 				esc_url( add_query_arg( 'paged', $total_pages, $current_url ) ),
 				/* translators: Hidden accessibility text. */
-				__( 'Last page' ),
+				__( 'Last page', 'user-registration' ),
 				'&raquo;'
 			);
 		}

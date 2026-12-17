@@ -42,6 +42,10 @@ class THWCFD_Autoloader {
 	
 	public function autoload( $class ) {
 		$class = strtolower( $class );
+		if ( strpos( $class, 'thwcfd_' ) !== 0 && strpos( $class, 'wcfe_' ) !== 0 ) {
+			return;
+		}
+
 		$file  = $this->get_file_name_from_class( $class );
 		$path  = '';
 		$file_path  = '';
@@ -74,7 +78,7 @@ class THWCFD_Autoloader {
 		}
 		
 		if( empty($file_path) || (!$this->load_file($file_path) && strpos($class, 'thwcfd_') === 0) ) {
-			$this->load_file( $this->include_path . $file );
+			$this->load_file( $this->include_path . '/' . $file );
 		}
 	}
 }

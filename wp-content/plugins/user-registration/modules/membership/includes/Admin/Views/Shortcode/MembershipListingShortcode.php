@@ -117,8 +117,8 @@ class MembershipListingShortcode {
 		$currency             = get_option( 'user_registration_payment_currency', 'USD' );
 		$currencies           = ur_payment_integration_get_currencies();
 		$symbol               = $currencies[ $currency ]['symbol'];
-		$registration_page_id = ! empty( $attributes['registration_page_id'] ) ? absint( $attributes['registration_page_id'] ) : get_option( 'user_registration_member_registration_page_id', false );
-		$thank_you_page_id    = ! empty( $attributes['thank_you_page_id'] ) ? absint( $attributes['thank_you_page_id'] ) : get_option( 'user_registration_thank_you_page_id', false );
+		$registration_page_id = ur_get_translated_page_id( ! empty( $attributes['registration_page_id'] ) ? absint( $attributes['registration_page_id'] ) : get_option( 'user_registration_member_registration_page_id', false ) );
+		$thank_you_page_id    = ur_get_translated_page_id( ! empty( $attributes['thank_you_page_id'] ) ? absint( $attributes['thank_you_page_id'] ) : get_option( 'user_registration_thank_you_page_id', false ) );
 		$uuid                 = ! empty( $attributes['uuid'] ) ? $attributes['uuid'] : ur_generate_random_key();
 		$redirect_page_url    = get_permalink( $registration_page_id );
 
@@ -126,8 +126,8 @@ class MembershipListingShortcode {
 		$user_membership_ids = array();
 
 		if ( $current_user_id ) {
-			$user_memberships            = $membership_repository->get_member_membership_by_id( $current_user_id );
-			$user_membership_ids         = array_filter(
+			$user_memberships    = $membership_repository->get_member_membership_by_id( $current_user_id );
+			$user_membership_ids = array_filter(
 				array_map(
 					function ( $user_memberships ) {
 						return $user_memberships['post_id'];
@@ -135,9 +135,6 @@ class MembershipListingShortcode {
 					$user_memberships
 				)
 			);
-			$membership_checkout_page_id = get_option( 'user_registration_member_registration_page_id', false );
-
-			$redirect_page_url = get_permalink( $membership_checkout_page_id );
 		}
 
 		$column_number    = isset( $attributes['column_number'] ) ? $attributes['column_number'] : 0;

@@ -62,16 +62,22 @@ class HMWP_Models_Compatibility {
 			'ultimate-member/ultimate-member.php'                                           => 'HMWP_Models_Compatibility_UltimateMember',
 			'wp-user-manager/wp-user-manager.php'                                           => 'HMWP_Models_Compatibility_Wpum',
 			'wp-defender/wp-defender.php'                                                   => 'HMWP_Models_Compatibility_WpDefender',
+			'defender-security/wp-defender.php'                                                   => 'HMWP_Models_Compatibility_WpDefender',
 			'cmp-coming-soon-maintenance/niteo-cmp.php'                                     => 'HMWP_Models_Compatibility_Cmp',
 			'display-admin-page-on-frontend-premium/index.php'                              => 'HMWP_Models_Compatibility_WPFrontendAdmin',
 			'flying-press/flying-press.php'                                                 => 'HMWP_Models_Compatibility_FlyingPress',
 			'two-factor/two-factor.php'                                                     => 'HMWP_Models_Compatibility_TwoFactor',
 			'hcaptcha-for-forms-and-more/hcaptcha.php'                                      => 'HMWP_Models_Compatibility_hCaptcha',
 			'mainwp-child/mainwp-child.php'                                                 => 'HMWP_Models_Compatibility_MainWP',
+			'mainwp/mainwp.php'                                                             => 'HMWP_Models_Compatibility_MainWP',
 			'elementor/elementor.php'                                                       => 'HMWP_Models_Compatibility_Elementor',
+			'essential-addons-for-elementor-lite/essential_adons_elementor.php'             => 'HMWP_Models_Compatibility_EssentialAddons',
+			'blocksy-companion/blocksy-companion.php'                                       => 'HMWP_Models_Compatibility_Blocksy',
 			'userswp/userswp.php'                                                           => 'HMWP_Models_Compatibility_UsersWP',
 			'litespeed-cache/litespeed-cache.php'                                           => 'HMWP_Models_Compatibility_LiteSpeed',
 			'wp-social-pro/wp-social-pro.php'                                               => 'HMWP_Models_Compatibility_WPSocial',
+			'softaculous/softaculous.php'                                                   => 'HMWP_Models_Compatibility_Softaculous',
+			'aapanel-wp-toolkit/aapanel-wp-toolkit.php'                                     => 'HMWP_Models_Compatibility_Aapanel',
 		);
 
 		try {
@@ -90,6 +96,11 @@ class HMWP_Models_Compatibility {
 			HMWP_Classes_ObjController::getClass( 'HMWP_Models_Compatibility_LiteSpeed' );
 		}
 
+		// Bricks Builder forms: the WP Ghost captcha and the 2FA step
+		if ( HMWP_Classes_Tools::isThemeActive( 'Bricks' ) ) {
+			HMWP_Classes_ObjController::getClass( 'HMWP_Models_Compatibility_Bricks' );
+		}
+
 		//Compatibility with More plugin
 		HMWP_Classes_ObjController::getClass( 'HMWP_Models_Compatibility_Others' );
 
@@ -105,7 +116,8 @@ class HMWP_Models_Compatibility {
 		//Check the compatibility with builders
 		//Don't load when on builder editor
 		//Compatibility with Oxygen Plugin, Elementor, Thrive and more, Yellow Pencil, Wp Bakery
-		if ( HMWP_Classes_Tools::isLoggedInUser() ) {
+		//A builder preview is only ever opened by a user who can edit content
+		if ( HMWP_Classes_Tools::isLoggedInUser() && HMWP_Classes_Tools::userCan( 'edit_posts' ) ) {
 			$builder_paramas = array(
 				'fl_builder', //Beaver Builder
 				'fb-edit', //Fusion Builder
@@ -343,11 +355,11 @@ class HMWP_Models_Compatibility {
 		}
 
 		if ( HMWP_Classes_Tools::isPluginActive( 'hummingbird-performance/wp-hummingbird.php' ) ) {
-			//Set the cache directory for this plugin
-			$path = $content_dir . 'wphb-cache/';
+			//Set the cache directory for this plugin: minified files go to uploads/hummingbird-assets unless a folder is set
+			$path = $content_dir . HMWP_Classes_Tools::getDefault( 'hmwp_upload_url' ) . '/hummingbird-assets/';
 
 			if ( $options = get_option( 'wphb_settings' ) ) {
-				if ( isset( $options['minify']['file_path'] ) ) {
+				if ( isset( $options['minify']['file_path'] ) && trim( $options['minify']['file_path'], '/' ) !== '' ) {
 					$path = $wp_filesystem->abspath() . trim( $options['minify']['file_path'], '/' ) . '/';
 				}
 			}
@@ -506,6 +518,28 @@ class HMWP_Models_Compatibility {
 
 
 		//For WP Fastest Cache
+		// Divi, Extra and the Divi Builder write their page CSS to et-cache
+		if ( ( in_array( get_template(), array( 'Divi', 'Extra' ), true ) || HMWP_Classes_Tools::isPluginActive( 'divi-builder/divi-builder.php' ) ) && $wp_filesystem->is_dir( $content_dir . 'et-cache/' ) ) {
+			HMWP_Classes_ObjController::getClass( 'HMWP_Models_Cache' )->setCachePath( $content_dir . 'et-cache/' );
+
+			HMWP_Classes_ObjController::getClass( 'HMWP_Models_Cache' )->changePathsInCss();
+			HMWP_Classes_ObjController::getClass( 'HMWP_Models_Cache' )->changePathsInJs();
+
+			$changed = true;
+		}
+
+		// WP-Optimize and Breeze write their minified CSS and JS here
+		foreach ( array( 'wp-optimize/wp-optimize.php' => 'cache/wpo-minify/', 'breeze/breeze.php' => 'cache/breeze-minification/' ) as $plugin => $folder ) {
+			if ( HMWP_Classes_Tools::isPluginActive( $plugin ) && $wp_filesystem->is_dir( $content_dir . $folder ) ) {
+				HMWP_Classes_ObjController::getClass( 'HMWP_Models_Cache' )->setCachePath( $content_dir . $folder );
+
+				HMWP_Classes_ObjController::getClass( 'HMWP_Models_Cache' )->changePathsInCss();
+				HMWP_Classes_ObjController::getClass( 'HMWP_Models_Cache' )->changePathsInJs();
+
+				$changed = true;
+			}
+		}
+
 		if ( HMWP_Classes_Tools::isPluginActive( 'wp-fastest-cache/wpFastestCache.php' ) ) {
 			//Set the cache directory for this plugin
 			$path = $content_dir . 'cache/wpfc-minified/';
@@ -649,16 +683,22 @@ class HMWP_Models_Compatibility {
 		}
 
 		// Check if the Geo Country database is downloaded correctly
-		$database = HMWP_Classes_ObjController::getClass( 'HMWP_Models_Geoip_GeoLocator' )->getDatabaseFilename();
+		/** @var HMWP_Models_Geoip_GeoLocator $geoLocator */
+		$geoLocator = HMWP_Classes_ObjController::getClass( 'HMWP_Models_Geoip_GeoLocator' );
 
-		if ( ( HMWP_Classes_Tools::getOption( 'hmwp_activity_log' ) || HMWP_Classes_Tools::getOption( 'hmwp_threats_log' ) )&& ! file_exists( _HMWP_MODEL_DIR_ . 'geoip/' . $database ) ) {
-			$restoreLink = '<a href="' . esc_url( add_query_arg( array( 'hmwp_nonce' => wp_create_nonce( 'hmwp_geo_download' ), 'action' => 'hmwp_geo_download' ) ) ) . '" class="btn btn-default btn-sm ml-3" />' . esc_html__( "Click to retry the download", 'hide-my-wp' ) . '</a>';
-			HMWP_Classes_Error::setNotification( esc_html__( 'The Country database has not been downloaded, preventing the User Events Log and Security Threats Log features from working properly.', 'hide-my-wp' ) . $restoreLink );
+		if ( $geoLocator->isDatabaseNeeded() && ! file_exists( $geoLocator->getDatabasePath() ) ) {
+			// Show the notice only when a download failed, otherwise download it in the background
+			if ( $geoLocator->isDownloadFailed() ) {
+				$restoreLink = '<a href="' . esc_url( add_query_arg( array( 'hmwp_nonce' => wp_create_nonce( 'hmwp_geo_download' ), 'action' => 'hmwp_geo_download' ) ) ) . '" class="btn btn-default btn-sm ml-3">' . esc_html__( "Click to retry the download", 'hide-my-wp' ) . '</a>';
+				HMWP_Classes_Error::setNotification( esc_html__( 'The Country database has not been downloaded, preventing the User Events Log and Security Threats Log features from working properly.', 'hide-my-wp' ) . $restoreLink );
+			} else {
+				$geoLocator->scheduleDownload();
+			}
 		}
 
 		// Announce the plugin name change
 		if( HMWP_Classes_Tools::getOption('hmwp_plugin_name') == 'Hide My WP Ghost' && $page == 'hmwp_settings' ){
-			$link = '<a href="' . esc_url(add_query_arg( array( 'hmwp_nonce' => wp_create_nonce( 'hmwp_update_product_name' ), 'action' => 'hmwp_update_product_name' ) )) . '" class="btn btn-default btn-small py-1 ml-2" style="font-size: 14px;" />' . esc_html__( "Update Now", 'hide-my-wp' ) . '</a>';
+			$link = '<a href="' . esc_url(add_query_arg( array( 'hmwp_nonce' => wp_create_nonce( 'hmwp_update_product_name' ), 'action' => 'hmwp_update_product_name' ) )) . '" class="btn btn-default btn-small py-1 ml-2" style="font-size: 14px;">' . esc_html__( "Update Now", 'hide-my-wp' ) . '</a>';
 			/* translators: 1: Opening <strong> tag, 2: Closing </strong> tag, 3: Opening <strong> tag, 4: Closing </strong> tag, 5: Opening <strong> tag, 6: Closing </strong> tag, 7: Update link HTML. */
 			HMWP_Classes_Error::setNotification( wp_kses_post( sprintf( __( '%1$s Good News! %2$s You can now update the plugin name from %3$s Hide My WP Ghost %4$s to %5$s WP Ghost %6$s on your website! %7$s', 'hide-my-wp' ), '<strong>', '</strong>', '<strong>', '</strong>', '<strong>', '</strong>', $link ) ) );
 		}
@@ -755,8 +795,8 @@ class HMWP_Models_Compatibility {
 						$avada_path = $fusion_url = false;
 						$themes     = HMWP_Classes_Tools::getOption( 'hmwp_themes' );
 
-						foreach ( $themes['from'] as $index => $theme ) {
-							if ( strpos( $theme, 'Avada' ) !== false ) {
+						foreach ( ( isset( $themes['from'] ) ? (array) $themes['from'] : array() ) as $index => $theme ) {
+							if ( strpos( $theme, 'Avada' ) !== false && isset( $themes['to'][ $index ] ) ) {
 								$avada_path = trim( $themes['to'][ $index ], '/' );
 							}
 						}
@@ -806,9 +846,25 @@ class HMWP_Models_Compatibility {
 			//Check if the rules are working as expected
 			$mappings = HMWP_Classes_Tools::getOption( 'file_mappings' );
 			if ( ! empty( $mappings ) ) {
-				$restoreLink = '<br /><a href="' . esc_url( add_query_arg( array( 'hmwp_nonce' => wp_create_nonce( 'hmwp_ignore_errors' ), 'action'     => 'hmwp_ignore_errors' ) ) ) . '" class="btn btn-default btn-sm mt-3" />' . esc_html__( "Close Error", 'hide-my-wp' ) . '</a>';
-				/* translators: 1: Line breaks and mappings HTML, 2: Tutorial link HTML including restore link. */
-				HMWP_Classes_Error::setNotification( wp_kses_post( sprintf( __( 'Attention! Some URLs passed through the config file rules and were loaded through WordPress rewrite which may slow down your website. %1$s Please follow this tutorial to fix the issue: %2$s', 'hide-my-wp' ), '<br /><br />' . join( '<br />', $mappings ) . '<br /><br />', '<a href="' . esc_url( HMWP_Classes_Tools::getOption( 'hmwp_plugin_website' ) . '/kb/theme-not-loading-correctly-website-loads-slower/' ) . '" target="_blank" class="text-warning">' . esc_html( HMWP_Classes_Tools::getOption( 'hmwp_plugin_website' ) ) . '/kb/theme-not-loading-correctly-website-loads-slower/</a> ' . $restoreLink ) ), 'text-white bg-danger' );
+
+				//Detect if any of the unrewritten files is a layout asset (css/js/font/svg).
+				//These break the frontend design, while images only slow down the website.
+				$breaks_layout = (bool) preg_grep( '/\.(css|js|svg|woff2?|ttf|eot)(\?|$)/i', (array) $mappings );
+
+				$checkLink   = '<a href="' . esc_url( HMWP_Classes_Tools::getSettingsUrl( 'hmwp_permalinks' ) ) . '" class="btn btn-default btn-sm mt-3 mr-2">' . esc_html__( "Run Frontend Check", 'hide-my-wp' ) . '</a>';
+				$restoreLink = '<a href="' . esc_url( add_query_arg( array( 'hmwp_nonce' => wp_create_nonce( 'hmwp_ignore_errors' ), 'action'     => 'hmwp_ignore_errors' ) ) ) . '" class="btn btn-default btn-sm mt-3">' . esc_html__( "Close Error", 'hide-my-wp' ) . '</a>';
+
+				$kbLink = '<a href="' . esc_url( HMWP_Classes_Tools::getOption( 'hmwp_plugin_website' ) . '/kb/theme-not-loading-correctly-website-loads-slower/' ) . '" target="_blank" class="text-warning">' . esc_html( HMWP_Classes_Tools::getOption( 'hmwp_plugin_website' ) ) . '/kb/theme-not-loading-correctly-website-loads-slower/</a>';
+
+				if ( $breaks_layout ) {
+					/* translators: 1: Line breaks and the list of affected file URLs, 2: Tutorial link HTML followed by the action buttons. */
+					$message = sprintf( __( 'Attention! Your frontend layout may not be loading correctly. Some theme files (CSS/JS) passed through the config file rules and were loaded through WordPress rewrite instead, which can break the website design. %1$s Please follow this tutorial to fix the issue: %2$s', 'hide-my-wp' ), '<br /><br />' . join( '<br />', $mappings ) . '<br /><br />', $kbLink . '<br />' . $checkLink . ' ' . $restoreLink );
+				} else {
+					/* translators: 1: Line breaks and the list of affected file URLs, 2: Tutorial link HTML followed by the action buttons. */
+					$message = sprintf( __( 'Attention! Some URLs passed through the config file rules and were loaded through WordPress rewrite which may slow down your website. %1$s Please follow this tutorial to fix the issue: %2$s', 'hide-my-wp' ), '<br /><br />' . join( '<br />', $mappings ) . '<br /><br />', $kbLink . '<br />' . $checkLink . ' ' . $restoreLink );
+				}
+
+				HMWP_Classes_Error::setNotification( wp_kses_post( $message ), 'text-white bg-danger' );
 			}
 
 			if ( HMWP_Classes_Tools::isPluginActive( 'ultimate-member/ultimate-member.php' ) && HMWP_Classes_Tools::getOption( 'hmwp_bruteforce' ) && HMWP_Classes_Tools::getOption( 'brute_use_captcha_v3' ) ) {
@@ -823,7 +879,7 @@ class HMWP_Models_Compatibility {
 
 			if ( ( ! HMWP_Classes_Tools::getOption('hmwp_sqlinjection') || HMWP_Classes_Tools::getOption('hmwp_sqlinjection_level') < 3 ) && HMWP_Classes_Tools::getOption('hmwp_threats_log') && $page == 'hmwp_log' ) {
 				/* translators: 1: Line break and opening <strong><a> tag to Firewall settings URL, 2: Closing </a></strong> tag. */
-				HMWP_Classes_Error::setNotification( wp_kses_post( sprintf( __( 'Your site is currently logging security threats, but advanced firewall filtering is not fully enabled. %1$s Activate 7G or 8G Firewall %2$s to automatically block malicious patterns before they reach WordPress.', 'hide-my-wp' ), '<br /><strong><a href="' . esc_url( HMWP_Classes_Tools::getSettingsUrl( 'hmwp_firewall&tab=firewall', true ) ) . '" >', '</a></strong>' ) ) );
+				HMWP_Classes_Error::setNotification( wp_kses_post( sprintf( __( 'Your site is currently logging security threats, but advanced firewall filtering is not fully enabled. %1$s Activate the 2026 Ghost Firewall %2$s to automatically block malicious patterns before they reach WordPress.', 'hide-my-wp' ), '<br /><strong><a href="' . esc_url( HMWP_Classes_Tools::getSettingsUrl( 'hmwp_firewall&tab=firewall', true ) ) . '" >', '</a></strong>' ) ) );
 			}
 
 

@@ -34,6 +34,15 @@ class UR_Admin {
 		add_filter( 'admin_footer_text', array( $this, 'admin_footer_text' ), 1 );
 		add_action( 'delete_user', 'ur_unlink_user_profile_pictures' );
 		add_action( 'admin_footer', 'ur_print_js', 25 );
+		// Only register the scroll helper on the exact SmartSMTP setup redirect from UR Email Health.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( isset( $_GET['page'], $_GET['urm_setup'], $_GET['source'] ) && 'smart-smtp' === $_GET['page'] && 'google_workspace' === $_GET['urm_setup'] && 'urm' === $_GET['source'] ) {
+			add_action( 'admin_footer', array( 'UR_Email_Health', 'maybe_scroll_smart_smtp_setup' ), 99 );
+		}
+		// Drop the stored mail-transport probe whenever the active plugins or theme change.
+		add_action( 'activated_plugin', array( 'UR_Email_Health', 'reset_probe_cache' ) );
+		add_action( 'deactivated_plugin', array( 'UR_Email_Health', 'reset_probe_cache' ) );
+		add_action( 'switch_theme', array( 'UR_Email_Health', 'reset_probe_cache' ) );
 		add_filter( 'heartbeat_received', array( $this, 'new_user_live_notice' ), 10, 2 );
 		add_filter( 'admin_body_class', array( $this, 'user_registration_add_body_classes' ) );
 		add_action( 'admin_init', array( $this, 'admin_redirects' ) );
@@ -67,15 +76,14 @@ class UR_Admin {
 	 */
 	public function run_membership_migration_script() {
 
-		$membership_service = new MembershipService();
-		$logger             = ur_get_logger();
-
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
+
+		$logger = ur_get_logger();
+
 		update_option( 'user_registration_content_restriction_enable', true );
 		if ( ur_check_module_activation( 'payments' ) && ! get_option( 'global_paypal_setting_migration', false ) ) {
-			$logger->notice( '---------- Migration start for enable override global settings for paypal standard. ----------', array( 'source' => 'migration-logger' ) );
 			$get_all_forms = ur_get_all_user_registration_form();
 			foreach ( $get_all_forms as $key => $form ) {
 				$is_paypal_setting_used = get_post_meta( $key, 'user_registration_enable_paypal_standard', false );
@@ -84,11 +92,23 @@ class UR_Admin {
 					add_post_meta( $key, 'user_registration_override_paypal_global_settings', true );
 				}
 			}
-			$logger->notice( '---------- Migration end for enable override global settings for paypal standard. ----------', array( 'source' => 'migration-logger' ) );
+
 			add_option( 'global_paypal_setting_migration', true );
 		}
 
 		if ( UR_PRO_ACTIVE && UR_VERSION <= '5.0' && is_plugin_active( 'user-registration-membership/user-registration-membership.php' ) && ! get_option( 'membership_migration_finished', false ) ) {
+
+			if ( ! class_exists( MembershipService::class ) ) {
+				$logger->error(
+					'MembershipService class not found. Skipping membership migration.',
+					array(
+						'source' => 'migration-logger',
+					)
+				);
+				return;
+			}
+
+			$membership_service = new MembershipService();
 
 			deactivate_plugins( 'user-registration-membership/user-registration-membership.php' );
 
@@ -385,7 +405,7 @@ class UR_Admin {
 		if ( $user_id > 0 ) {
 			$user_meta    = get_userdata( $user_id );
 			$user_roles   = $user_meta->roles;
-			$option_roles = get_option( 'user_registration_general_setting_disabled_user_roles', array() );
+			$option_roles = get_option( 'user_registration_general_setting_disabled_user_roles', array( 'subscriber' ) );
 			if ( ! is_array( $option_roles ) ) {
 				$option_roles = array();
 			}

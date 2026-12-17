@@ -7,11 +7,20 @@ use WP_STATISTICS\User;
 use WP_STATISTICS\Helper;
 use WP_Statistics\Utils\Request;
 
+/**
+ * Reads, validates and stores the date range that reports are filtered by.
+ */
 class DateRange
 {
     public static $defaultPeriod = '30days';
     const USER_DATE_RANGE_META_KEY = 'wp_statistics_user_date_filter';
 
+    /**
+     * Checks whether a period is valid.
+     *
+     * @param string|array $period Period key such as '30days', or an array with 'from' and 'to' dates.
+     * @return bool True if the period is valid.
+     */
     public static function validate($period)
     {
         if (empty($period)) {
@@ -203,8 +212,8 @@ class DateRange
             $prevFrom   = $prevTo - $daysInPeriod * 60 * 60 * 24;
 
             return [
-                'from'  => date(DateTime::$defaultDateFormat, $prevFrom),
-                'to'    => date(DateTime::$defaultDateFormat, $prevTo)
+                'from'  => gmdate(DateTime::$defaultDateFormat, $prevFrom),
+                'to'    => gmdate(DateTime::$defaultDateFormat, $prevTo)
             ];
         }
 
@@ -441,7 +450,7 @@ class DateRange
         $to   = strtotime($range['to']);
 
         while ($from <= $to) {
-            $dates[] = date('Y-m-d', $from);
+            $dates[] = gmdate('Y-m-d', $from);
 
             $from += DAY_IN_SECONDS;
         }

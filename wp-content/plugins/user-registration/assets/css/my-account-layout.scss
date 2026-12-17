@@ -118,6 +118,11 @@
 			}
 
 			.user-registration-profile-fields {
+				p {
+					input[name="save_account_details"] {
+						border-style: none;
+					}
+				}
 			}
 		}
 	}
@@ -1638,7 +1643,14 @@
 										font-weight: 600;
 									}
 
+									&--payment {
+										vertical-align: middle;
+										line-height: 20px;
+									}
+
 									&--status {
+										vertical-align: middle;
+
 										span {
 											display: inline-block !important;
 											padding: 6px 12px !important;
@@ -1652,6 +1664,32 @@
 											&.btn-completed {
 												color: #3aa530;
 												background: #def8db;
+											}
+
+											&.btn-canceled {
+												color: #f25656;
+												background: #ffe8e8;
+											}
+
+											&.btn-expired,
+											&.btn-inactive {
+												color: #a1a1a1;
+												background: #e7e7e7;
+											}
+
+											&.btn-trial {
+												color: #ff8300;
+												background: #fff0e0;
+											}
+
+											&.btn-pending-cancel {
+												color: #374151;
+												background: #ffffff;
+												border: 1px solid #d1d5db;
+												border-radius: 999px !important;
+												display: inline-flex !important;
+												align-items: center;
+												gap: 5px;
 											}
 										}
 									}
@@ -2414,8 +2452,10 @@ body {
 				bottom: 6px;
 				pointer-events: auto;
 
-				.user_registration_profile_picture_upload {
+				.user_registration_profile_picture_upload,
+				.profile-pic-remove {
 					position: relative;
+					box-sizing: border-box;
 					width: 32px;
 					height: 32px;
 					padding: 0 !important;
@@ -2433,6 +2473,12 @@ body {
 					&:hover {
 						transform: translateY(-1px);
 					}
+				}
+
+				.profile-pic-remove {
+					display: inline-flex;
+					align-items: center;
+					justify-content: center;
 				}
 			}
 		}

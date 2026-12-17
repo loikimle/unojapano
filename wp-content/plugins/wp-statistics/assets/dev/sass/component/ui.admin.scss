@@ -8,6 +8,23 @@ body.wps_page.toplevel_page_wps_overview_page #screen-meta-links {
   }
 }
 
+// The Add-ons / Go Premium screen and the locked (promoted) pages stay free of other plugins' and
+// WordPress's own notices, and of the usage-data prompt, so the page is the only thing to look at.
+// WordPress builds the page's body class from the translated menu title, so match the page slug part only.
+.wps_page[class*="_page_wps_plugins_page"],
+.wps_page:has(.wps-lock-page) {
+  #wpbody-content > .notice:not(.wp-statistics-notice),
+  #wpbody-content > .updated,
+  #wpbody-content > .error,
+  #wpbody-content > .update-nag,
+  #wpbody-content > #update-nag,
+  #wpbody-content > #message,
+  #wpbody-content > .wrap > .notice:not(.wp-statistics-notice),
+  .wp-statistics-notice:has(.notice--enable-usage) {
+    display: none !important;
+  }
+}
+
 .notice.wp-statistics-notice {
   padding: 11px 15px;
 }
@@ -186,7 +203,7 @@ body.wps_page.toplevel_page_wps_overview_page #screen-meta-links {
 .wps-wrap__top {
   position: relative;
   background: #fff;
-  padding: 18px 23px;
+  padding: 18px $wps-page-gutter;
   display: flex;
   border-bottom: 1px solid #DADCE0;
   box-shadow: 0 2px 2px 0 rgba(0, 0, 0, 0.05);
@@ -204,9 +221,9 @@ body.wps_page.toplevel_page_wps_overview_page #screen-meta-links {
     }
   }
 
-  @media(max-width: 500px) {
-    padding-right: 10px;
-    padding-left: 10px;
+  @media (max-width: 767px) {
+    padding-right: $wps-page-gutter-sm;
+    padding-left: $wps-page-gutter-sm;
   }
 
   &.tabbed_page {
@@ -246,21 +263,18 @@ body.wps_page.toplevel_page_wps_overview_page #screen-meta-links {
   }
 }
 
-.wps-wrap__top:after {
-  content: '';
-  clear: both;
-  display: block;
-}
+// No clearfix: the header is a flex box, and an ::after box became an extra flex item that, with the
+// single-report header's 16px gap, pushed the filters/export 16px in from the edge.
 
 .wps-wrap__main {
-  padding: 20px 8px;
+  padding: 20px $wps-page-gutter-sm;
 
   & > .notice:first-child {
     margin-top: 0 !important;
   }
 
   @media screen and (min-width: 768px) {
-    padding: 20px;
+    padding: 20px $wps-page-gutter;
   }
 }
 
@@ -511,6 +525,12 @@ body.wps_page.toplevel_page_wps_overview_page #screen-meta-links {
   margin-top: 10px !important;
 }
 
+// The Add-ons item is orange when it needs attention and the normal menu color otherwise
+// (.wps-addons-menu has no color of its own). On its own page "selected" is shown by bold text.
+.wp-has-submenu.menu-top.toplevel_page_wps_overview_page li.current a.addon-menu :is(.wps-text-warning, .wps-addons-menu) {
+  font-weight: 700;
+}
+
 .toplevel_page_wps_overview_page .wps-wrap,
 .statistics_page_wps_hits_page .wps-wrap,
 .statistics_page_wps_online_page .wps-wrap,
@@ -662,7 +682,7 @@ body.wps_page.toplevel_page_wps_overview_page #screen-meta-links {
   @media screen and (min-width: 1280px) {
     flex-direction: row;
     align-items: center;
-    padding: 0 24px;
+    padding: 0 $wps-page-gutter;
     height: 81px;
   }
 
@@ -676,6 +696,10 @@ body.wps_page.toplevel_page_wps_overview_page #screen-meta-links {
 
   .wps-adminHeader__logo--container {
     margin-right: 64px;
+
+    @media screen and (min-width: 1280px) and (max-width: 1599px) {
+      margin-right: 32px;
+    }
     display: flex;
     gap: 5px;
     align-items: center;
@@ -683,6 +707,10 @@ body.wps_page.toplevel_page_wps_overview_page #screen-meta-links {
     .rtl & {
       margin-right: 0;
       margin-left: 64px;
+
+      @media screen and (min-width: 1280px) and (max-width: 1599px) {
+        margin-left: 32px;
+      }
     }
 
 
@@ -698,7 +726,7 @@ body.wps_page.toplevel_page_wps_overview_page #screen-meta-links {
     height: 35px;
 
     &--premium {
-      width: 214px;
+      width: 229px;
     }
   }
 
@@ -709,6 +737,20 @@ body.wps_page.toplevel_page_wps_overview_page #screen-meta-links {
     flex-wrap: wrap;
     flex: 0 0 50%;
     gap: 12px;
+
+    @media screen and (min-width: 1280px) {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    // Under 1280px the side group (privacy + Menu button) is positioned at the end of this
+    // row: keep that space free so a menu item or its badge never runs under the Menu button
+    // (the Online Visitors badge sat on top of it at 360px). Items wrap instead.
+    @media screen and (max-width: 1279px) {
+      box-sizing: border-box;
+      max-width: 100%;
+      padding-inline-end: 104px;
+    }
 
     a {
       display: flex;
@@ -800,7 +842,7 @@ body.wps_page.toplevel_page_wps_overview_page #screen-meta-links {
         line-height: 17px;
         border-radius: 50%;
         position: relative;
-        margin-left: 4px;
+        margin: -3px 0 -3px 4px; // the badge is 24px tall; keep the link as tall as the others (34px)
         opacity: 1 !important;
 
         span {
@@ -833,6 +875,19 @@ body.wps_page.toplevel_page_wps_overview_page #screen-meta-links {
     display: flex;
     align-items: center;
     gap: 26px;
+
+    // On wide screens the side group joins the row, so it can never sit on top of the menu.
+    @media screen and (min-width: 1280px) {
+      position: static;
+      margin-inline-start: auto;
+      margin-inline-end: 13px;
+      flex-shrink: 0;
+    }
+
+    // Tighter spacing on mid-size screens so the menu keeps its single row.
+    @media screen and (min-width: 1280px) and (max-width: 1599px) {
+      gap: 16px;
+    }
 
     & > a {
       @media(max-width: 1030px) {
@@ -884,7 +939,7 @@ body.wps_page.toplevel_page_wps_overview_page #screen-meta-links {
       height: 19px;
       transition: 0.3s all ease-out;
       opacity: 70%;
-      background: url("data:image/svg+xml;base64,Cjxzdmcgd2lkdGg9IjIwIiBoZWlnaHQ9IjE5IiB2aWV3Qm94PSIwIDAgMjAgMTkiIGZpbGw9Im5vbmUiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+CjxwYXRoIGQ9Ik0xMy45NTgzIDE0LjU5MDVIMTAuNzkxNkw3LjI2ODcyIDE2LjkzMzhDNi43NDYyMiAxNy4yODIyIDYuMDQxNjUgMTYuOTEwMSA2LjA0MTY1IDE2LjI3NjhWMTQuNTkwNUMzLjY2NjY1IDE0LjU5MDUgMi4wODMzMSAxMy4wMDcyIDIuMDgzMzEgMTAuNjMyMlY1Ljg4MjE2QzIuMDgzMzEgMy41MDcxNiAzLjY2NjY1IDEuOTIzODMgNi4wNDE2NSAxLjkyMzgzSDEzLjk1ODNDMTYuMzMzMyAxLjkyMzgzIDE3LjkxNjYgMy41MDcxNiAxNy45MTY2IDUuODgyMTZWMTAuNjMyMkMxNy45MTY2IDEzLjAwNzIgMTYuMzMzMyAxNC41OTA1IDEzLjk1ODMgMTQuNTkwNVoiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbWl0ZXJsaW1pdD0iMTAiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgo8cGF0aCBkPSJNMTAgOC45OTQxNFY4LjgyNzkyQzEwIDguMjg5NTkgMTAuMzMyNSA4LjAwNDU3IDEwLjY2NSA3Ljc3NDk5QzEwLjk4OTYgNy41NTMzMiAxMS4zMTQxIDcuMjY4MzMgMTEuMzE0MSA2Ljc0NTgzQzExLjMxNDEgNi4wMTc1IDEwLjcyODMgNS40MzE2NCAxMCA1LjQzMTY0QzkuMjcxNjYgNS40MzE2NCA4LjY4NTg1IDYuMDE3NSA4LjY4NTg1IDYuNzQ1ODMiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIHN0cm9rZS1saW5lam9pbj0icm91bmQiLz4KPHBhdGggZD0iTTkuOTk2NDYgMTAuODg2MUgxMC4wMDM2IiBzdHJva2U9IndoaXRlIiBzdHJva2Utd2lkdGg9IjEuNSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBzdHJva2UtbGluZWpvaW49InJvdW5kIi8+Cjwvc3ZnPgo=") center center/100% no-repeat;
+      background: url("data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAiIGhlaWdodD0iMTkiIHZpZXdCb3g9IjAgMCAyMCAxOSIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cGF0aCBkPSJNMy41IDExVjkuNmE2LjUgNi41IDAgMCAxIDEzIDBWMTEiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMS41IiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48cmVjdCB4PSIyLjMiIHk9IjEwLjIiIHdpZHRoPSIzLjIiIGhlaWdodD0iNSIgcng9IjEuMyIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIxLjUiLz48cmVjdCB4PSIxNC41IiB5PSIxMC4yIiB3aWR0aD0iMy4yIiBoZWlnaHQ9IjUiIHJ4PSIxLjMiIHN0cm9rZT0id2hpdGUiIHN0cm9rZS13aWR0aD0iMS41Ii8+PHBhdGggZD0iTTE2LjEgMTUuMmMwIDEuMy0xLjMgMi4xLTMuMiAyLjFIMTEuNSIgc3Ryb2tlPSJ3aGl0ZSIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPg==") center center/100% no-repeat;
 
       &:hover {
         opacity: 1;
@@ -2432,7 +2487,7 @@ body.wps_page.toplevel_page_wps_overview_page #screen-meta-links {
 .wps-head-filters {
   position: absolute;
   top: 18px;
-  right: 23px;
+  right: $wps-page-gutter;
   display: flex;
   flex-direction: row-reverse;
   gap: 9px;
@@ -2855,9 +2910,20 @@ body.wps_page.toplevel_page_wps_overview_page #screen-meta-links {
   max-width: 100%;
   justify-content: space-between;
   align-items: center;
-  margin: 2px auto 22px;
+  margin: 6px auto 17px;
 
   .wps-step-link {
+    border-radius: 4px;
+
+    &:focus {
+      outline: none;
+      box-shadow: none;
+    }
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 2px #D0D3D8;
+    }
 
     &.disabled {
       a {
@@ -2870,6 +2936,17 @@ body.wps_page.toplevel_page_wps_overview_page #screen-meta-links {
       display: flex;
       gap: 8px;
       align-items: center;
+      border-radius: 4px;
+
+      &:focus {
+        outline: none;
+        box-shadow: none;
+      }
+
+      &:focus-visible {
+        outline: none;
+        box-shadow: 0 0 0 2px #D0D3D8;
+      }
 
       &.disabled {
         pointer-events: none;
@@ -2947,6 +3024,25 @@ body.wps_page.toplevel_page_wps_overview_page #screen-meta-links {
   }
 }
 
+// Sideways-scrolling tab strips and tables (components/tab-strip.js): a fade on the side where
+// more is hidden, so phones show there is something to scroll to.
+#wpbody .wps-hscroll {
+  &.wps-hscroll--right {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  }
+
+  &.wps-hscroll--left {
+    -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to left, #000 calc(100% - 28px), transparent);
+  }
+
+  &.wps-hscroll--left.wps-hscroll--right {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+  }
+}
+
 @media (max-width: 669px) {
   .statistics_page_wps_visitors_page, .statistics_page_wps_pages_page {
     .wps-tabs {
@@ -2976,9 +3072,15 @@ body.wps_page.toplevel_page_wps_overview_page #screen-meta-links {
     a {
       position: relative;
 
+      // The live dot: a 10px box right after the label (6px gap), no extra padding.
       .wps-dot {
         position: relative;
-        padding-right: 27px !important;
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        padding: 0 !important;
+        margin-inline-start: 6px;
+        vertical-align: middle;
 
         &:after {
           content: "";
@@ -2987,7 +3089,7 @@ body.wps_page.toplevel_page_wps_overview_page #screen-meta-links {
           border-radius: 50%;
           background-color: #196140;
           position: absolute;
-          right: 12px;
+          right: 2.5px;
           top: 50%;
           display: inline-block;
           transform: translateY(-50%);
@@ -3001,7 +3103,7 @@ body.wps_page.toplevel_page_wps_overview_page #screen-meta-links {
           width: 10px;
           height: 10px;
           box-sizing: border-box;
-          right: 10px;
+          right: 0;
           border-radius: 50%;
           transform-origin: center center;
           background-color: rgba(25, 97, 64, .1);
@@ -3030,17 +3132,18 @@ body.wps_page.toplevel_page_wps_overview_page #screen-meta-links {
 
     .rtl & {
       a .wps-dot {
-        padding-right: 10px !important;
-        padding-left: 27px !important;
+        padding: 0 !important;
+        margin-inline-start: 6px !important; // a later rule zeroes it, so the dot touched the label
+        top: 1px;
 
         &:before {
           right: unset;
-          left: 10px;
+          left: 0;
         }
 
         &:after {
           right: unset;
-          left: 12.75px;
+          left: 2.5px;
         }
       }
     }
@@ -3058,9 +3161,29 @@ body.wps_page.toplevel_page_wps_overview_page #screen-meta-links {
   gap: 2px;
   align-items: center;
   margin-bottom: -1px;
+  border-radius: 4px 4px 0 0;
+  // The underline is an inset shadow, so hover and current take no extra space (no 2px jump).
+  box-shadow: inset 0 -2px 0 transparent;
+  transition: color .12s, box-shadow .12s, background-color .12s;
 
+  // Hover changes the text color only; the underline belongs to the current tab.
   &:hover {
-    border-bottom: 2px solid #404BF2 !important;
+    color: $wps-text-strong;
+    box-shadow: inset 0 -2px 0 transparent;
+  }
+
+  // Mouse focus: no WordPress core ring and no outline box.
+  &:focus {
+    outline: none;
+    box-shadow: inset 0 -2px 0 transparent;
+  }
+
+  // Keyboard focus only.
+  &:focus-visible {
+    outline: none !important;
+    color: $wps-text-strong;
+    background: $wps-brand-tint;
+    box-shadow: inset 0 -2px 0 $wps-brand;
   }
 
   @media (max-width: 360px) {
@@ -3105,9 +3228,17 @@ body.wps_page.toplevel_page_wps_overview_page #screen-meta-links {
   }
 }
 
-.wps-tab-link.current a {
-  color: #0C0C0D;
-  border-bottom: 2px solid #404bf2;
+// Doubled class beats the global ".wps-wrap :is(a, ...):focus-visible" outline: the tab shows
+// its own tint + underline for the keyboard instead of a box.
+.wps-wrap .wps-tab-link.wps-tab-link a:focus-visible {
+  outline: none !important;
+}
+
+.wps-tab-link.current a,
+.wps-tab-link.current a:hover,
+.wps-tab-link.current a:focus {
+  color: $wps-text-strong;
+  box-shadow: inset 0 -2px 0 $wps-brand;
 }
 
 .wps-tab-link.wps-locked a {
@@ -3210,6 +3341,11 @@ body.wps_page.toplevel_page_wps_overview_page #screen-meta-links {
   &.wps-license-status--custom {
     position: relative;
     cursor: pointer;
+    opacity: 1;
+
+    &:hover {
+      opacity: 1;
+    }
 
     &.wps-marketing-campaign-text__light {
       color: #fff !important;
@@ -3221,8 +3357,13 @@ body.wps_page.toplevel_page_wps_overview_page #screen-meta-links {
 
     &.wps-marketing-campaign {
       &__danger {
-        background: #D5201C66;
-        border: 1px solid #D5201C66
+        background: #C8281E;
+        border: 1px solid #C8281E;
+
+        &:hover {
+          background: #C8281E;
+          border-color: #C8281E;
+        }
       }
 
       &__info {
@@ -3868,10 +4009,7 @@ body.wps_page.toplevel_page_wps_overview_page #screen-meta-links {
       height: 11px;
       display: inline-block;
       background: url("data:image/svg+xml;base64,Cjxzdmcgd2lkdGg9IjgiIGhlaWdodD0iMTAiIHZpZXdCb3g9IjAgMCA4IDEwIiBmaWxsPSJub25lIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPgo8cGF0aCBkPSJNMC4yNSA4Ljc1Njk5VjEuMjQ0MjJDMC4yNSAwLjg4NDIzNCAwLjY0NTk3NyAwLjY2NDc2MSAwLjk1MTI1IDAuODU1NTU2TDYuOTYxNDYgNC42MTE5NkM3LjI0ODcgNC43OTE0NCA3LjI0ODcgNS4yMDk3NiA2Ljk2MTQ2IDUuMzg5MjlMMC45NTEyNSA5LjE0NTY1QzAuNjQ1OTc3IDkuMzM2NDYgMC4yNSA5LjExNzAxIDAuMjUgOC43NTY5OVoiIGZpbGw9IndoaXRlIi8+Cjwvc3ZnPgo=") center center no-repeat;
-
-      .rtl & {
-        transform: rotate(180deg);
-      }
+      // A play icon points right in every language (media controls are not mirrored in RTL).
     }
 
   }
@@ -3919,9 +4057,9 @@ body.wps_page.toplevel_page_wps_overview_page #screen-meta-links {
   cursor: pointer;
   align-items: center;
 
+  // No underline on hover (only the current tab has one).
   &:hover {
     color: #717375fa !important;
-    border-bottom: 2px solid #ADB4C1 !important;
 
     .wps-tooltip-icon.info {
       background-image: url("data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTIiIGhlaWdodD0iMTIiIHZpZXdCb3g9IjAgMCAxMiAxMiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTYuMDAwMTcgMC43MDcwMzFDMy4wNzMyOCAwLjcwNzAzMSAwLjcwNjA1NSAzLjA3NDI2IDAuNzA2MDU1IDYuMDAxMTVDMC43MDYwNTUgNy4wOTc3OSAxLjAzMTI2IDguMTAzNjcgMS41OTA5MyA4Ljk0MzE3QzIuNDA3NzQgMTAuMTUzMiAzLjcwMTAxIDExLjAwNzkgNS4yMDYwNSAxMS4yMjcyQzUuNDYzMiAxMS4yNzI2IDUuNzI3OSAxMS4yOTUzIDYuMDAwMTcgMTEuMjk1M0M2LjI3MjQ0IDExLjI5NTMgNi41MzcxNSAxMS4yNzI2IDYuNzk0MjkgMTEuMjI3MkM4LjI5OTMzIDExLjAwNzkgOS41OTI2MSAxMC4xNTMyIDEwLjQwOTQgOC45NDMxN0MxMC45NjkxIDguMTAzNjcgMTEuMjk0MyA3LjA5Nzc5IDExLjI5NDMgNi4wMDExNUMxMS4yOTQzIDMuMDc0MjYgOC45MjcwNiAwLjcwNzAzMSA2LjAwMDE3IDAuNzA3MDMxWk04LjMxNDQ2IDUuODM0NzZMNy42ODY3MyA2LjQ2MjQ5QzcuNTgwODQgNi41NjgzOCA3LjUyMDM0IDYuNzcyNTggNy41NTgxNiA2LjkyMzg0TDcuNzM5NjcgNy43MDI4M0M3Ljg4MzM3IDguMzE1NDMgNy41NTgxNiA4LjU1NzQ1IDcuMDEzNjIgOC4yMzIyNEw2LjI1NzMyIDcuNzg2MDJDNi4xMjExOCA3LjcwMjgzIDUuODk0MjkgNy43MDI4MyA1Ljc1ODE2IDcuNzg2MDJMNS4wMDE4NSA4LjIzMjI0QzQuNDU3MzIgOC41NDk4OSA0LjEzMjExIDguMzE1NDMgNC4yNzU4IDcuNzAyODNMNC40NTczMiA2LjkyMzg0QzQuNDg3NTcgNi43ODAxNCA0LjQzNDYzIDYuNTY4MzggNC4zMjg3NCA2LjQ2MjQ5TDMuNjg1ODkgNS44MzQ3NkMzLjMxNTMgNS40NjQxNyAzLjQzNjMxIDUuMDkzNTkgMy45NTA1OSA1LjAxMDM5TDQuNzU5ODQgNC44NzQyNkM0Ljg5NTk3IDQuODUxNTcgNS4wNTQ3OSA0LjczMDU2IDUuMTE1MyA0LjYwOTU1TDUuNTYxNTIgMy43MTcxMkM1LjgwMzUzIDMuMjMzMDggNi4xOTY4MSAzLjIzMzA4IDYuNDM4ODMgMy43MTcxMkw2Ljg4NTA1IDQuNjA5NTVDNi45NDU1NSA0LjczMDU2IDcuMTA0MzcgNC44NTE1NyA3LjI0ODA3IDQuODc0MjZMOC4wNTczMiA1LjAxMDM5QzguNTY0MDQgNS4wOTM1OSA4LjY4NTA1IDUuNDY0MTcgOC4zMTQ0NiA1LjgzNDc2WiIgZmlsbD0iI0FEQjRDMSIvPgo8L3N2Zz4K") !important;
@@ -3954,12 +4092,14 @@ body.wps_page.toplevel_page_wps_overview_page #screen-meta-links {
   }
 }
 
-.wps_page {
-  .tooltipster-base {
-    max-width: 98%;
-    @media (min-width: 500px) {
-      max-width: 398px;
-    }
+// Info tooltips (ⓘ on cards, columns, tabs, settings): one width everywhere, wraps, never wider
+// than the screen. helper.js sets the same 280px cap so tooltipster measures the wrapped size;
+// this rule covers add-ons that call tooltipster directly (Real-Time) and the WP Dashboard.
+.tooltipster-base.tooltipster-shadow {
+  max-width: min(280px, calc(100vw - 16px));
+
+  .tooltipster-content {
+    overflow-wrap: anywhere;
   }
 }
 
@@ -4394,5 +4534,160 @@ body:has(.export-overlay.active) #wpadminbar {
 @keyframes spin {
   100% {
     transform: rotate(360deg);
+  }
+}
+
+
+// WordPress "Screen Options" tab, styled like the header's own pills so it belongs to the header.
+// Applies to every WP Statistics page, not only the Overview.
+body.wps_page #screen-meta-links {
+  .screen-meta-toggle {
+    // Same place open or closed, lined up with the edge of the panel it opens.
+    margin: 0;
+  }
+
+  .screen-meta-toggle .button {
+    height: 20px !important;
+    min-height: 20px !important;
+    line-height: 18px !important;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding-block: 0;
+    padding-inline-start: 10px;
+    padding-inline-end: 0 !important;
+    font-size: 11px;
+    font-weight: 500;
+    white-space: nowrap;
+    color: #b3bbff;
+    background: #0E0E224D;
+    border: 1px solid #0E0E2233;
+    border-top: 0;
+    border-radius: 0 0 6px 6px;
+    box-shadow: none;
+    transition: background-color 0.2s ease-out, color 0.2s ease-out;
+
+    &::after {
+      position: static;
+      margin: 0;
+      line-height: 18px;
+      color: inherit;
+    }
+
+    &:hover {
+      color: #dde1ff;
+      background: #0E0E2280;
+      border-color: #0E0E2233;
+    }
+
+    &:focus {
+      color: #dde1ff;
+      outline: none;
+      box-shadow: none;
+    }
+
+    &:focus-visible {
+      outline: 2px solid #ffffffb3;
+      outline-offset: -2px;
+    }
+
+    &:active,
+    &[aria-expanded="true"] {
+      color: #dde1ff;
+      background: #0E0E2299;
+    }
+  }
+}
+
+// Focus rings, plugin-wide (our pages, our WP Dashboard widgets, add-on pages inside .wps-wrap).
+// - Mouse click: no ring. WordPress core puts `box-shadow: 0 0 0 2px` on a:focus and .button:focus,
+//   which showed as a heavy blue box after every click on "View ..." links and buttons.
+// - Keyboard (:focus-visible): one 2px ring, nothing else (the core shadow used to stack on top).
+// - Text fields keep the WordPress field focus (brand border + 1px ring), never an extra outline,
+//   so inputs such as the select2 search box show one clean ring instead of two borders.
+// :where() keeps these rules light, so a component with its own focus look still wins.
+.wps-wrap,
+.wps-notification-sidebar,
+#dashboard-widgets .postbox[id^="wp-statistics-"] {
+  :where(a, button, summary, [role="button"], [tabindex]:not([tabindex="-1"])):focus:not(:focus-visible) {
+    outline: none;
+    box-shadow: none;
+  }
+
+  :where(a, button, summary, [role="button"], [tabindex]:not([tabindex="-1"]), input[type="checkbox"], input[type="radio"]):focus-visible {
+    outline: 2px solid $wps-brand !important;
+    outline-offset: 2px;
+    box-shadow: none;
+  }
+
+  // Core's `.wp-core-ui .button:focus` is (0,3,0): doubled class to beat it.
+  .button.button:focus:not(:focus-visible) {
+    box-shadow: none;
+  }
+
+  .button.button:focus-visible {
+    box-shadow: none;
+  }
+}
+
+// Text fields and selects: one ring (border + 1px of the same color), no outline on top.
+.wps-wrap,
+.wps-notification-sidebar,
+.select2-container,
+#dashboard-widgets .postbox[id^="wp-statistics-"] {
+  :where(input:not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]), select, textarea):focus {
+    outline: none;
+    border-color: $wps-brand;
+    box-shadow: 0 0 0 1px $wps-brand;
+  }
+}
+
+// select2 search box: its own border is the ring; the dropdown wrapper adds none.
+.select2-container .select2-search--dropdown .select2-search__field:focus {
+  outline: none !important;
+  border-color: $wps-brand !important;
+  box-shadow: 0 0 0 1px $wps-brand !important;
+}
+
+// select2 multi-select: the inline search field after the chips draws nothing on focus
+// (it used to show its own small oval ring); the whole box carries the one ring instead.
+.select2-container .select2-search--inline .select2-search__field,
+.select2-container .select2-search--inline .select2-search__field:focus,
+.select2-container .select2-search--inline .select2-search__field:focus-visible {
+  outline: none !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.select2-container--focus .select2-selection--multiple,
+.select2-container--open .select2-selection--multiple {
+  border-color: $wps-brand !important;
+  box-shadow: 0 0 0 1px $wps-brand !important;
+  outline: none !important;
+}
+
+// Wizard steps: a soft gray ring for the keyboard instead of the blue one.
+.wps-wrap .wps-steps :is(.wps-step-link, .wps-step-link a):focus,
+.wps-wrap .wps-steps :is(.wps-step-link, .wps-step-link a):focus-visible {
+  outline: none !important;
+  box-shadow: 0 0 0 2px #D0D3D8 !important;
+  border-radius: 4px;
+}
+
+// The blue header shows no focus border or ring (hover and active states carry the feedback).
+.wps-wrap .wps-adminHeader.wps-adminHeader :is(a, button, label, input):focus,
+.wps-wrap .wps-adminHeader.wps-adminHeader :is(a, button, label, input):focus-visible,
+.wps-adminHeader :is(a, button, label, input):focus,
+.wps-adminHeader :is(a, button, label, input):focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+
+// Pages with the Screen Options tab: the icons sit a little lower so the tab never touches them.
+// Pages without it keep the icons centred on the same line as the menu links.
+@media screen and (min-width: 1280px) {
+  body:has(#screen-options-link-wrap) .wps-adminHeader .wps-adminHeader__side {
+    margin-top: 9px;
   }
 }

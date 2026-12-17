@@ -205,9 +205,10 @@ if ( isset( $_GET['action'] ) && 'edit' === $_GET['action'] ) {
 													<?php
 												} else {
 													?>
-													<input type="hidden" name="profile-pic-url" id="profile_pic_url" value="<?php echo esc_attr( $profile_picture_url ); ?>" />
+													<input type="hidden" name="profile-pic-url" id="profile_pic_url" value="<?php echo esc_attr( get_user_meta( get_current_user_id(), 'user_registration_profile_pic_url', true ) ); ?>" />
 													<input type="hidden" name="profile-default-image" value="<?php echo esc_url( $gravatar_image ); ?>" />
 													<input type="file" id="ur-profile-pic" name="profile-pic" class="profile-pic-upload" accept="image/jpeg,image/gif,image/png" style="display:none" />
+													<button type="button" class="button profile-pic-remove" data-attachment-id="" style="display:none"><svg xmlns="http://www.w3.org/2000/svg" width="18px" height="18px" viewBox="0 0 24 24" fill="none" stroke="#475bb2" stroke-width="2.5" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4.5 4.5l15 15M19.5 4.5l-15 15"/></svg><?php esc_html_e( 'Remove', 'user-registration' ); ?></button>
 													<?php
 												}
 												?>
@@ -344,6 +345,9 @@ if ( isset( $_GET['action'] ) && 'edit' === $_GET['action'] ) {
 								$user            = get_userdata( $user_id );
 								$form_id         = ur_get_form_id_by_userid( $user_id );
 								$form_data_array = ( $form_id ) ? UR()->form->get_form( $form_id, array( 'content_only' => true ) ) : array();
+
+								// Apply field visibility filter to the read-only view too, so fields hidden on Profile Details are not rendered here.
+								$form_data_array = apply_filters( 'user_registration_profile_account_filter_all_fields', $form_data_array, $form_id, current_user_can( 'manage_options' ) );
 
 								$row_ids = array();
 							if ( ! empty( $form_data_array ) ) {

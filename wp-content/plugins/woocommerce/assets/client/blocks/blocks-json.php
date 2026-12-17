@@ -487,8 +487,7 @@ return array(
 			),
 			'spacing' => array(
 				'margin' => true,
-				'padding' => true,
-				'blockGap' => true
+				'padding' => true
 			),
 			'typography' => array(
 				'fontSize' => true,
@@ -574,10 +573,23 @@ return array(
 		'textdomain' => 'woocommerce',
 		'apiVersion' => 3,
 		'supports' => array(
-			'interactivity' => true
+			'interactivity' => true,
+			'color' => array(
+				'background' => true,
+				'text' => true
+			),
+			'__experimentalBorder' => array(
+				'color' => true,
+				'radius' => true,
+				'style' => true,
+				'width' => true
+			),
+			'shadow' => true
+		),
+		'selectors' => array(
+			'root' => '.wp-block-woocommerce-add-to-cart-with-options-quantity-selector, .wc-block-add-to-cart-with-options-grouped-product-item-selector .wc-block-components-quantity-selector, .wc-block-cart-item__quantity .wc-block-components-quantity-selector'
 		),
 		'$schema' => 'https://schemas.wp.org/trunk/block.json',
-		'style' => 'file:../woocommerce/add-to-cart-with-options-quantity-selector-style.css',
 		'viewScriptModule' => 'woocommerce/add-to-cart-with-options-quantity-selector'
 	),
 	'add-to-cart-with-options-variation-description' => array(
@@ -660,13 +672,32 @@ return array(
 		'ancestor' => array(
 			'woocommerce/add-to-cart-with-options-variation-selector'
 		),
+		'attributes' => array(
+			'displayStyle' => array(
+				'type' => 'string',
+				'default' => 'woocommerce/product-filter-chips'
+			),
+			'autoselect' => array(
+				'type' => 'boolean',
+				'default' => false
+			),
+			'disabledAttributesAction' => array(
+				'type' => 'string',
+				'enum' => array(
+					'disable',
+					'hide'
+				),
+				'default' => 'disable'
+			)
+		),
 		'textdomain' => 'woocommerce',
 		'apiVersion' => 3,
 		'$schema' => 'https://schemas.wp.org/trunk/block.json',
 		'supports' => array(
 			'inserter' => false,
 			'interactivity' => true
-		)
+		),
+		'style' => 'file:../woocommerce/add-to-cart-with-options-variation-selector-attribute-style.css'
 	),
 	'add-to-cart-with-options-variation-selector-attribute-name' => array(
 		'name' => 'woocommerce/add-to-cart-with-options-variation-selector-attribute-name',
@@ -737,52 +768,46 @@ return array(
 		),
 		'style' => 'file:../woocommerce/add-to-cart-with-options-variation-selector-attribute-name-style.css'
 	),
-	'add-to-cart-with-options-variation-selector-attribute-options' => array(
-		'name' => 'woocommerce/add-to-cart-with-options-variation-selector-attribute-options',
-		'title' => 'Variation Selector: Attribute Options (Beta)',
-		'description' => 'Display the attribute options associated with a variable product.',
-		'category' => 'woocommerce-product-elements',
+	'add-to-wishlist-button' => array(
+		'$schema' => 'https://schemas.wp.org/trunk/block.json',
+		'apiVersion' => 3,
+		'name' => 'woocommerce/add-to-wishlist-button',
+		'title' => 'Add to Wishlist Button',
+		'description' => 'Lets shoppers add the current product to their wishlist from the single-product page.',
+		'category' => 'woocommerce',
 		'keywords' => array(
-			'WooCommerce'
-		),
-		'ancestor' => array(
-			'woocommerce/add-to-cart-with-options-variation-selector-attribute'
-		),
-		'attributes' => array(
-			'optionStyle' => array(
-				'type' => 'string',
-				'enum' => array(
-					'pills',
-					'dropdown'
-				),
-				'default' => 'pills'
-			),
-			'autoselect' => array(
-				'type' => 'boolean',
-				'default' => false
-			),
-			'disabledAttributesAction' => array(
-				'type' => 'string',
-				'enum' => array(
-					'disable',
-					'hide'
-				),
-				'default' => 'disable'
-			)
+			'WooCommerce',
+			'Wishlist'
 		),
 		'textdomain' => 'woocommerce',
-		'apiVersion' => 3,
-		'$schema' => 'https://schemas.wp.org/trunk/block.json',
-		'supports' => array(
-			'inserter' => false,
-			'interactivity' => true
-		),
 		'usesContext' => array(
-			'woocommerce/attributeId',
-			'woocommerce/attributeName',
-			'woocommerce/attributeTerms'
+			'postId'
 		),
-		'style' => 'file:../woocommerce/add-to-cart-with-options-variation-selector-attribute-options-style.css'
+		'ancestor' => array(
+			'woocommerce/add-to-cart-with-options'
+		),
+		'supports' => array(
+			'interactivity' => true,
+			'html' => false,
+			'reusable' => false,
+			'multiple' => false,
+			'spacing' => array(
+				'margin' => true,
+				'padding' => true
+			),
+			'typography' => array(
+				'fontSize' => true,
+				'lineHeight' => true
+			),
+			'color' => array(
+				'text' => true,
+				'background' => true
+			)
+		),
+		'viewScriptModule' => 'woocommerce/add-to-wishlist-button',
+		'style' => array(
+			'file:../woocommerce/add-to-wishlist-button-style.css'
+		)
 	),
 	'all-products' => array(
 		'$schema' => 'https://schemas.wp.org/trunk/block.json',
@@ -1021,17 +1046,27 @@ return array(
 			'WooCommerce'
 		),
 		'supports' => array(
-			'interactivity' => array(
-				'clientNavigation' => true
-			),
+			'interactivity' => true,
 			'color' => array(
 				'text' => true,
-				'background' => false
+				'background' => true,
+				'gradients' => true
 			),
 			'typography' => array(
-				'fontSize' => true
+				'fontSize' => true,
+				'textAlign' => true,
+				'__experimentalFontFamily' => true,
+				'__experimentalFontWeight' => true,
+				'__experimentalFontStyle' => true,
+				'__experimentalLetterSpacing' => true
+			),
+			'spacing' => array(
+				'margin' => true,
+				'padding' => true
 			)
 		),
+		'viewScriptModule' => 'woocommerce/catalog-sorting',
+		'style' => 'file:../woocommerce/catalog-sorting-style.css',
 		'attributes' => array(
 			'fontSize' => array(
 				'type' => 'string',
@@ -1062,18 +1097,36 @@ return array(
 			'align' => false,
 			'color' => array(
 				'background' => true,
-				'text' => true
+				'text' => true,
+				'gradients' => true,
+				'link' => true
 			),
 			'html' => false,
 			'spacing' => array(
 				'margin' => true,
 				'padding' => true
 			),
-			'typography' => true
+			'typography' => array(
+				'fontSize' => true,
+				'lineHeight' => true,
+				'__experimentalFontFamily' => true,
+				'__experimentalFontWeight' => true,
+				'__experimentalFontStyle' => true,
+				'__experimentalTextTransform' => true,
+				'__experimentalTextDecoration' => true,
+				'__experimentalLetterSpacing' => true
+			),
+			'__experimentalBorder' => array(
+				'color' => true,
+				'radius' => true,
+				'style' => true,
+				'width' => true
+			)
 		),
 		'usesContext' => array(
 			'termId',
-			'termTaxonomy'
+			'termTaxonomy',
+			'taxonomy'
 		)
 	),
 	'category-title' => array(
@@ -1108,23 +1161,40 @@ return array(
 			'align' => false,
 			'color' => array(
 				'background' => true,
-				'text' => true
+				'text' => true,
+				'gradients' => true,
+				'link' => true
 			),
 			'html' => false,
 			'spacing' => array(
 				'margin' => true,
 				'padding' => true
 			),
-			'typography' => true
+			'typography' => array(
+				'fontSize' => true,
+				'lineHeight' => true,
+				'__experimentalFontFamily' => true,
+				'__experimentalFontWeight' => true,
+				'__experimentalFontStyle' => true,
+				'__experimentalTextTransform' => true,
+				'__experimentalTextDecoration' => true,
+				'__experimentalLetterSpacing' => true
+			),
+			'__experimentalBorder' => array(
+				'color' => true,
+				'radius' => true,
+				'style' => true,
+				'width' => true
+			)
 		),
 		'usesContext' => array(
 			'termId',
-			'termTaxonomy'
+			'termTaxonomy',
+			'taxonomy'
 		)
 	),
 	'checkout' => array(
 		'name' => 'woocommerce/checkout',
-		'version' => '1.0.0',
 		'title' => 'Checkout',
 		'description' => 'Display a checkout form so your customers can submit orders.',
 		'category' => 'woocommerce',
@@ -1220,7 +1290,6 @@ return array(
 		'$schema' => 'https://schemas.wp.org/trunk/block.json',
 		'apiVersion' => 3,
 		'name' => 'woocommerce/coupon-code',
-		'version' => '1.0.0',
 		'title' => 'Coupon Code',
 		'category' => 'woocommerce',
 		'description' => 'Include a coupon code to entice customers to make a purchase.',
@@ -1248,6 +1317,94 @@ return array(
 		),
 		'attributes' => array(
 			'couponCode' => array(
+				'type' => 'string',
+				'default' => ''
+			),
+			'source' => array(
+				'type' => 'string',
+				'default' => 'createNew',
+				'enum' => array(
+					'createNew',
+					'existing'
+				)
+			),
+			'discountType' => array(
+				'type' => 'string',
+				'default' => 'percent'
+			),
+			'amount' => array(
+				'type' => 'number',
+				'default' => 10
+			),
+			'expiryDay' => array(
+				'type' => 'number',
+				'default' => 10
+			),
+			'freeShipping' => array(
+				'type' => 'boolean',
+				'default' => false
+			),
+			'usageLimit' => array(
+				'type' => 'number',
+				'default' => 0
+			),
+			'usageLimitPerUser' => array(
+				'type' => 'number',
+				'default' => 0
+			),
+			'minimumAmount' => array(
+				'type' => 'string',
+				'default' => ''
+			),
+			'maximumAmount' => array(
+				'type' => 'string',
+				'default' => ''
+			),
+			'individualUse' => array(
+				'type' => 'boolean',
+				'default' => false
+			),
+			'excludeSaleItems' => array(
+				'type' => 'boolean',
+				'default' => false
+			),
+			'productIds' => array(
+				'type' => 'array',
+				'default' => array(
+					
+				),
+				'items' => array(
+					'type' => 'object'
+				)
+			),
+			'excludedProductIds' => array(
+				'type' => 'array',
+				'default' => array(
+					
+				),
+				'items' => array(
+					'type' => 'object'
+				)
+			),
+			'productCategoryIds' => array(
+				'type' => 'array',
+				'default' => array(
+					
+				),
+				'items' => array(
+					'type' => 'object'
+				)
+			),
+			'excludedProductCategoryIds' => array(
+				'type' => 'array',
+				'default' => array(
+					
+				),
+				'items' => array(
+					'type' => 'object'
+				)
+			),
+			'emailRestrictions' => array(
 				'type' => 'string',
 				'default' => ''
 			)
@@ -1303,6 +1460,37 @@ return array(
 		'apiVersion' => 3,
 		'$schema' => 'https://schemas.wp.org/trunk/block.json'
 	),
+	'dropdown' => array(
+		'$schema' => 'https://schemas.wp.org/trunk/block.json',
+		'name' => 'woocommerce/dropdown',
+		'title' => 'Dropdown',
+		'description' => 'Display options in a dropdown.',
+		'category' => 'woocommerce',
+		'keywords' => array(
+			'WooCommerce'
+		),
+		'textdomain' => 'woocommerce',
+		'apiVersion' => 3,
+		'ancestor' => array(
+			'woocommerce/add-to-cart-with-options-variation-selector-attribute'
+		),
+		'supports' => array(
+			'interactivity' => true,
+			'woocommerce' => array(
+				'innerBlockDisplayStyle' => true
+			)
+		),
+		'usesContext' => array(
+			'woocommerce/selectableItems',
+			'woocommerce/attributeId'
+		),
+		'attributes' => array(
+			
+		),
+		'viewScriptModule' => 'woocommerce/dropdown',
+		'style' => 'file:../woocommerce/dropdown-style.css',
+		'editorStyle' => 'file:../woocommerce/dropdown-editor.css'
+	),
 	'email-content' => array(
 		'name' => 'woocommerce/email-content',
 		'title' => 'Email Content',
@@ -1343,7 +1531,10 @@ return array(
 			'ariaLabel' => true,
 			'color' => array(
 				'background' => true,
-				'text' => true
+				'text' => true,
+				'gradients' => true,
+				'link' => true,
+				'enableContrastChecker' => false
 			),
 			'html' => false,
 			'filter' => array(
@@ -1351,24 +1542,49 @@ return array(
 			),
 			'spacing' => array(
 				'padding' => true,
-				'__experimentalDefaultControls' => array(
-					'padding' => true
+				'margin' => array(
+					'top',
+					'bottom'
 				),
-				'__experimentalSkipSerialization' => true
+				'blockGap' => true,
+				'__experimentalDefaultControls' => array(
+					'padding' => true,
+					'blockGap' => true
+				)
 			),
 			'__experimentalBorder' => array(
 				'color' => true,
 				'radius' => true,
+				'style' => true,
 				'width' => true,
 				'__experimentalDefaultControls' => array(
 					'color' => true,
 					'radius' => true,
+					'style' => true,
 					'width' => true
-				),
-				'__experimentalSkipSerialization' => true
-			)
+				)
+			),
+			'anchor' => true,
+			'shadow' => true,
+			'typography' => array(
+				'__experimentalTextTransform' => true,
+				'__experimentalTextDecoration' => true
+			),
+			'dimensions' => array(
+				'aspectRatio' => true,
+				'minHeight' => true
+			),
+			'allowedBlocks' => true
 		),
 		'attributes' => array(
+			'verticalAlignment' => array(
+				'type' => 'string',
+				'enum' => array(
+					'top',
+					'center',
+					'bottom'
+				)
+			),
 			'alt' => array(
 				'type' => 'string',
 				'default' => ''
@@ -1409,8 +1625,7 @@ return array(
 				'default' => ''
 			),
 			'minHeight' => array(
-				'type' => 'number',
-				'default' => 500
+				'type' => 'number'
 			),
 			'linkText' => array(
 				'default' => 'Shop now',
@@ -1429,6 +1644,9 @@ return array(
 			'previewCategory' => array(
 				'type' => 'object',
 				'default' => null
+			),
+			'anchor' => array(
+				'type' => 'string'
 			)
 		),
 		'selectors' => array(
@@ -1441,11 +1659,8 @@ return array(
 		'$schema' => 'https://schemas.wp.org/trunk/block.json',
 		'usesContext' => array(
 			'termId',
-			'termTaxonomy'
-		),
-		'providesContext' => array(
-			'termId' => 'categoryId',
-			'termTaxonomy' => 'termTaxonomy'
+			'termTaxonomy',
+			'taxonomy'
 		)
 	),
 	'featured-product' => array(
@@ -1471,29 +1686,57 @@ return array(
 			),
 			'color' => array(
 				'background' => true,
-				'text' => true
+				'text' => true,
+				'gradients' => true,
+				'link' => true,
+				'enableContrastChecker' => false
 			),
 			'spacing' => array(
 				'padding' => true,
-				'__experimentalDefaultControls' => array(
-					'padding' => true
+				'margin' => array(
+					'top',
+					'bottom'
 				),
-				'__experimentalSkipSerialization' => true
+				'blockGap' => true,
+				'__experimentalDefaultControls' => array(
+					'padding' => true,
+					'blockGap' => true
+				)
 			),
 			'__experimentalBorder' => array(
 				'color' => true,
 				'radius' => true,
+				'style' => true,
 				'width' => true,
 				'__experimentalDefaultControls' => array(
 					'color' => true,
 					'radius' => true,
+					'style' => true,
 					'width' => true
-				),
-				'__experimentalSkipSerialization' => true
+				)
 			),
-			'multiple' => true
+			'multiple' => true,
+			'anchor' => true,
+			'shadow' => true,
+			'typography' => array(
+				'__experimentalTextTransform' => true,
+				'__experimentalTextDecoration' => true
+			),
+			'dimensions' => array(
+				'aspectRatio' => true,
+				'minHeight' => true
+			),
+			'allowedBlocks' => true
 		),
 		'attributes' => array(
+			'verticalAlignment' => array(
+				'type' => 'string',
+				'enum' => array(
+					'top',
+					'center',
+					'bottom'
+				)
+			),
 			'alt' => array(
 				'type' => 'string',
 				'default' => ''
@@ -1534,8 +1777,7 @@ return array(
 				'default' => ''
 			),
 			'minHeight' => array(
-				'type' => 'number',
-				'default' => 500
+				'type' => 'number'
 			),
 			'linkText' => array(
 				'type' => 'string',
@@ -1554,6 +1796,9 @@ return array(
 			'previewProduct' => array(
 				'type' => 'object',
 				'default' => null
+			),
+			'anchor' => array(
+				'type' => 'string'
 			)
 		),
 		'selectors' => array(
@@ -1684,7 +1929,6 @@ return array(
 	),
 	'mini-cart' => array(
 		'name' => 'woocommerce/mini-cart',
-		'version' => '1.0.0',
 		'title' => 'Mini-Cart',
 		'icon' => 'miniCartAlt',
 		'description' => 'Display a button for shoppers to quickly view their cart.',
@@ -1693,6 +1937,8 @@ return array(
 			'WooCommerce'
 		),
 		'textdomain' => 'woocommerce',
+		'style' => 'file:../woocommerce/mini-cart-style.css',
+		'editorStyle' => 'file:../woocommerce/mini-cart-editor.css',
 		'supports' => array(
 			'html' => false,
 			'multiple' => false,
@@ -1702,7 +1948,8 @@ return array(
 			'spacing' => array(
 				'margin' => true,
 				'padding' => true
-			)
+			),
+			'interactivity' => true
 		),
 		'example' => array(
 			'attributes' => array(
@@ -1758,7 +2005,6 @@ return array(
 	),
 	'mini-cart-contents' => array(
 		'name' => 'woocommerce/mini-cart-contents',
-		'version' => '1.0.0',
 		'title' => 'Mini-Cart Contents',
 		'description' => 'Display a Mini-Cart widget.',
 		'category' => 'woocommerce',
@@ -1797,7 +2043,6 @@ return array(
 	),
 	'order-confirmation-additional-fields' => array(
 		'name' => 'woocommerce/order-confirmation-additional-fields',
-		'version' => '1.0.0',
 		'title' => 'Additional Field List',
 		'description' => 'Display the list of additional field values from the current order.',
 		'category' => 'woocommerce',
@@ -1846,7 +2091,6 @@ return array(
 	),
 	'order-confirmation-additional-fields-wrapper' => array(
 		'name' => 'woocommerce/order-confirmation-additional-fields-wrapper',
-		'version' => '1.0.0',
 		'title' => 'Additional Fields',
 		'description' => 'Display additional checkout fields from the \'contact\' and \'order\' locations.',
 		'category' => 'woocommerce',
@@ -1880,7 +2124,6 @@ return array(
 	),
 	'order-confirmation-additional-information' => array(
 		'name' => 'woocommerce/order-confirmation-additional-information',
-		'version' => '1.0.0',
 		'title' => 'Additional Information',
 		'description' => 'Displays additional information provided by third-party extensions for the current order.',
 		'category' => 'woocommerce',
@@ -1929,7 +2172,6 @@ return array(
 	),
 	'order-confirmation-billing-address' => array(
 		'name' => 'woocommerce/order-confirmation-billing-address',
-		'version' => '1.0.0',
 		'title' => 'Billing Address',
 		'description' => 'Display the order confirmation billing address.',
 		'category' => 'woocommerce',
@@ -1996,7 +2238,6 @@ return array(
 	),
 	'order-confirmation-billing-wrapper' => array(
 		'name' => 'woocommerce/order-confirmation-billing-wrapper',
-		'version' => '1.0.0',
 		'title' => 'Billing Address Section',
 		'description' => 'Display the order confirmation billing section.',
 		'category' => 'woocommerce',
@@ -2030,7 +2271,6 @@ return array(
 	),
 	'order-confirmation-create-account' => array(
 		'name' => 'woocommerce/order-confirmation-create-account',
-		'version' => '1.0.0',
 		'title' => 'Account Creation',
 		'description' => 'Allow customers to create an account after their purchase.',
 		'category' => 'woocommerce',
@@ -2094,7 +2334,6 @@ return array(
 	),
 	'order-confirmation-downloads' => array(
 		'name' => 'woocommerce/order-confirmation-downloads',
-		'version' => '1.0.0',
 		'title' => 'Order Downloads',
 		'description' => 'Display links to purchased downloads.',
 		'category' => 'woocommerce',
@@ -2167,7 +2406,6 @@ return array(
 	),
 	'order-confirmation-downloads-wrapper' => array(
 		'name' => 'woocommerce/order-confirmation-downloads-wrapper',
-		'version' => '1.0.0',
 		'title' => 'Downloads Section',
 		'description' => 'Display the downloadable products section.',
 		'category' => 'woocommerce',
@@ -2201,7 +2439,6 @@ return array(
 	),
 	'order-confirmation-shipping-address' => array(
 		'name' => 'woocommerce/order-confirmation-shipping-address',
-		'version' => '1.0.0',
 		'title' => 'Shipping Address',
 		'description' => 'Display the order confirmation shipping address.',
 		'category' => 'woocommerce',
@@ -2268,7 +2505,6 @@ return array(
 	),
 	'order-confirmation-shipping-wrapper' => array(
 		'name' => 'woocommerce/order-confirmation-shipping-wrapper',
-		'version' => '1.0.0',
 		'title' => 'Shipping Address Section',
 		'description' => 'Display the order confirmation shipping section.',
 		'category' => 'woocommerce',
@@ -2303,7 +2539,6 @@ return array(
 	),
 	'order-confirmation-status' => array(
 		'name' => 'woocommerce/order-confirmation-status',
-		'version' => '1.0.0',
 		'title' => 'Order Status',
 		'description' => 'Display a "thank you" message, or a sentence regarding the current order status.',
 		'category' => 'woocommerce',
@@ -2364,7 +2599,6 @@ return array(
 	),
 	'order-confirmation-summary' => array(
 		'name' => 'woocommerce/order-confirmation-summary',
-		'version' => '1.0.0',
 		'title' => 'Order Summary',
 		'description' => 'Display the order summary on the order confirmation page.',
 		'category' => 'woocommerce',
@@ -2434,7 +2668,6 @@ return array(
 	),
 	'order-confirmation-totals' => array(
 		'name' => 'woocommerce/order-confirmation-totals',
-		'version' => '1.0.0',
 		'title' => 'Order Totals',
 		'description' => 'Display the items purchased and order totals.',
 		'category' => 'woocommerce',
@@ -2507,7 +2740,6 @@ return array(
 	),
 	'order-confirmation-totals-wrapper' => array(
 		'name' => 'woocommerce/order-confirmation-totals-wrapper',
-		'version' => '1.0.0',
 		'title' => 'Order Totals Section',
 		'description' => 'Display the order details section.',
 		'category' => 'woocommerce',
@@ -2559,16 +2791,11 @@ return array(
 				'default' => ''
 			)
 		),
-		'providesContext' => array(
-			'postId' => 'postId',
-			'postType' => 'postType'
-		),
 		'apiVersion' => 3,
 		'$schema' => 'https://schemas.wp.org/trunk/block.json'
 	),
 	'payment-method-icons' => array(
 		'name' => 'woocommerce/payment-method-icons',
-		'version' => '1.0.0',
 		'title' => 'Payment Method Icons',
 		'description' => 'Display icons for available payment methods.',
 		'category' => 'woocommerce',
@@ -2811,14 +3038,6 @@ return array(
 			),
 			'width' => array(
 				'type' => 'number'
-			),
-			'isDescendentOfSingleProductBlock' => array(
-				'type' => 'boolean',
-				'default' => false
-			),
-			'isDescendentOfQueryLoop' => array(
-				'type' => 'boolean',
-				'default' => false
 			)
 		),
 		'supports' => array(
@@ -2854,10 +3073,18 @@ return array(
 			'spacing' => array(
 				'margin' => true,
 				'padding' => true,
-				'__experimentalSkipSerialization' => true
+				'__experimentalSkipSerialization' => array(
+					'padding'
+				)
 			),
-			'email' => true,
-			'__experimentalSelector' => '.wp-block-button.wc-block-components-product-button .wc-block-components-product-button__button'
+			'email' => true
+		),
+		'selectors' => array(
+			'root' => '.wp-block-woocommerce-product-button .wc-block-components-product-button__button',
+			'spacing' => array(
+				'margin' => '.wp-block-woocommerce-product-button',
+				'padding' => '.wp-block-woocommerce-product-button .wc-block-components-product-button__button'
+			)
 		),
 		'ancestor' => array(
 			'woocommerce/all-products',
@@ -2898,9 +3125,20 @@ return array(
 				'full'
 			),
 			'html' => false,
+			'spacing' => array(
+				'margin' => true,
+				'padding' => true
+			),
 			'color' => array(
-				'background' => false,
+				'background' => true,
+				'gradients' => true,
 				'link' => true
+			),
+			'__experimentalBorder' => array(
+				'color' => true,
+				'radius' => true,
+				'style' => true,
+				'width' => true
 			),
 			'typography' => array(
 				'fontSize' => true,
@@ -2926,6 +3164,9 @@ return array(
 			'isDropdown' => array(
 				'type' => 'boolean',
 				'default' => false
+			),
+			'isPreview' => array(
+				'type' => 'boolean'
 			),
 			'isHierarchical' => array(
 				'type' => 'boolean',
@@ -3116,9 +3357,6 @@ return array(
 			'forcePageReload' => array(
 				'type' => 'boolean',
 				'default' => false
-			),
-			'__privatePreviewState' => array(
-				'type' => 'object'
 			)
 		),
 		'providesContext' => array(
@@ -3128,11 +3366,12 @@ return array(
 			'dimensions' => 'dimensions',
 			'queryContextIncludes' => 'queryContextIncludes',
 			'collection' => 'collection',
-			'__privateProductCollectionPreviewState' => '__privatePreviewState'
+			'forcePageReload' => 'forcePageReload'
 		),
 		'usesContext' => array(
 			'templateSlug',
-			'postId'
+			'postId',
+			'woocommerce/productCollection/referenceType'
 		),
 		'supports' => array(
 			'align' => array(
@@ -3232,7 +3471,6 @@ return array(
 				'minHeight' => true
 			),
 			'spacing' => array(
-				'blockGap' => true,
 				'padding' => true,
 				'margin' => true,
 				'__experimentalDefaultControls' => array(
@@ -3291,6 +3529,20 @@ return array(
 			'align' => array(
 				'wide',
 				'full'
+			),
+			'color' => array(
+				'background' => true,
+				'text' => false
+			),
+			'spacing' => array(
+				'margin' => true,
+				'padding' => true
+			),
+			'__experimentalBorder' => array(
+				'color' => true,
+				'radius' => true,
+				'style' => true,
+				'width' => true
 			)
 		),
 		'attributes' => array(
@@ -3314,7 +3566,7 @@ return array(
 		'$schema' => 'https://schemas.wp.org/trunk/block.json',
 		'name' => 'woocommerce/product-filter-active',
 		'title' => 'Active Filters',
-		'description' => 'Display the currently active filters.',
+		'description' => 'Display all active filters.',
 		'category' => 'woocommerce',
 		'keywords' => array(
 			'WooCommerce'
@@ -3358,7 +3610,7 @@ return array(
 		'$schema' => 'https://schemas.wp.org/trunk/block.json',
 		'name' => 'woocommerce/product-filter-attribute',
 		'title' => 'Attribute Filter',
-		'description' => 'Enable customers to filter the product grid by selecting one or more attributes, such as color.',
+		'description' => 'Let shoppers filter products by attribute.',
 		'category' => 'woocommerce',
 		'keywords' => array(
 			'WooCommerce'
@@ -3462,7 +3714,7 @@ return array(
 		'$schema' => 'https://schemas.wp.org/trunk/block.json',
 		'name' => 'woocommerce/product-filter-checkbox-list',
 		'title' => 'List',
-		'description' => 'Display a list of filter options.',
+		'description' => 'Display filter options as a list.',
 		'category' => 'woocommerce',
 		'keywords' => array(
 			'WooCommerce'
@@ -3476,10 +3728,13 @@ return array(
 			'woocommerce/product-filter-rating'
 		),
 		'supports' => array(
-			'interactivity' => true
+			'interactivity' => true,
+			'woocommerce' => array(
+				'innerBlockDisplayStyle' => true
+			)
 		),
 		'usesContext' => array(
-			'filterData'
+			'woocommerce/selectableItems'
 		),
 		'attributes' => array(
 			'optionElementBorder' => array(
@@ -3533,13 +3788,62 @@ return array(
 		'ancestor' => array(
 			'woocommerce/product-filter-attribute',
 			'woocommerce/product-filter-taxonomy',
-			'woocommerce/product-filter-status'
+			'woocommerce/product-filter-status',
+			'woocommerce/add-to-cart-with-options-variation-selector-attribute'
 		),
 		'supports' => array(
-			'interactivity' => true
+			'interactivity' => true,
+			'woocommerce' => array(
+				'innerBlockDisplayStyle' => true
+			),
+			'typography' => array(
+				'fontSize' => true,
+				'__experimentalLetterSpacing' => true,
+				'__experimentalTextTransform' => true
+			),
+			'__experimentalBorder' => array(
+				'radius' => true,
+				'__experimentalSkipSerialization' => true
+			),
+			'layout' => array(
+				'default' => array(
+					'type' => 'flex',
+					'flexWrap' => 'wrap',
+					'orientation' => 'horizontal'
+				),
+				'allowSwitching' => false,
+				'allowInheriting' => false,
+				'allowEditing' => false,
+				'allowJustification' => false,
+				'allowVerticalAlignment' => false,
+				'allowOrientation' => false,
+				'allowSizingOnChildren' => false
+			),
+			'spacing' => array(
+				'padding' => true,
+				'blockGap' => true,
+				'__experimentalSkipSerialization' => array(
+					'padding'
+				),
+				'__experimentalDefaultControls' => array(
+					'blockGap' => true
+				)
+			),
+			'__experimentalStyle' => array(
+				'spacing' => array(
+					'blockGap' => '0.5em'
+				)
+			)
+		),
+		'selectors' => array(
+			'border' => '.wp-block-woocommerce-product-filter-chips:not(.is-style-swatch) .wc-block-product-filter-chips__item',
+			'spacing' => array(
+				'padding' => '.wp-block-woocommerce-product-filter-chips:not(.is-style-swatch) .wc-block-product-filter-chips__item'
+			)
 		),
 		'usesContext' => array(
-			'filterData'
+			'woocommerce/selectableItems',
+			'woocommerce/attributeId'
 		),
 		'attributes' => array(
 			'chipText' => array(
@@ -3587,7 +3891,7 @@ return array(
 		'$schema' => 'https://schemas.wp.org/trunk/block.json',
 		'name' => 'woocommerce/product-filter-clear-button',
 		'title' => 'Clear filters',
-		'description' => 'Allows shoppers to clear active filters.',
+		'description' => 'Let shoppers clear any active filters.',
 		'category' => 'woocommerce',
 		'keywords' => array(
 			'WooCommerce',
@@ -3599,7 +3903,7 @@ return array(
 			'woocommerce/product-filter-active'
 		),
 		'usesContext' => array(
-			'filterData'
+			'woocommerce/removableItems'
 		),
 		'supports' => array(
 			'interactivity' => true,
@@ -3610,7 +3914,7 @@ return array(
 		'$schema' => 'https://schemas.wp.org/trunk/block.json',
 		'name' => 'woocommerce/product-filter-price',
 		'title' => 'Price Filter',
-		'description' => 'Let shoppers filter products by choosing a price range.',
+		'description' => 'Let shoppers filter products by price.',
 		'category' => 'woocommerce',
 		'keywords' => array(
 			'WooCommerce'
@@ -3633,7 +3937,7 @@ return array(
 	'product-filter-price-slider' => array(
 		'name' => 'woocommerce/product-filter-price-slider',
 		'title' => 'Price Slider',
-		'description' => 'A slider helps shopper choose a price range.',
+		'description' => 'Let shoppers choose a price range with a slider.',
 		'category' => 'woocommerce',
 		'keywords' => array(
 			'WooCommerce'
@@ -3685,7 +3989,7 @@ return array(
 			'woocommerce/product-filter-price'
 		),
 		'usesContext' => array(
-			'filterData'
+			'woocommerce/rangeInput'
 		),
 		'textdomain' => 'woocommerce',
 		'apiVersion' => 3,
@@ -3696,7 +4000,7 @@ return array(
 	'product-filter-rating' => array(
 		'name' => 'woocommerce/product-filter-rating',
 		'title' => 'Rating Filter',
-		'description' => 'Enable customers to filter the product collection by rating.',
+		'description' => 'Let shoppers filter products by rating.',
 		'category' => 'woocommerce',
 		'keywords' => array(
 			
@@ -3741,7 +4045,7 @@ return array(
 		'$schema' => 'https://schemas.wp.org/trunk/block.json',
 		'name' => 'woocommerce/product-filter-removable-chips',
 		'title' => 'Chips',
-		'description' => 'Display removable active filters as chips.',
+		'description' => 'Display active filters as removable chips.',
 		'category' => 'woocommerce',
 		'keywords' => array(
 			'WooCommerce'
@@ -3764,7 +4068,7 @@ return array(
 		),
 		'usesContext' => array(
 			'queryId',
-			'filterData'
+			'woocommerce/removableItems'
 		),
 		'attributes' => array(
 			'chipText' => array(
@@ -3790,8 +4094,8 @@ return array(
 	),
 	'product-filter-status' => array(
 		'name' => 'woocommerce/product-filter-status',
-		'title' => 'Status Filter',
-		'description' => 'Let shoppers filter products by choosing stock status.',
+		'title' => 'Availability Filter',
+		'description' => 'Let shoppers filter products by availability.',
 		'category' => 'woocommerce',
 		'keywords' => array(
 			'WooCommerce'
@@ -3879,7 +4183,7 @@ return array(
 		'$schema' => 'https://schemas.wp.org/trunk/block.json',
 		'name' => 'woocommerce/product-filter-taxonomy',
 		'title' => 'Taxonomy Filter',
-		'description' => 'Enable customers to filter the product collection by selecting one or more taxonomy terms, such as categories, brands, or tags.',
+		'description' => 'Let shoppers filter products by category, brand, or tag.',
 		'category' => 'woocommerce',
 		'keywords' => array(
 			'WooCommerce'
@@ -3975,7 +4279,7 @@ return array(
 		'apiVersion' => 3,
 		'name' => 'woocommerce/product-filters',
 		'title' => 'Product Filters',
-		'description' => 'Let shoppers filter products displayed on the page.',
+		'description' => 'Add a set of filters shoppers can use.',
 		'category' => 'woocommerce',
 		'keywords' => array(
 			'WooCommerce'
@@ -3989,7 +4293,6 @@ return array(
 				'enableContrastChecker' => false,
 				'button' => true
 			),
-			'multiple' => true,
 			'inserter' => true,
 			'interactivity' => true,
 			'typography' => array(
@@ -4004,6 +4307,9 @@ return array(
 				),
 				'allowEditing' => false
 			),
+			'position' => array(
+				'sticky' => true
+			),
 			'spacing' => array(
 				'blockGap' => true
 			)
@@ -4012,12 +4318,28 @@ return array(
 		'usesContext' => array(
 			'postId',
 			'query',
-			'queryId'
+			'queryId',
+			'forcePageReload'
 		),
 		'attributes' => array(
 			'isPreview' => array(
 				'type' => 'boolean',
 				'default' => false
+			),
+			'overlayMode' => array(
+				'type' => 'string',
+				'enum' => array(
+					'off',
+					'mobile',
+					'always'
+				)
+			),
+			'overlayPosition' => array(
+				'type' => 'string',
+				'enum' => array(
+					'left',
+					'right'
+				)
 			)
 		),
 		'example' => array(
@@ -4080,6 +4402,7 @@ return array(
 			
 		),
 		'viewScriptModule' => 'woocommerce/product-gallery',
+		'editorStyle' => 'file:../woocommerce/product-gallery-editor.css',
 		'style' => 'file:../woocommerce/product-gallery-style.css'
 	),
 	'product-gallery-large-image' => array(
@@ -4147,8 +4470,10 @@ return array(
 			'__experimentalBorder' => array(
 				'radius' => true,
 				'__experimentalSkipSerialization' => true
-			),
-			'__experimentalSelector' => '.wc-block-next-previous-buttons__button'
+			)
+		),
+		'selectors' => array(
+			'root' => '.wp-block-woocommerce-product-gallery-large-image-next-previous .wc-block-next-previous-buttons__button'
 		),
 		'ancestor' => array(
 			'woocommerce/product-gallery-large-image',
@@ -4222,14 +4547,6 @@ return array(
 				'type' => 'number',
 				'default' => 0
 			),
-			'isDescendentOfQueryLoop' => array(
-				'type' => 'boolean',
-				'default' => false
-			),
-			'isDescendentOfSingleProductBlock' => array(
-				'type' => 'boolean',
-				'default' => false
-			),
 			'width' => array(
 				'type' => 'string'
 			),
@@ -4250,6 +4567,9 @@ return array(
 			),
 			'html' => false,
 			'__experimentalBorder' => array(
+				'color' => true,
+				'width' => true,
+				'style' => true,
 				'radius' => true,
 				'__experimentalSkipSerialization' => true
 			),
@@ -4259,14 +4579,22 @@ return array(
 			),
 			'spacing' => array(
 				'margin' => true,
-				'padding' => true
+				'padding' => true,
+				'__experimentalSkipSerialization' => array(
+					'padding'
+				)
 			),
 			'dimensions' => array(
 				'aspectRatio' => true,
 				'__experimentalSkipSerialization' => true
 			),
-			'email' => true,
-			'__experimentalSelector' => '.wc-block-components-product-image'
+			'email' => true
+		),
+		'selectors' => array(
+			'root' => '.wp-block-woocommerce-product-image.wc-block-components-product-image, .wp-block-woocommerce-product-image .wc-block-components-product-image',
+			'spacing' => array(
+				'padding' => '.wp-block-woocommerce-product-image .wc-block-components-product-image__inner-container'
+			)
 		),
 		'ancestor' => array(
 			'woocommerce/all-products',
@@ -4540,21 +4868,9 @@ return array(
 				'type' => 'number',
 				'default' => 0
 			),
-			'isDescendentOfQueryLoop' => array(
-				'type' => 'boolean',
-				'default' => false
-			),
 			'textAlign' => array(
 				'type' => 'string',
 				'default' => ''
-			),
-			'isDescendentOfSingleProductTemplate' => array(
-				'type' => 'boolean',
-				'default' => false
-			),
-			'isDescendentOfSingleProductBlock' => array(
-				'type' => 'boolean',
-				'default' => false
 			)
 		),
 		'usesContext' => array(
@@ -4573,7 +4889,8 @@ return array(
 			'color' => array(
 				'text' => true,
 				'background' => true,
-				'link' => false
+				'link' => false,
+				'__experimentalSkipSerialization' => true
 			),
 			'typography' => array(
 				'fontSize' => true,
@@ -4581,13 +4898,23 @@ return array(
 				'__experimentalFontFamily' => true,
 				'__experimentalFontWeight' => true,
 				'__experimentalFontStyle' => true,
-				'__experimentalLetterSpacing' => true
+				'__experimentalLetterSpacing' => true,
+				'__experimentalSkipSerialization' => true
 			),
-			'__experimentalSelector' => '.wp-block-woocommerce-product-price .wc-block-components-product-price',
 			'email' => true,
 			'spacing' => array(
 				'margin' => true,
-				'padding' => true
+				'padding' => true,
+				'__experimentalSkipSerialization' => array(
+					'padding'
+				)
+			)
+		),
+		'selectors' => array(
+			'root' => '.wp-block-woocommerce-product-price .wc-block-components-product-price',
+			'spacing' => array(
+				'margin' => '.wp-block-woocommerce-product-price',
+				'padding' => '.wp-block-woocommerce-product-price .wc-block-components-product-price'
 			)
 		),
 		'ancestor' => array(
@@ -4597,7 +4924,6 @@ return array(
 			'woocommerce/product-template',
 			'core/post-template'
 		),
-		'viewScriptModule' => 'product-price',
 		'style' => 'file:../product-price.css',
 		'$schema' => 'https://schemas.wp.org/trunk/block.json'
 	),
@@ -4612,21 +4938,9 @@ return array(
 				'type' => 'number',
 				'default' => 0
 			),
-			'isDescendentOfQueryLoop' => array(
-				'type' => 'boolean',
-				'default' => false
-			),
 			'textAlign' => array(
 				'type' => 'string',
 				'default' => ''
-			),
-			'isDescendentOfSingleProductBlock' => array(
-				'type' => 'boolean',
-				'default' => false
-			),
-			'isDescendentOfSingleProductTemplate' => array(
-				'type' => 'boolean',
-				'default' => false
 			)
 		),
 		'supports' => array(
@@ -4646,8 +4960,10 @@ return array(
 			'typography' => array(
 				'fontSize' => true,
 				'__experimentalSkipSerialization' => true
-			),
-			'__experimentalSelector' => '.wc-block-components-product-rating'
+			)
+		),
+		'selectors' => array(
+			'root' => '.wp-block-woocommerce-product-rating.wc-block-components-product-rating, .wp-block-woocommerce-product-rating .wc-block-components-product-rating'
 		),
 		'ancestor' => array(
 			'woocommerce/all-products',
@@ -4677,21 +4993,9 @@ return array(
 				'type' => 'number',
 				'default' => 0
 			),
-			'isDescendentOfQueryLoop' => array(
-				'type' => 'boolean',
-				'default' => false
-			),
 			'textAlign' => array(
 				'type' => 'string',
 				'default' => ''
-			),
-			'isDescendentOfSingleProductBlock' => array(
-				'type' => 'boolean',
-				'default' => false
-			),
-			'isDescendentOfSingleProductTemplate' => array(
-				'type' => 'boolean',
-				'default' => false
 			)
 		),
 		'supports' => array(
@@ -4711,8 +5015,10 @@ return array(
 			'typography' => array(
 				'fontSize' => true,
 				'__experimentalSkipSerialization' => true
-			),
-			'__experimentalSelector' => '.wc-block-components-product-rating-counter'
+			)
+		),
+		'selectors' => array(
+			'root' => '.wp-block-woocommerce-product-rating-counter.wc-block-components-product-rating-counter, .wp-block-woocommerce-product-rating-counter .wc-block-components-product-rating-counter'
 		),
 		'usesContext' => array(
 			'query',
@@ -4739,21 +5045,9 @@ return array(
 				'type' => 'number',
 				'default' => 0
 			),
-			'isDescendentOfQueryLoop' => array(
-				'type' => 'boolean',
-				'default' => false
-			),
 			'textAlign' => array(
 				'type' => 'string',
 				'default' => ''
-			),
-			'isDescendentOfSingleProductBlock' => array(
-				'type' => 'boolean',
-				'default' => false
-			),
-			'isDescendentOfSingleProductTemplate' => array(
-				'type' => 'boolean',
-				'default' => false
 			)
 		),
 		'usesContext' => array(
@@ -4782,8 +5076,10 @@ return array(
 			'typography' => array(
 				'fontSize' => true,
 				'__experimentalSkipSerialization' => true
-			),
-			'__experimentalSelector' => '.wc-block-components-product-rating'
+			)
+		),
+		'selectors' => array(
+			'root' => '.wp-block-woocommerce-product-rating-stars.wc-block-components-product-rating, .wp-block-woocommerce-product-rating-stars .wc-block-components-product-rating'
 		),
 		'ancestor' => array(
 			'woocommerce/single-product'
@@ -4806,10 +5102,20 @@ return array(
 			),
 			'color' => array(
 				'text' => true,
-				'background' => false
+				'background' => true,
+				'gradients' => true
+			),
+			'spacing' => array(
+				'margin' => true,
+				'padding' => true
 			),
 			'typography' => array(
-				'fontSize' => true
+				'fontSize' => true,
+				'textAlign' => true,
+				'__experimentalFontFamily' => true,
+				'__experimentalFontWeight' => true,
+				'__experimentalFontStyle' => true,
+				'__experimentalLetterSpacing' => true
 			)
 		),
 		'usesContext' => array(
@@ -5324,7 +5630,8 @@ return array(
 		'textdomain' => 'woocommerce',
 		'attributes' => array(
 			'label' => array(
-				'type' => 'string'
+				'type' => 'string',
+				'role' => 'content'
 			)
 		),
 		'usesContext' => array(
@@ -5414,7 +5721,8 @@ return array(
 		'textdomain' => 'woocommerce',
 		'attributes' => array(
 			'label' => array(
-				'type' => 'string'
+				'type' => 'string',
+				'role' => 'content'
 			)
 		),
 		'usesContext' => array(
@@ -5536,17 +5844,17 @@ return array(
 				'type' => 'number',
 				'default' => 0
 			),
-			'isDescendentOfQueryLoop' => array(
-				'type' => 'boolean',
-				'default' => false
+			'badgeContent' => array(
+				'type' => 'string'
 			),
-			'isDescendentOfSingleProductBlock' => array(
-				'type' => 'boolean',
-				'default' => false
+			'saleText' => array(
+				'type' => 'string'
 			),
-			'isDescendentOfSingleProductTemplate' => array(
-				'type' => 'boolean',
-				'default' => false
+			'prefix' => array(
+				'type' => 'string'
+			),
+			'suffix' => array(
+				'type' => 'string'
 			)
 		),
 		'supports' => array(
@@ -5579,10 +5887,13 @@ return array(
 				'__experimentalSkipSerialization' => true
 			),
 			'spacing' => array(
-				'margin' => true
+				'margin' => true,
+				'__experimentalSkipSerialization' => true
 			),
-			'email' => true,
-			'__experimentalSelector' => '.wc-block-components-product-sale-badge'
+			'email' => true
+		),
+		'selectors' => array(
+			'root' => '.wp-block-woocommerce-product-sale-badge .wc-block-components-product-sale-badge'
 		),
 		'ancestor' => array(
 			'woocommerce/single-product',
@@ -5625,11 +5936,13 @@ return array(
 			),
 			'prefix' => array(
 				'type' => 'string',
-				'default' => 'SKU:'
+				'default' => 'SKU:',
+				'role' => 'content'
 			),
 			'suffix' => array(
 				'type' => 'string',
-				'default' => ''
+				'default' => '',
+				'role' => 'content'
 			)
 		),
 		'usesContext' => array(
@@ -5679,7 +5992,6 @@ return array(
 		'$schema' => 'https://schemas.wp.org/trunk/block.json',
 		'apiVersion' => 3,
 		'name' => 'woocommerce/product-specifications',
-		'version' => '1.0.0',
 		'title' => 'Product Specifications',
 		'description' => 'Display product weight, dimensions, and attributes.',
 		'category' => 'woocommerce',
@@ -5792,18 +6104,6 @@ return array(
 				'type' => 'number',
 				'default' => 0
 			),
-			'isDescendentOfQueryLoop' => array(
-				'type' => 'boolean',
-				'default' => false
-			),
-			'isDescendentOfSingleProductTemplate' => array(
-				'type' => 'boolean',
-				'default' => false
-			),
-			'isDescendentOfSingleProductBlock' => array(
-				'type' => 'boolean',
-				'default' => false
-			),
 			'isDescendantOfAllProducts' => array(
 				'type' => 'boolean',
 				'default' => false
@@ -5851,8 +6151,10 @@ return array(
 				'__experimentalDefaultControls' => array(
 					'fontSize' => true
 				)
-			),
-			'__experimentalSelector' => '.wc-block-components-product-summary'
+			)
+		),
+		'selectors' => array(
+			'root' => '.wp-block-woocommerce-product-summary.wc-block-components-product-summary, .wp-block-woocommerce-product-summary .wc-block-components-product-summary'
 		),
 		'ancestor' => array(
 			'woocommerce/all-products',
@@ -5981,6 +6283,7 @@ return array(
 			'displayLayout',
 			'templateSlug',
 			'postId',
+			'singleProduct',
 			'queryContextIncludes',
 			'collection',
 			'__privateProductCollectionPreviewState'
@@ -5995,6 +6298,17 @@ return array(
 				'full'
 			),
 			'anchor' => true,
+			'spacing' => array(
+				'padding' => true,
+				'margin' => true
+			),
+			'__experimentalBorder' => array(
+				'color' => true,
+				'style' => true,
+				'width' => true,
+				'radius' => true
+			),
+			'shadow' => true,
 			'color' => array(
 				'gradients' => true,
 				'link' => true,
@@ -6032,7 +6346,6 @@ return array(
 		'$schema' => 'https://schemas.wp.org/trunk/block.json',
 		'apiVersion' => 3,
 		'name' => 'woocommerce/product-title',
-		'version' => '1.0.0',
 		'title' => 'Product Title',
 		'category' => 'woocommerce-product-elements',
 		'description' => 'Display the title of a product.',
@@ -6058,8 +6371,10 @@ return array(
 			'spacing' => array(
 				'margin' => true,
 				'__experimentalSkipSerialization' => true
-			),
-			'__experimentalSelector' => '.wc-block-components-product-title'
+			)
+		),
+		'selectors' => array(
+			'root' => '.wp-block-woocommerce-product-title .wc-block-components-product-title'
 		),
 		'textdomain' => 'woocommerce',
 		'attributes' => array(
@@ -6418,6 +6733,60 @@ return array(
 			)
 		)
 	),
+	'saved-for-later' => array(
+		'$schema' => 'https://schemas.wp.org/trunk/block.json',
+		'apiVersion' => 3,
+		'name' => 'woocommerce/saved-for-later',
+		'title' => 'Saved for Later',
+		'description' => 'Display items the shopper has saved from their cart for later.',
+		'category' => 'woocommerce',
+		'keywords' => array(
+			'WooCommerce',
+			'Saved for Later'
+		),
+		'textdomain' => 'woocommerce',
+		'blockHooks' => array(
+			'woocommerce/cart' => 'after'
+		),
+		'attributes' => array(
+			'columnCount' => array(
+				'type' => 'number'
+			)
+		),
+		'allowedBlocks' => array(
+			'core/heading'
+		),
+		'supports' => array(
+			'align' => array(
+				'wide',
+				'full'
+			),
+			'interactivity' => true,
+			'html' => false,
+			'multiple' => false,
+			'reusable' => false,
+			'spacing' => array(
+				'margin' => true,
+				'padding' => true,
+				'blockGap' => true
+			),
+			'typography' => array(
+				'fontSize' => true,
+				'lineHeight' => true
+			),
+			'color' => array(
+				'text' => true,
+				'background' => true
+			)
+		),
+		'viewScriptModule' => 'woocommerce/saved-for-later',
+		'style' => array(
+			'file:../woocommerce/saved-for-later-style.css',
+			'wc-blocks-style-product-image',
+			'woocommerce-product-price-style',
+			'woocommerce-product-button-style'
+		)
+	),
 	'single-product' => array(
 		'name' => 'woocommerce/single-product',
 		'icon' => 'info',
@@ -6433,27 +6802,45 @@ return array(
 			'align' => array(
 				'wide',
 				'full'
-			)
+			),
+			'color' => array(
+				'background' => true,
+				'gradients' => true,
+				'text' => false,
+				'__experimentalDefaultControls' => array(
+					'background' => true
+				)
+			),
+			'spacing' => array(
+				'padding' => true,
+				'margin' => array(
+					'top',
+					'bottom'
+				)
+			),
+			'__experimentalBorder' => array(
+				'color' => true,
+				'style' => true,
+				'width' => true,
+				'radius' => true
+			),
+			'listView' => true,
+			'shadow' => true
 		),
 		'attributes' => array(
-			'isPreview' => array(
-				'type' => 'boolean',
-				'default' => false
-			),
 			'productId' => array(
 				'type' => 'number'
 			)
 		),
 		'example' => array(
-			'attributes' => array(
-				'isPreview' => true
-			)
+			
 		),
 		'usesContext' => array(
 			'postId',
 			'postType',
 			'queryId'
 		),
+		'style' => 'file:../woocommerce/single-product-style.css',
 		'textdomain' => 'woocommerce',
 		'apiVersion' => 3,
 		'$schema' => 'https://schemas.wp.org/trunk/block.json'
@@ -6542,9 +6929,59 @@ return array(
 		'apiVersion' => 3,
 		'$schema' => 'https://schemas.wp.org/trunk/block.json'
 	),
+	'wishlist' => array(
+		'$schema' => 'https://schemas.wp.org/trunk/block.json',
+		'apiVersion' => 3,
+		'name' => 'woocommerce/wishlist',
+		'title' => 'Wishlist',
+		'description' => 'Display the shopper\'s wishlist.',
+		'category' => 'woocommerce',
+		'keywords' => array(
+			'WooCommerce',
+			'Wishlist'
+		),
+		'textdomain' => 'woocommerce',
+		'attributes' => array(
+			'columnCount' => array(
+				'type' => 'number',
+				'default' => 5
+			)
+		),
+		'allowedBlocks' => array(
+			'core/heading'
+		),
+		'supports' => array(
+			'align' => array(
+				'wide',
+				'full'
+			),
+			'interactivity' => true,
+			'html' => false,
+			'reusable' => false,
+			'spacing' => array(
+				'margin' => true,
+				'padding' => true,
+				'blockGap' => true
+			),
+			'typography' => array(
+				'fontSize' => true,
+				'lineHeight' => true
+			),
+			'color' => array(
+				'text' => true,
+				'background' => true
+			)
+		),
+		'viewScriptModule' => 'woocommerce/wishlist',
+		'style' => array(
+			'file:../woocommerce/wishlist-style.css',
+			'wc-blocks-style-product-image',
+			'woocommerce-product-price-style',
+			'woocommerce-product-button-style'
+		)
+	),
 	'cart-accepted-payment-methods-block' => array(
 		'name' => 'woocommerce/cart-accepted-payment-methods-block',
-		'version' => '1.0.0',
 		'title' => 'Accepted Payment Methods',
 		'description' => 'Display accepted payment methods.',
 		'category' => 'woocommerce',
@@ -6564,7 +7001,6 @@ return array(
 	),
 	'cart-cross-sells-block' => array(
 		'name' => 'woocommerce/cart-cross-sells-block',
-		'version' => '1.0.0',
 		'title' => 'Cart Cross-Sells',
 		'description' => 'Shows the Cross-Sells block.',
 		'category' => 'woocommerce',
@@ -6584,7 +7020,6 @@ return array(
 	),
 	'cart-cross-sells-products-block' => array(
 		'name' => 'woocommerce/cart-cross-sells-products-block',
-		'version' => '1.0.0',
 		'title' => 'Cart Cross-Sells Products',
 		'description' => 'Shows the Cross-Sells products.',
 		'category' => 'woocommerce',
@@ -6619,7 +7054,6 @@ return array(
 	),
 	'cart-express-payment-block' => array(
 		'name' => 'woocommerce/cart-express-payment-block',
-		'version' => '1.0.0',
 		'title' => 'Express Checkout',
 		'description' => 'Allow customers to breeze through with quick payment options.',
 		'category' => 'woocommerce',
@@ -6661,7 +7095,6 @@ return array(
 	),
 	'cart-items-block' => array(
 		'name' => 'woocommerce/cart-items-block',
-		'version' => '1.0.0',
 		'title' => 'Cart Items',
 		'description' => 'Column containing cart items.',
 		'category' => 'woocommerce',
@@ -6691,7 +7124,6 @@ return array(
 	),
 	'cart-line-items-block' => array(
 		'name' => 'woocommerce/cart-line-items-block',
-		'version' => '1.0.0',
 		'title' => 'Cart Line Items',
 		'description' => 'Block containing current line items in Cart.',
 		'category' => 'woocommerce',
@@ -6721,7 +7153,6 @@ return array(
 	),
 	'cart-order-summary-block' => array(
 		'name' => 'woocommerce/cart-order-summary-block',
-		'version' => '1.0.0',
 		'title' => 'Order Summary',
 		'description' => 'Show customers a summary of their order.',
 		'category' => 'woocommerce',
@@ -6751,7 +7182,6 @@ return array(
 	),
 	'cart-order-summary-coupon-form-block' => array(
 		'name' => 'woocommerce/cart-order-summary-coupon-form-block',
-		'version' => '1.0.0',
 		'title' => 'Coupon Form',
 		'description' => 'Shows the apply coupon form.',
 		'category' => 'woocommerce',
@@ -6783,7 +7213,6 @@ return array(
 	),
 	'cart-order-summary-discount-block' => array(
 		'name' => 'woocommerce/cart-order-summary-discount-block',
-		'version' => '1.0.0',
 		'title' => 'Discount',
 		'description' => 'Shows the cart discount row.',
 		'category' => 'woocommerce',
@@ -6816,7 +7245,6 @@ return array(
 	),
 	'cart-order-summary-fee-block' => array(
 		'name' => 'woocommerce/cart-order-summary-fee-block',
-		'version' => '1.0.0',
 		'title' => 'Fees',
 		'description' => 'Shows the cart fee row.',
 		'category' => 'woocommerce',
@@ -6849,7 +7277,6 @@ return array(
 	),
 	'cart-order-summary-heading-block' => array(
 		'name' => 'woocommerce/cart-order-summary-heading-block',
-		'version' => '1.0.0',
 		'title' => 'Heading',
 		'description' => 'Shows the heading row.',
 		'category' => 'woocommerce',
@@ -6885,7 +7312,6 @@ return array(
 	),
 	'cart-order-summary-shipping-block' => array(
 		'name' => 'woocommerce/cart-order-summary-shipping-block',
-		'version' => '1.0.0',
 		'title' => 'Shipping',
 		'description' => 'Shows the cart shipping row.',
 		'category' => 'woocommerce',
@@ -6914,7 +7340,6 @@ return array(
 	),
 	'cart-order-summary-subtotal-block' => array(
 		'name' => 'woocommerce/cart-order-summary-subtotal-block',
-		'version' => '1.0.0',
 		'title' => 'Subtotal',
 		'description' => 'Shows the cart subtotal row.',
 		'category' => 'woocommerce',
@@ -6947,7 +7372,6 @@ return array(
 	),
 	'cart-order-summary-taxes-block' => array(
 		'name' => 'woocommerce/cart-order-summary-taxes-block',
-		'version' => '1.0.0',
 		'title' => 'Taxes',
 		'description' => 'Shows the cart taxes row.',
 		'category' => 'woocommerce',
@@ -6980,7 +7404,6 @@ return array(
 	),
 	'cart-order-summary-totals-block' => array(
 		'name' => 'woocommerce/cart-order-summary-totals-block',
-		'version' => '1.0.0',
 		'title' => 'Totals',
 		'description' => 'Shows the subtotal, fees, discounts, shipping and taxes.',
 		'category' => 'woocommerce',
@@ -7013,7 +7436,6 @@ return array(
 	),
 	'cart-totals-block' => array(
 		'name' => 'woocommerce/cart-totals-block',
-		'version' => '1.0.0',
 		'title' => 'Cart Totals',
 		'description' => 'Column containing the cart totals.',
 		'category' => 'woocommerce',
@@ -7050,7 +7472,6 @@ return array(
 	),
 	'checkout-actions-block' => array(
 		'name' => 'woocommerce/checkout-actions-block',
-		'version' => '1.0.0',
 		'title' => 'Actions',
 		'description' => 'Allow customers to place their order.',
 		'category' => 'woocommerce',
@@ -7076,7 +7497,7 @@ return array(
 			),
 			'showReturnToCart' => array(
 				'type' => 'boolean',
-				'default' => true
+				'default' => false
 			),
 			'className' => array(
 				'type' => 'string',
@@ -7096,7 +7517,6 @@ return array(
 	),
 	'checkout-additional-information-block' => array(
 		'name' => 'woocommerce/checkout-additional-information-block',
-		'version' => '1.0.0',
 		'title' => 'Additional information',
 		'description' => 'Render additional fields in the \'Additional information\' location.',
 		'category' => 'woocommerce',
@@ -7128,7 +7548,6 @@ return array(
 	),
 	'checkout-billing-address-block' => array(
 		'name' => 'woocommerce/checkout-billing-address-block',
-		'version' => '1.0.0',
 		'title' => 'Billing Address',
 		'description' => 'Collect your customer\'s billing address.',
 		'category' => 'woocommerce',
@@ -7158,7 +7577,6 @@ return array(
 	),
 	'checkout-contact-information-block' => array(
 		'name' => 'woocommerce/checkout-contact-information-block',
-		'version' => '1.0.0',
 		'title' => 'Contact Information',
 		'description' => 'Collect your customer\'s contact information.',
 		'category' => 'woocommerce',
@@ -7188,7 +7606,6 @@ return array(
 	),
 	'checkout-express-payment-block' => array(
 		'name' => 'woocommerce/checkout-express-payment-block',
-		'version' => '1.0.0',
 		'title' => 'Express Checkout',
 		'description' => 'Allow customers to breeze through with quick payment options.',
 		'category' => 'woocommerce',
@@ -7234,7 +7651,6 @@ return array(
 	),
 	'checkout-fields-block' => array(
 		'name' => 'woocommerce/checkout-fields-block',
-		'version' => '1.0.0',
 		'title' => 'Checkout Fields',
 		'description' => 'Column containing checkout address fields.',
 		'category' => 'woocommerce',
@@ -7268,7 +7684,6 @@ return array(
 	),
 	'checkout-order-note-block' => array(
 		'name' => 'woocommerce/checkout-order-note-block',
-		'version' => '1.0.0',
 		'title' => 'Order Note',
 		'description' => 'Allow customers to add a note to their order.',
 		'category' => 'woocommerce',
@@ -7300,7 +7715,6 @@ return array(
 	),
 	'checkout-order-summary-block' => array(
 		'name' => 'woocommerce/checkout-order-summary-block',
-		'version' => '1.0.0',
 		'title' => 'Order Summary',
 		'description' => 'Show customers a summary of their order.',
 		'category' => 'woocommerce',
@@ -7329,7 +7743,6 @@ return array(
 	),
 	'checkout-order-summary-cart-items-block' => array(
 		'name' => 'woocommerce/checkout-order-summary-cart-items-block',
-		'version' => '1.0.0',
 		'title' => 'Cart Items',
 		'description' => 'Shows cart items.',
 		'category' => 'woocommerce',
@@ -7366,7 +7779,6 @@ return array(
 	),
 	'checkout-order-summary-coupon-form-block' => array(
 		'name' => 'woocommerce/checkout-order-summary-coupon-form-block',
-		'version' => '1.0.0',
 		'title' => 'Coupon Form',
 		'description' => 'Shows the apply coupon form.',
 		'category' => 'woocommerce',
@@ -7398,7 +7810,6 @@ return array(
 	),
 	'checkout-order-summary-discount-block' => array(
 		'name' => 'woocommerce/checkout-order-summary-discount-block',
-		'version' => '1.0.0',
 		'title' => 'Discount',
 		'description' => 'Shows the cart discount row.',
 		'category' => 'woocommerce',
@@ -7431,7 +7842,6 @@ return array(
 	),
 	'checkout-order-summary-fee-block' => array(
 		'name' => 'woocommerce/checkout-order-summary-fee-block',
-		'version' => '1.0.0',
 		'title' => 'Fees',
 		'description' => 'Shows the cart fee row.',
 		'category' => 'woocommerce',
@@ -7464,7 +7874,6 @@ return array(
 	),
 	'checkout-order-summary-shipping-block' => array(
 		'name' => 'woocommerce/checkout-order-summary-shipping-block',
-		'version' => '1.0.0',
 		'title' => 'Shipping',
 		'description' => 'Shows the cart shipping row.',
 		'category' => 'woocommerce',
@@ -7493,7 +7902,6 @@ return array(
 	),
 	'checkout-order-summary-subtotal-block' => array(
 		'name' => 'woocommerce/checkout-order-summary-subtotal-block',
-		'version' => '1.0.0',
 		'title' => 'Subtotal',
 		'description' => 'Shows the cart subtotal row.',
 		'category' => 'woocommerce',
@@ -7526,7 +7934,6 @@ return array(
 	),
 	'checkout-order-summary-taxes-block' => array(
 		'name' => 'woocommerce/checkout-order-summary-taxes-block',
-		'version' => '1.0.0',
 		'title' => 'Taxes',
 		'description' => 'Shows the cart taxes row.',
 		'category' => 'woocommerce',
@@ -7559,7 +7966,6 @@ return array(
 	),
 	'checkout-order-summary-totals-block' => array(
 		'name' => 'woocommerce/checkout-order-summary-totals-block',
-		'version' => '1.0.0',
 		'title' => 'Totals',
 		'description' => 'Shows the subtotal, fees, discounts, shipping and taxes.',
 		'category' => 'woocommerce',
@@ -7592,7 +7998,6 @@ return array(
 	),
 	'checkout-payment-block' => array(
 		'name' => 'woocommerce/checkout-payment-block',
-		'version' => '1.0.0',
 		'title' => 'Payment Options',
 		'description' => 'Payment options for your store.',
 		'category' => 'woocommerce',
@@ -7622,7 +8027,6 @@ return array(
 	),
 	'checkout-pickup-options-block' => array(
 		'name' => 'woocommerce/checkout-pickup-options-block',
-		'version' => '1.0.0',
 		'title' => 'Pickup Method',
 		'description' => 'Shows local pickup locations.',
 		'category' => 'woocommerce',
@@ -7652,7 +8056,6 @@ return array(
 	),
 	'checkout-shipping-address-block' => array(
 		'name' => 'woocommerce/checkout-shipping-address-block',
-		'version' => '1.0.0',
 		'title' => 'Shipping Address',
 		'description' => 'Collect your customer\'s shipping address.',
 		'category' => 'woocommerce',
@@ -7682,7 +8085,6 @@ return array(
 	),
 	'checkout-shipping-method-block' => array(
 		'name' => 'woocommerce/checkout-shipping-method-block',
-		'version' => '1.0.0',
 		'title' => 'Delivery',
 		'description' => 'Select between shipping or local pickup.',
 		'category' => 'woocommerce',
@@ -7712,7 +8114,6 @@ return array(
 	),
 	'checkout-shipping-methods-block' => array(
 		'name' => 'woocommerce/checkout-shipping-methods-block',
-		'version' => '1.0.0',
 		'title' => 'Shipping Options',
 		'description' => 'Display shipping options and rates for your store.',
 		'category' => 'woocommerce',
@@ -7742,7 +8143,6 @@ return array(
 	),
 	'checkout-terms-block' => array(
 		'name' => 'woocommerce/checkout-terms-block',
-		'version' => '1.0.0',
 		'title' => 'Terms and Conditions',
 		'description' => 'Ensure that customers agree to your Terms & Conditions and Privacy Policy.',
 		'category' => 'woocommerce',
@@ -7779,7 +8179,6 @@ return array(
 	),
 	'checkout-totals-block' => array(
 		'name' => 'woocommerce/checkout-totals-block',
-		'version' => '1.0.0',
 		'title' => 'Checkout Totals',
 		'description' => 'Column containing the checkout totals.',
 		'category' => 'woocommerce',
@@ -7814,7 +8213,6 @@ return array(
 	),
 	'empty-cart-block' => array(
 		'name' => 'woocommerce/empty-cart-block',
-		'version' => '1.0.0',
 		'title' => 'Empty Cart',
 		'description' => 'Contains blocks that are displayed when the cart is empty.',
 		'category' => 'woocommerce',
@@ -7846,7 +8244,6 @@ return array(
 	),
 	'empty-mini-cart-contents-block' => array(
 		'name' => 'woocommerce/empty-mini-cart-contents-block',
-		'version' => '1.0.0',
 		'title' => 'Empty Mini-Cart view',
 		'description' => 'Blocks that are displayed when the Mini-Cart is empty.',
 		'category' => 'woocommerce',
@@ -7877,7 +8274,6 @@ return array(
 	),
 	'filled-cart-block' => array(
 		'name' => 'woocommerce/filled-cart-block',
-		'version' => '1.0.0',
 		'title' => 'Filled Cart',
 		'description' => 'Contains blocks that are displayed when the cart contains products.',
 		'category' => 'woocommerce',
@@ -7909,7 +8305,6 @@ return array(
 	),
 	'filled-mini-cart-contents-block' => array(
 		'name' => 'woocommerce/filled-mini-cart-contents-block',
-		'version' => '1.0.0',
 		'title' => 'Filled Mini-Cart view',
 		'description' => 'Contains blocks that display the content of the Mini-Cart.',
 		'category' => 'woocommerce',
@@ -7940,7 +8335,6 @@ return array(
 	),
 	'mini-cart-cart-button-block' => array(
 		'name' => 'woocommerce/mini-cart-cart-button-block',
-		'version' => '1.0.0',
 		'title' => 'Mini-Cart View Cart Button',
 		'description' => 'Block that displays the cart button when the Mini-Cart has products.',
 		'category' => 'woocommerce',
@@ -7991,7 +8385,6 @@ return array(
 	),
 	'mini-cart-checkout-button-block' => array(
 		'name' => 'woocommerce/mini-cart-checkout-button-block',
-		'version' => '1.0.0',
 		'title' => 'Mini-Cart Proceed to Checkout Button',
 		'description' => 'Block that displays the checkout button when the Mini-Cart has products.',
 		'category' => 'woocommerce',
@@ -8042,7 +8435,6 @@ return array(
 	),
 	'mini-cart-footer-block' => array(
 		'name' => 'woocommerce/mini-cart-footer-block',
-		'version' => '1.0.0',
 		'title' => 'Mini-Cart Footer',
 		'description' => 'Block that displays the footer of the Mini-Cart block.',
 		'category' => 'woocommerce',
@@ -8073,7 +8465,6 @@ return array(
 	),
 	'mini-cart-items-block' => array(
 		'name' => 'woocommerce/mini-cart-items-block',
-		'version' => '1.0.0',
 		'title' => 'Mini-Cart Items',
 		'description' => 'Contains the products table and other custom blocks of filled mini-cart.',
 		'category' => 'woocommerce',
@@ -8106,7 +8497,6 @@ return array(
 	),
 	'mini-cart-products-table-block' => array(
 		'name' => 'woocommerce/mini-cart-products-table-block',
-		'version' => '1.0.0',
 		'title' => 'Mini-Cart Products Table',
 		'description' => 'Block that displays the products table of the Mini-Cart block.',
 		'category' => 'woocommerce',
@@ -8137,7 +8527,6 @@ return array(
 	),
 	'mini-cart-shopping-button-block' => array(
 		'name' => 'woocommerce/mini-cart-shopping-button-block',
-		'version' => '1.0.0',
 		'title' => 'Mini-Cart Shopping Button',
 		'description' => 'Block that displays the shopping button when the Mini-Cart is empty.',
 		'category' => 'woocommerce',
@@ -8188,7 +8577,6 @@ return array(
 	),
 	'mini-cart-title-block' => array(
 		'name' => 'woocommerce/mini-cart-title-block',
-		'version' => '1.0.0',
 		'title' => 'Mini-Cart Title',
 		'description' => 'Block that displays the title of the Mini-Cart block.',
 		'category' => 'woocommerce',
@@ -8228,7 +8616,6 @@ return array(
 	),
 	'mini-cart-title-items-counter-block' => array(
 		'name' => 'woocommerce/mini-cart-title-items-counter-block',
-		'version' => '1.0.0',
 		'title' => 'Mini-Cart Title Items Counter',
 		'description' => 'Block that displays the items counter part of the Mini-Cart Title block.',
 		'category' => 'woocommerce',
@@ -8260,7 +8647,6 @@ return array(
 	),
 	'mini-cart-title-label-block' => array(
 		'name' => 'woocommerce/mini-cart-title-label-block',
-		'version' => '1.0.0',
 		'title' => 'Mini-Cart Title Label',
 		'description' => 'Block that displays the \'Your cart\' part of the Mini-Cart Title block.',
 		'category' => 'woocommerce',
@@ -8300,7 +8686,6 @@ return array(
 	),
 	'proceed-to-checkout-block' => array(
 		'name' => 'woocommerce/proceed-to-checkout-block',
-		'version' => '1.0.0',
 		'title' => 'Proceed to Checkout',
 		'description' => 'Allow customers proceed to Checkout.',
 		'category' => 'woocommerce',

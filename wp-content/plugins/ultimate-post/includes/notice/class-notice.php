@@ -3,8 +3,7 @@ namespace ULTP\Includes\Notice;
 
 defined( 'ABSPATH' ) || exit;
 
-use ULTP\Includes\Durbin\Xpo;
-use ULTP\Includes\Durbin\DurbinClient;
+use ULTP\Includes\Helper\Xpo;
 
 /**
  * Plugin Notice
@@ -13,19 +12,25 @@ class Notice {
 
 
 	/**
-	 * Notice version
+	 * Campaigns showing on this request. Null until first worked out.
 	 *
-	 * @var string
+	 * @var Abstract_Campaign_Notice[]|null
 	 */
-	private $notice_version = 'v5132';
+	private $active_campaigns = null;
 
 	/**
-	 * Notice JS/CSS applied
+	 * Notice Priority
 	 *
-	 * @var boolean
+	 * @var string $plugin_notice_priority
 	 */
-	private $notice_js_css_applied = false;
+	private $plugin_notice_priority = 1;
 
+	/**
+	 * Notice Priority
+	 *
+	 * @var string $plugin_notice_priority
+	 */
+	private $plugin_notice_priority_key = 'postx';
 
 	/**
 	 * Notice Constructor
@@ -33,12 +38,15 @@ class Notice {
 	public function __construct() {
 		add_action( 'admin_notices', array( $this, 'admin_notices_callback' ) );
 		add_action( 'admin_init', array( $this, 'set_dismiss_notice_callback' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 
 		// REST API routes.
 		add_action( 'rest_api_init', array( $this, 'register_rest_route' ) );
 
-		// Woocommerce Install Action
-		// add_action( 'wp_ajax_ultp_install', array( $this, 'install_activate_plugin' ) ); // this ajax not called anywhere in future need to removed, that is arise patchstack security issue
+		add_filter( 'xpo_active_notice_lists', array( $this, 'handle_xpo_active_notice_lists' ), 99, 1 );
+
+		// Upgrade link on the Plugins page and upgrade item in the PostX menu.
+		new Promo_Links();
 	}
 
 	/**
@@ -47,31 +55,32 @@ class Notice {
 	 * @return void
 	 */
 	public function register_rest_route() {
-		$routes = array(
-			// Hello Bar.
+		// Hello Bar dismissal: hides a site-wide promotion, so it is for administrators.
+		register_rest_route(
+			'ultp',
+			'hello_bar',
 			array(
-				'endpoint'            => 'hello_bar',
-				'methods'             => 'POST',
-				'callback'            => array( $this, 'hello_bar_callback' ),
-				'permission_callback' => function () {
-					return current_user_can( 'manage_options' );
-				},
-			),
-		);
-
-		foreach ( $routes as $route ) {
-			register_rest_route(
-				'ultp',
-				$route['endpoint'],
 				array(
-					array(
-						'methods'             => $route['methods'],
-						'callback'            => $route['callback'],
-						'permission_callback' => $route['permission_callback'],
+					'methods'             => 'POST',
+					'callback'            => array( $this, 'hello_bar_callback' ),
+					'permission_callback' => function () {
+						return current_user_can( 'manage_options' );
+					},
+					'args'                => array(
+						'type' => array(
+							'type'     => 'string',
+							'required' => true,
+							'enum'     => array( 'hello_bar' ),
+						),
+						'id'   => array(
+							'type'     => 'string',
+							'required' => true,
+							'enum'     => self::get_hellobar_keys(),
+						),
 					),
-				)
-			);
-		}
+				),
+			)
+		);
 	}
 
 	/**
@@ -80,16 +89,59 @@ class Notice {
 	 * @return array
 	 */
 	public static function get_hellobar_config() {
-		return array(
-			// Flash sale
-			'ultp_helloBar_flash_sale_2026_4' => Xpo::get_transient_without_cache( 'ultp_helloBar_flash_sale_2026_4' ),
-			// Surprise sale
-			'ultp_helloBar_surprise_sale_2026_5' => Xpo::get_transient_without_cache( 'ultp_helloBar_surprise_sale_2026_5' ),
-			// Massive sale
-			'ultp_helloBar_massive_sale_2026_6' => Xpo::get_transient_without_cache( 'ultp_helloBar_massive_sale_2026_6' ),
-			// Final hours sale
-			'ultp_helloBar_final_hours_sale_2026_7' => Xpo::get_transient_without_cache( 'ultp_helloBar_final_hours_sale_2026_7' ),
-		);
+		$config = array();
+		foreach ( self::get_hellobar_keys() as $key ) {
+			$config[ $key ] = Xpo::get_transient_without_cache( $key );
+		}
+		return $config;
+	}
+
+	/**
+	 * Hello bar ids the dashboard may dismiss, from Campaigns::hellobar_keys().
+	 *
+	 * class-campaigns.php is edited for every sale, so it is loaded inside a try: a mistake in it
+	 * empties this list (hello bars can't be closed until it's fixed) instead of breaking wp-admin.
+	 *
+	 * @return string[]
+	 */
+	private static function get_hellobar_keys() {
+		try {
+			$keys = Campaigns::hellobar_keys();
+		} catch ( \Throwable $e ) {
+			return array();
+		}
+		return is_array( $keys ) ? array_values( array_filter( $keys, 'is_string' ) ) : array();
+	}
+
+	/**
+	 * Campaign keys the dismiss link may name, from Campaigns::all(). Past campaigns stay in the
+	 * registry, so a dismissal made while a campaign was live still matches.
+	 *
+	 * @return string[]
+	 */
+	private static function get_campaign_keys() {
+		try {
+			$campaigns = Campaigns::all();
+		} catch ( \Throwable $e ) {
+			return array();
+		}
+		$keys = array();
+		foreach ( (array) $campaigns as $campaign ) {
+			if ( $campaign instanceof Abstract_Campaign_Notice && '' !== $campaign->get_key() ) {
+				$keys[] = $campaign->get_key();
+			}
+		}
+		return $keys;
+	}
+
+	/**
+	 * Install notice ids the install dismiss link may name. 'woocommerce' is the only one this link has
+	 * ever been given.
+	 *
+	 * @return string[]
+	 */
+	private static function get_install_notice_keys() {
+		return array( 'woocommerce' );
 	}
 
 	/**
@@ -99,11 +151,11 @@ class Notice {
 	 * @return \WP_REST_Response
 	 */
 	public function hello_bar_callback( \WP_REST_Request $request ) {
-		$request_params = $request->get_params();
-		$type           = isset( $request_params['type'] ) ? $request_params['type'] : '';
-		$id             = isset( $request_params['id'] ) ? $request_params['id'] : '';
+		$type = $request->get_param( 'type' );
+		$id   = $request->get_param( 'id' );
 
-		if ( 'hello_bar' === $type && ! empty( $id ) ) {
+		// The route's args already reject unknown ids; check again in case this is called directly.
+		if ( 'hello_bar' === $type && is_string( $id ) && in_array( $id, self::get_hellobar_keys(), true ) ) {
 			Xpo::set_transient_without_cache( $id, 'hide', 1296000 );
 		}
 
@@ -123,28 +175,22 @@ class Notice {
 	 */
 	public function set_dismiss_notice_callback() {
 
+		// Only users who can see these notices (is_notice_screen()) may dismiss them.
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
 		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['wpnonce'] ?? '' ) ), 'ultp-nonce' ) ) {
 			return;
 		}
 
-		$durbin_key = sanitize_text_field( wp_unslash( $_GET['ultp_durbin_key'] ?? '' ) );
-
-		// Durbin notice dismiss.
-		if ( ! empty( $durbin_key ) ) {
-			Xpo::set_transient_without_cache( 'ultp_durbin_notice_' . $durbin_key, 'off' );
-
-			if ( 'get' === sanitize_text_field( wp_unslash( $_GET['ultp_get_durbin'] ?? '' ) ) ) {
-				DurbinClient::send( DurbinClient::ACTIVATE_ACTION );
-			}
-		}
-
-		// Install notice dismiss.
+		// Install notice dismiss. Only the keys this link has ever been given are accepted.
 		$install_key = sanitize_text_field( wp_unslash( $_GET['ultp_install_key'] ?? '' ) );
-		if ( ! empty( $install_key ) ) {
+		if ( in_array( $install_key, self::get_install_notice_keys(), true ) ) {
 			Xpo::set_transient_without_cache( 'ultp_install_notice_' . $install_key, 'off' );
 		}
 		$notice_key = sanitize_text_field( wp_unslash( $_GET['ultp_notice'] ?? '' ) );
-		if ( ! empty( $notice_key ) ) {
+		if ( '' !== $notice_key && in_array( $notice_key, self::get_campaign_keys(), true ) ) {
 			$interval = (int) sanitize_text_field( wp_unslash( $_GET['ultp_interval'] ?? '' ) );
 			if ( ! empty( $interval ) ) {
 				Xpo::set_transient_without_cache( 'ultp_get_pro_notice_' . $notice_key, 'off', $interval );
@@ -155,13 +201,37 @@ class Notice {
 	}
 
 	/**
+	 * Whether PostX promotions may show on the current screen.
+	 *
+	 * Only to users who manage the site, and only on the Dashboard, the Plugins page and PostX's own
+	 * screens (its settings pages and post types). Everywhere else wp-admin is left alone.
+	 *
+	 * @return bool
+	 */
+	public function is_notice_screen() {
+		if ( ! current_user_can( 'manage_options' ) || ! function_exists( 'get_current_screen' ) ) {
+			return false;
+		}
+		$screen = get_current_screen();
+		if ( ! $screen ) {
+			return false;
+		}
+		if ( in_array( $screen->id, array( 'dashboard', 'plugins' ), true ) ) {
+			return true;
+		}
+		return false !== strpos( (string) $screen->id, 'ultp' ) || 0 === strpos( (string) $screen->post_type, 'ultp' );
+	}
+
+	/**
 	 * Admin Notices Callback
 	 *
 	 * @return void
 	 */
 	public function admin_notices_callback() {
+		if ( ! $this->is_notice_screen() ) {
+			return;
+		}
 		$this->ultp_dashboard_notice_callback();
-		$this->ultp_dashboard_durbin_notice_callback();
 	}
 
 	/**
@@ -170,807 +240,180 @@ class Notice {
 	 * @return void
 	 */
 	public function ultp_dashboard_notice_callback() {
-		$this->ultp_dashboard_banner_notice();
-		$this->ultp_dashboard_content_notice();
+		if ( $this->is_available_for_notice() ) {
+			$this->ultp_dashboard_banner_notice();
+			$this->ultp_dashboard_content_notice();
+			$this->ultp_dashboard_image_banner_notice();
+
+		}
 	}
 
 	/**
 	 * Dashboard Banner Notice
 	 *
-	 * @return void
+	 * @param bool $return_bool True to only report whether a banner would show.
+	 * @return bool|void
 	 */
-	public function ultp_dashboard_banner_notice() {
-		$ultp_db_nonce  = wp_create_nonce( 'ultp-nonce' );
-		$banner_notices = array(
-			// FLash sale
-			array(
-				'key'                => 'ultp_banner_flash_sale_2026_1',
-				'start'              => '2026-05-18 00:00 Asia/Dhaka',
-				'end'                => '2026-05-21 23:59 Asia/Dhaka', // format YY-MM-DD always set time 23:59 and zone Asia/Dhaka.
-
-				'brand_color'        => '#0322ff',
-
-				'left_image'         => ULTP_URL . 'assets/img/dashboard_banner/flash_sale/offer.png',
-				'right_image'        => ULTP_URL . 'assets/img/dashboard_banner/flash_sale/btn.png',
-				'bg_image'           => ULTP_URL . 'assets/img/dashboard_banner/flash_sale/bg.png',
-				'text'               => 'Deal ending soon',
-				'countdown_duration' => 259200, // Duration in seconds.
-				// 'countdown_color'    => '#0322ff', 
-				'countdown_color'    => '#3CF357',
-				'url'                => Xpo::generate_utm_link(
-					array(
-						'utmKey' => 'flash_sale_content',
-					)
-				), 
-
-				'visibility'         => ! Xpo::is_lc_active(),
-			),
-			// surprise sale
-			array(
-				'key'                => 'ultp_banner_surprise_sale_2026_1',
-				'start'              => '2026-05-29 00:00 Asia/Dhaka',
-				'end'                => '2026-06-01 23:59 Asia/Dhaka', // format YY-MM-DD always set time 23:59 and zone Asia/Dhaka.
-
-				'brand_color'        => '#0322ff',
-
-				'left_image'         => ULTP_URL . 'assets/img/dashboard_banner/surprise_sale/offer.png',
-				'right_image'        => ULTP_URL . 'assets/img/dashboard_banner/surprise_sale/btn.png',
-				'bg_image'           => ULTP_URL . 'assets/img/dashboard_banner/surprise_sale/bg.png',
-				'text'               => 'Limited Time Offer',
-				'countdown_duration' => 259200, // Duration in seconds.
-				// 'countdown_color'    => '#0322ff',
-				'countdown_color'    => '#3CF357',
-				'url'                => Xpo::generate_utm_link(
-					array(
-						'utmKey' => 'surprise_sale_content',
-					)
-				),
-
-				'visibility'         => ! Xpo::is_lc_active(),
-			),
-			// massive sale
-			array(
-				'key'                => 'ultp_banner_massive_sale_2026_1',
-				'start'              => '2026-06-17 00:00 Asia/Dhaka',
-				'end'                => '2026-06-20 23:59 Asia/Dhaka', // format YY-MM-DD always set time 23:59 and zone Asia/Dhaka.
-
-				'brand_color'        => '#0322ff',
-
-				'left_image'         => ULTP_URL . 'assets/img/dashboard_banner/massive_sale/offer.png',
-				'right_image'        => ULTP_URL . 'assets/img/dashboard_banner/massive_sale/btn.png',
-				'bg_image'           => ULTP_URL . 'assets/img/dashboard_banner/massive_sale/bg.png',
-				'text'               => 'Deal ending soon',
-				'countdown_duration' => 259200, // Duration in seconds.
-				// 'countdown_color'    => '#0322ff',
-				'countdown_color'    => '#3CF357',
-				'url'                => Xpo::generate_utm_link(
-					array(
-						'utmKey' => 'massive_sale_content',
-					)
-				),
-
-				'visibility'         => ! Xpo::is_lc_active(),
-			),
-			// Final hours sale
-			array(
-				'key'                => 'ultp_banner_final_hours_sale_2026_1',
-				'start'              => '2026-06-28 00:00 Asia/Dhaka',
-				'end'                => '2026-06-30 23:59 Asia/Dhaka', // format YY-MM-DD always set time 23:59 and zone Asia/Dhaka.
-
-				'brand_color'        => '#0322ff',
-
-				'left_image'         => ULTP_URL . 'assets/img/dashboard_banner/final_hours_sale/offer.png',
-				'right_image'        => ULTP_URL . 'assets/img/dashboard_banner/final_hours_sale/btn.png',
-				'bg_image'           => ULTP_URL . 'assets/img/dashboard_banner/final_hours_sale/bg.png',
-				'text'               => 'Hurry Before It Ends!',
-				'countdown_duration' => 259200, // Duration in seconds.
-				// 'countdown_color'    => '#0322ff',
-				'countdown_color'    => '#3CF357',
-				'url'                => Xpo::generate_utm_link(
-					array(
-						'utmKey' => 'final_hours_content',
-					)
-				),
-				'visibility'         => ! Xpo::is_lc_active(),
-			),
-		);
-		foreach ( $banner_notices as $notice ) {
-			$notice_key = isset( $notice['key'] ) ? $notice['key'] : $this->notice_version;
-
-			if ( isset( $_GET['ultp_notice'] ) && $notice_key === sanitize_text_field(wp_unslash($_GET['ultp_notice'])) ) { // phpcs:ignore
-				continue;
-			}
-
-			$current_time = gmdate( 'U' );
-			$notice_start = gmdate( 'U', strtotime( $notice['start'] ) );
-			$notice_end   = gmdate( 'U', strtotime( $notice['end'] ) );
-			if ( $current_time >= $notice_start && $current_time <= $notice_end && $notice['visibility'] ) {
-
-				$notice_transient = Xpo::get_transient_without_cache( 'ultp_get_pro_notice_' . $notice_key );
-
-				if ( 'off' === $notice_transient ) {
-					continue;
-				}
-
-				if ( ! $this->notice_js_css_applied ) {
-					$this->ultp_banner_notice_js();
-					$this->notice_js_css_applied = true;
-				}
-				$query_args = array(
-					'ultp_notice' => $notice_key,
-					'wpnonce'     => $ultp_db_nonce,
-				);
-				if ( isset( $notice['repeat_interval'] ) && $notice['repeat_interval'] ) {
-					$query_args['ultp_interval'] = $notice['repeat_interval'];
-				}
-				?>
-				<style>
-					@media only screen and (max-width: 1200px) {
-						.ultp-notice-wrapper.notice .ultp-banner-logo-img {
-							max-width: 230px;
-						}
-						.ultp-banner-grab-btn-img {
-							max-width: 130px;
-						}
-						.ultp-notice-countdown {
-							font-size: 18px;
-						}
-						.ultp-notice-banner-title {
-							font-size: 20px;
-						}
-					}
-				</style>
-				<div 
-					class="ultp-notice-wrapper notice" 
-					style="
-						height:90px;
-						border-radius: 7px 0px 0px 7px;
-						padding:0;
-						position:relative;
-						box-sizing: border-box;
-						border-left: 3px solid <?php echo esc_attr( $notice['brand_color'] ); ?>;
-						background-image: url('<?php echo esc_attr( $notice['bg_image'] ); ?>');
-				">
-					<a 
-						class="wc-dismiss-notice dashicons dashicons-no-alt" 
-						style="
-							position: absolute;
-							top: 1px;
-							right: 1px;
-							border-radius: 50%;
-							background-color: black;
-							color: white;
-							font-size: 14px;
-							display: flex;
-							align-items: center;
-							justify-content: center;
-						"
-						aria-label="<?php esc_html_e( 'Close Banner', 'ultimate-post' ); ?>"
-						href="<?php echo esc_url( add_query_arg( $query_args ) ); ?>">
-					</a>
-
-					<a style="width:100%;text-decoration: none;" target="_blank" href="<?php echo esc_url( $notice['url'] ); ?>">
-						<div style="
-							display: flex;
-							justify-content: space-between;
-							align-items: center;
-							max-width: 1358px;
-							margin: 0px auto;
-							padding: 10px 15px;
-							height: 90px;
-							box-sizing: border-box;
-
-						">
-							<img class="ultp-banner-logo-img" style="" loading="lazy" src="<?php echo esc_url( $notice['left_image'] ); ?>" />
-							<div style="
-								display: flex;
-								flex-direction: column;
-								gap: 4px;
-								align-items: center;
-								justify-content: center;
-								font-weight: 700;
-								font-size: 28px;
-								color: #000;
-								line-height: 32px;
-							">
-								<span class="ultp-notice-banner-title evgn-titile-text-white" style="color: #fff;">
-									<?php echo esc_html( $notice['text'] ); ?>
-								</span>	
-								<div 
-									class="ultp-notice-countdown" 
-									style="
-										color: <?php echo esc_attr( $notice['countdown_color'] ); ?>;
-									"
-									data-notice-key="<?php echo esc_attr( $notice_key . '-countdown' ); ?>" 
-									data-duration="<?php echo esc_attr( $notice['countdown_duration'] ); ?>">
-									00:00:00:00
-								</div>
-							</div>
-							<img class="ultp-banner-grab-btn-img" style="" loading="lazy" src="<?php echo esc_url( $notice['right_image'] ); ?>" />
-						</div>
-					</a>
-				</div>
-				<?php
-			}
-		}
+	public function ultp_dashboard_banner_notice( $return_bool = false ) {
+		return $this->render_campaigns( Banner_Notice::class, $return_bool );
 	}
 
 	/**
-	 * Banner JS
+	 * Queue the stylesheets and scripts for the notices that will show on this page.
+	 *
+	 * Runs on admin_enqueue_scripts, before admin_notices, so the styles load in <head>.
 	 *
 	 * @return void
 	 */
-	public function ultp_banner_notice_js() {
-		?>
-		<script type="text/javascript">
-			jQuery(function($) {
-				'use strict';
-
-				const storagePrefix = 'ultp_notice_countdown_';
-
-				const formatCountdown = function(seconds) {
-					const days = Math.floor(seconds / 86400);
-					const hours = Math.floor((seconds % 86400) / 3600);
-					const minutes = Math.floor((seconds % 3600) / 60);
-					const secs = seconds % 60;
-
-					return String(days).padStart(2, '0') + ':' + String(hours).padStart(2, '0') + ':' + String(minutes).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
-				};
-
-				const parseDurationToSeconds = function(duration) {
-					if (typeof duration === 'number' && Number.isFinite(duration) && duration > 0) {
-						return Math.floor(duration);
-					}
-
-					const durationString = String(duration || '').trim();
-					if (/^\d+$/.test(durationString)) {
-						return parseInt(durationString, 10);
-					}
-
-					return 0;
-				};
-
-				const nowInSeconds = function() {
-					return Math.floor(Date.now() / 1000);
-				};
-
-				$('.ultp-notice-countdown').each(function() {
-					const countdownElement = $(this);
-					const noticeKey = String(countdownElement.data('noticeKey') || '');
-					const duration = parseDurationToSeconds(countdownElement.data('duration'));
-
-					if (!noticeKey || duration <= 0) {
-						return;
-					}
-
-					const storageKey = storagePrefix + noticeKey;
-					let endAt = 0;
-
-					try {
-						const storedDataRaw = window.localStorage.getItem(storageKey);
-						if (storedDataRaw) {
-							const storedData = JSON.parse(storedDataRaw);
-							if (storedData && parseInt(storedData.duration, 10) === duration) {
-								endAt = parseInt(storedData.endAt, 10) || 0;
-							}
-						}
-					} catch (error) {
-						endAt = 0;
-					}
-
-					const saveTimerState = function(nextEndAt) {
-						try {
-							window.localStorage.setItem(
-								storageKey,
-								JSON.stringify({
-									endAt: nextEndAt,
-									duration: duration,
-								})
-							);
-						} catch (error) {
-							// No-op.
-						}
-					};
-
-					const resetTimer = function(currentTime) {
-						endAt = currentTime + duration;
-						saveTimerState(endAt);
-					};
-
-					const tick = function() {
-						const currentTime = nowInSeconds();
-
-						if (endAt <= currentTime) {
-							resetTimer(currentTime);
-						}
-
-						const remaining = Math.max(endAt - currentTime, 0);
-						countdownElement.text(formatCountdown(remaining));
-					};
-
-					if (endAt <= nowInSeconds()) {
-						resetTimer(nowInSeconds());
-					}
-
-					tick();
-					window.setInterval(tick, 1000);
-				});
-			});
-		</script>
-		<?php
-	}
-
-
-	/**
-	 * The Durbin Html
-	 *
-	 * @return void
-	 */
-	public function ultp_dashboard_durbin_notice_callback() {
-		$durbin_key = 'ultp_durbin_dc1';
-
-		if (
-			isset( $_GET['ultp_durbin_key'] ) || // phpcs:ignore
-			'off' === Xpo::get_transient_without_cache( 'ultp_durbin_notice_' . $durbin_key )
-		) {
+	public function enqueue_assets() {
+		if ( ! $this->is_notice_screen() ) {
 			return;
 		}
-
-		if ( ! $this->notice_js_css_applied ) {
-			$this->notice_js_css_applied = true;
+		if ( $this->is_available_for_notice() ) {
+			foreach ( $this->get_active_campaigns() as $campaign ) {
+				$campaign->enqueue_assets();
+			}
 		}
-
-		$ultp_db_nonce = wp_create_nonce( 'ultp-nonce' );
-
-		?>
-		<style>
-				.ultp-consent-box {
-					width: 656px;
-					padding: 16px !important;
-					border: 1px solid #070707;
-					border-left-width: 4px;
-					border-radius: 4px;
-					background-color: #fff;
-					position: relative;
-					width: 100%;
-					box-sizing: border-box;
-				}
-				.ultp-consent-content {
-					display: flex;
-					justify-content: flex-start;
-					align-items: flex-end;
-					gap: 26px;
-				}
-
-				.ultp-consent-text-first {
-					font-size: 14px;
-					font-weight: 600;
-					color: #070707;
-				}
-				.ultp-consent-text-last {
-					margin: 4px 0 0;
-					font-size: 14px;
-					color: #070707;
-				}
-
-				.ultp-consent-accept {
-					background-color: #070707;
-					color: #fff;
-					border: none;
-					padding: 6px 10px;
-					border-radius: 4px;
-					cursor: pointer;
-					font-size: 12px;
-					font-weight: 600;
-					text-decoration: none;
-				}
-				.ultp-consent-accept:hover {
-					background-color:rgb(38, 38, 38);
-					color: #fff;
-				}
-			</style>
-			<div class="ultp-consent-box ultp-notice-wrapper notice data_collection_notice">
-			<div class="ultp-consent-content">
-			<div class="ultp-consent-text">
-			<div class="ultp-consent-text-first"><?php esc_html_e( 'Want to help make PostX even more awesome?', 'ultimate-post' ); ?></div>
-			<div class="ultp-consent-text-last">
-					<?php esc_html_e( 'Allow us to collect diagnostic data and usage information. see ', 'ultimate-post' ); ?>
-			<a href="https://www.wpxpo.com/data-collection-policy/" target="_blank" ><?php esc_html_e( 'what we collect.', 'ultimate-post' ); ?></a>
-			</div>
-			</div>
-			<a
-					class="ultp-consent-accept"
-					href=
-					<?php
-									echo esc_url(
-										add_query_arg(
-											array(
-												'ultp_durbin_key' => $durbin_key,
-												'ultp_get_durbin' => 'get',
-												'wpnonce' => $ultp_db_nonce,
-											)
-										)
-									);
-					?>
-									class="ultp-notice-close"
-			><?php esc_html_e( 'Accept & Close', 'ultimate-post' ); ?></a>
-			</div>
-			<a href=
-				<?php
-							echo esc_url(
-								add_query_arg(
-									array(
-										'ultp_durbin_key' => $durbin_key,
-										'wpnonce'         => $ultp_db_nonce,
-									)
-								)
-							);
-				?>
-				class="ultp-notice-close"
-				style="
-					position: absolute;
-					right: 2px;
-					top: 5px;
-					text-decoration: unset;
-					color: #b6b6b6;
-					font-family: dashicons;
-					font-size: 16px;
-					font-style: normal;
-					font-weight: 400;
-					line-height: 20px;
-				"
-			>
-				<span 
-				style="font-size: 14px;"
-				class="ultp-notice-close-icon dashicons dashicons-dismiss"> </span></a>
-			</div>
-		<?php
 	}
+
 	/**
 	 * Dashboard Content Notice
 	 *
-	 * @return void
+	 * @param bool $return_bool True to only report whether a content notice would show.
+	 * @return bool|void
 	 */
-	public function ultp_dashboard_content_notice() {
-		$content_notices = array(
-			// Flash sale 
-			array(
-				'key'                => 'ultp_dashboard_content_notice_flash_sale_brand_logos',
-				'start'              => '2026-05-07 00:00 Asia/Dhaka',
-				'end'                => '2026-05-12 23:59 Asia/Dhaka',
-				'url'                => Xpo::generate_utm_link(
-					array(
-						'utmKey' => 'flash_sale',
-					)
-				),
-				'visibility'         => ! Xpo::is_lc_active(),
-				'content_heading'    => __( 'Flash Sale:', 'ultimate-post' ),
-				'content_subheading' => __( 'Enjoy %s on PostX Pro.', 'ultimate-post' ),
-				'discount_content'   => ' up to 45% Off',
-				'brand_color'        => '#0322ff',
-				'icon'               => ULTP_URL . 'assets/img/dashboard_banner/brand_logo_round.svg',
-				'button_text'        => __( 'Claim Your Discount!', 'ultimate-post' ),
-				'is_discount_logo'   => true,
-				'border_color'       => '#0322ff',
-			),
-			array(
-				'key'                => 'ultp_dashboard_content_notice_flash_sale_discount_logo',
-				'start'              => '2026-05-13 00:00 Asia/Dhaka',
-				'end'                => '2026-05-17 23:59 Asia/Dhaka',
-				'url'                => Xpo::generate_utm_link(
-					array(
-						'utmKey' => 'flash_sale',
-					)
-				),
-				'visibility'         => ! Xpo::is_lc_active(),
-				'content_heading'    => __( 'Flash Sale:', 'ultimate-post' ),
-				'content_subheading' => __( 'Enjoy %s on PostX Pro.', 'ultimate-post' ),
-				'discount_content'   => ' up to 45% Off',
-				'brand_color'        => '#0322ff',
-				'icon'               => ULTP_URL . 'assets/img/dashboard_banner/flash_sale_45_discount_logo.png',
-				'button_text'        => __( 'Upgrade Now!', 'ultimate-post' ),
-				'is_discount_logo'   => true,
-				'border_color'       => '#0322ff',
-			),
+	public function ultp_dashboard_content_notice( $return_bool = false ) {
+		return $this->render_campaigns( Content_Notice::class, $return_bool );
+	}
 
-			// Surprise Sale
-			array(
-				'key'                => 'ultp_dashboard_content_notice_surprise_sale_brand_logo',
-				'start'              => '2026-05-22 00:00 Asia/Dhaka',
-				'end'                => '2026-05-25 23:59 Asia/Dhaka',
-				'url'                => Xpo::generate_utm_link(
-					array(
-						'utmKey' => 'surprise_sale',
-					)
-				),
-				'visibility'         => ! Xpo::is_lc_active(),
-				'content_heading'    => __( 'Surprise Sale:', 'ultimate-post' ),
-				'content_subheading' => __( 'Enjoy %s on PostX Pro.', 'ultimate-post' ),
-				'discount_content'   => ' up to 50% Off',
-				'brand_color'        => '#0322ff',
-				'icon'               => ULTP_URL . 'assets/img/dashboard_banner/brand_logo_round.svg',
-				'button_text'        => __( 'Claim Your Discount!', 'ultimate-post' ),
-				'is_discount_logo'   => true,
-				'border_color'       => '#0322ff',
-			),
-			array(
-				'key'                => 'ultp_dashboard_content_notice_surprise_sale_discount_logo',
-				'start'              => '2026-05-26 00:00 Asia/Dhaka',
-				'end'                => '2026-05-28 23:59 Asia/Dhaka',
-				'url'                => Xpo::generate_utm_link(
-					array(
-						'utmKey' => 'surprise_sale',
-					)
-				),
-				'visibility'         => ! Xpo::is_lc_active(),
-				'content_heading'    => __( 'Surprise Sale:', 'ultimate-post' ),
-				'content_subheading' => __( 'Enjoy %s on PostX Pro.', 'ultimate-post' ),
-				'discount_content'   => ' up to 50% Off',
-				'brand_color'        => '#0322ff',
-				'icon'               => ULTP_URL . 'assets/img/dashboard_banner/flash_sale_50_discount_logo.png',
-				'button_text'        => __( 'Upgrade Now!', 'ultimate-post' ),
-				'is_discount_logo'   => true,
-				'border_color'       => '#0322ff',
-			),
+	/**
+	 * Handle Plugin Notice for all plugins
+	 *
+	 * @param array $active_lists Lists of all active plugin notice.
+	 * @return array
+	 */
+	public function handle_xpo_active_notice_lists( $active_lists ) {
+		if ( $this->is_notice_screen() && ! empty( $this->get_active_campaigns() ) ) {
+			$active_lists[ $this->plugin_notice_priority_key ] = $this->plugin_notice_priority;
+		}
+		return $active_lists;
+	}
 
-			// Massive Sale
-			array(
-				'key'                => 'ultp_dashboard_content_notice_massive_sale_brand_logo',
-				'start'              => '2026-06-02 00:00 Asia/Dhaka',
-				'end'                => '2026-06-10 23:59 Asia/Dhaka',
-				'url'                => Xpo::generate_utm_link(
-					array(
-						'utmKey' => 'massive_sale',
-					)
-				),
-				'visibility'         => ! Xpo::is_lc_active(),
-				'content_heading'    => __( 'Massive Sale:', 'ultimate-post' ),
-				'content_subheading' => __( 'Enjoy %s on PostX Pro.', 'ultimate-post' ),
-				'discount_content'   => ' up to 50% Off',
-				'brand_color'        => '#0322ff',
-				'icon'               => ULTP_URL . 'assets/img/dashboard_banner/brand_logo_round.svg',
-				'button_text'        => __( 'Claim Your Discount!', 'ultimate-post' ),
-				'is_discount_logo'   => true,
-				'border_color'       => '#0322ff',
-			),
-			array(
-				'key'                => 'ultp_dashboard_content_notice_massive_sale_discount_logo',
-				'start'              => '2026-06-11 00:00 Asia/Dhaka',
-				'end'                => '2026-06-16 23:59 Asia/Dhaka',
-				'url'                => Xpo::generate_utm_link(
-					array(
-						'utmKey' => 'massive_sale',
-					)
-				),
-				'visibility'         => ! Xpo::is_lc_active(),
-				'content_heading'    => __( 'Massive Sale:', 'ultimate-post' ),
-				'content_subheading' => __( 'Enjoy %s on PostX Pro.', 'ultimate-post' ),
-				'discount_content'   => ' up to 50% Off',
-				'brand_color'        => '#0322ff',
-				'icon'               => ULTP_URL . 'assets/img/dashboard_banner/flash_sale_50_discount_logo.png',
-				'button_text'        => __( 'Upgrade Now!', 'ultimate-post' ),
-				'is_discount_logo'   => true,
-				'border_color'       => '#0322ff',
-			),
+	/**
+	 * Handle Plugin Notice for all plugins
+	 *
+	 * @return bool
+	 */
+	public function is_available_for_notice() {
+		$active_notices = apply_filters( 'xpo_active_notice_lists', array() ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Shared across WPXPO plugins to pick one notice per screen; renaming breaks that.
+		if ( empty( $active_notices ) ) {
+			return true;
+		}
+		asort( $active_notices );
+		return array_key_first( $active_notices ) === $this->plugin_notice_priority_key;
+	}
 
-			// Final Hours Sale 
-			array(
-				'key'                => 'ultp_dashboard_content_notice_final_hours_sale_brand_logo',
-				'start'              => '2026-06-21 00:00 Asia/Dhaka',
-				'end'                => '2026-06-24 23:59 Asia/Dhaka',
-				'url'                => Xpo::generate_utm_link(
-					array(
-						'utmKey' => 'final_hour',
-					)
-				),
-				'visibility'         => ! Xpo::is_lc_active(),
-				'content_heading'    => __( 'Final Hours Sale:', 'ultimate-post' ),
-				'content_subheading' => __( 'Enjoy %s on PostX Pro.', 'ultimate-post' ),
-				'discount_content'   => ' up to 50% Off',
-				'brand_color'        => '#0322ff',
-				'icon'               => ULTP_URL . 'assets/img/dashboard_banner/brand_logo_round.svg',
-				'button_text'        => __( 'Claim Your Discount!', 'ultimate-post' ),
-				'is_discount_logo'   => true,
-				'border_color'       => '#0322ff',
-			),
-			array(
-				'key'                => 'ultp_dashboard_content_notice_final_hours_sale_discount_logo',
-				'start'              => '2026-06-25 00:00 Asia/Dhaka',
-				'end'                => '2026-06-27 23:59 Asia/Dhaka',
-				'url'                => Xpo::generate_utm_link(
-					array(
-						'utmKey' => 'final_hour',
-					)
-				),
-				'visibility'         => ! Xpo::is_lc_active(),
-				'content_heading'    => __( 'Final Hours Sale:', 'ultimate-post' ),
-				'content_subheading' => __( 'Enjoy %s on PostX Pro.', 'ultimate-post' ),
-				'discount_content'   => ' up to 50% Off',
-				'brand_color'        => '#0322ff',
-				'icon'               => ULTP_URL . 'assets/img/dashboard_banner/flash_sale_50_discount_logo.png',
-				'button_text'        => __( 'Upgrade Now!', 'ultimate-post' ),
-				'is_discount_logo'   => true,
-				'border_color'       => '#0322ff',
-			),
+	/**
+	 * Dashboard Image Banner Notice
+	 *
+	 * @param bool $return_bool True to only report whether an image banner would show.
+	 * @return bool|void
+	 */
+	public function ultp_dashboard_image_banner_notice( $return_bool = false ) {
+		return $this->render_campaigns( Image_Notice::class, $return_bool );
+	}
 
-		);
+	/**
+	 * Campaigns that should show on this request, in display order.
+	 *
+	 * Worked out once per request: the xpo_active_notice_lists filter and the render pass both need it,
+	 * and each campaign's dismissal check is an uncached database read.
+	 *
+	 * @param string $type Optional class name to keep only one kind of campaign.
+	 * @return Abstract_Campaign_Notice[]
+	 */
+	private function get_active_campaigns( $type = '' ) {
+		if ( null === $this->active_campaigns ) {
+			$this->active_campaigns = array();
 
-		$ultp_db_nonce = wp_create_nonce( 'ultp-nonce' );
+			// The registry is the file edited for every sale. Load it here, not at the top, so a
+			// mistake in it (even a syntax error) hides the campaigns instead of breaking wp-admin.
+			try {
+				$campaigns = Campaigns::all();
+			} catch ( \Throwable $e ) {
+				self::log_error( $e );
+				$campaigns = array();
+			}
 
-		foreach ( $content_notices as $key => $notice ) {
-			$notice_key = isset( $notice['key'] ) ? $notice['key'] : $this->notice_version;
-			if ( isset( $_GET['ultp_notice'] ) && $notice_key === $_GET['ultp_notice'] ) {
-				continue;
-			} else {
-				$border_color = $notice['border_color'];
-
-				$current_time = gmdate( 'U' );
-				$notice_start = gmdate( 'U', strtotime( $notice['start'] ) );
-				$notice_end   = gmdate( 'U', strtotime( $notice['end'] ) );
-				if ( $current_time >= $notice_start && $current_time <= $notice_end && $notice['visibility'] ) {
-					$notice_transient = Xpo::get_transient_without_cache( 'ultp_get_pro_notice_' . $notice_key );
-
-					if ( 'off' !== $notice_transient ) {
-
-						$query_args = array(
-							'ultp_notice' => $notice_key,
-							'wpnonce'     => $ultp_db_nonce,
-						);
-						if ( isset( $notice['repeat_interval'] ) && $notice['repeat_interval'] ) {
-							$query_args['ultp_interval'] = $notice['repeat_interval'];
-						}
-
-						$url = isset( $notice['url'] ) ? $notice['url'] : Xpo::generate_utm_link(
-							array(
-								'utmKey' => 'content_notice',
-							)
-						);
-
-						?>
-
-						<style id="ultp-notice-css" type="text/css">
-							.ultp-content-notice-wrapper {
-								border: 1px solid #c3c4c7;
-								border-left: 3px solid #037fff;
-								margin: 15px 0 !important;
-								display: flex;
-								align-items: center;
-								background-color: #eef0f4;
-								width: 100%;
-								padding: 10px 0;
-								position: relative;
-								box-sizing: border-box;
-							}
-
-							.ultp-content-notice-wrapper.notice {
-								margin: 10px 0;
-								width: calc(100% - 20px);
-							}
-
-							.wrap .ultp-content-notice-wrapper.notice {
-								width: 100%;
-							}
-
-							.ultp-content-notice-icon {
-								margin-left: 15px;
-							}
-
-							.ultp-content-notice-discout-icon {
-								margin-left: 10px;
-							}
-
-							.ultp-content-notice-icon img {
-								max-width: 42px;
-								height: 70px;
-							}
-
-							.ultp-content-notice-discout-icon img {
-								height: 70px;
-								width: 70px;
-								object-fit: contain;
-							}
-
-							.ultp-notice-content-wrapper {
-								display: flex;
-								flex-direction: column;
-								gap: 8px;
-								font-size: 14px;
-								line-height: 20px;
-								margin-left: 15px;
-							}
-
-							.ultp-content-notice-buttons {
-								display: flex;
-								align-items: center;
-								gap: 15px;
-							}
-
-							.ultp-content-notice-btn {
-								font-weight: 600;
-								text-transform: uppercase !important;
-								padding: 2px 10px !important;
-								background-color: #0322ff;
-								border: none !important;
-							}
-
-							.ultp-content-discount_btn {
-								background-color: #ffffff;
-								text-decoration: none;
-								border: 1px solid #0322ff;
-								padding: 5px 10px;
-								border-radius: 5px;
-								font-weight: 500;
-								text-transform: uppercase;
-								color: #0322ff !important;
-							}
-
-							.ultp-content-notice-close {
-								position: absolute;
-								right: 2px;
-								top: 5px;
-								text-decoration: none;
-								color: #b6b6b6;
-								font-family: dashicons;
-								font-size: 16px;
-								line-height: 20px;
-							}
-
-							.ultp-content-notice-close-icon {
-								font-size: 14px;
-							}
-						</style>
-					<div class="ultp-content-notice-wrapper notice data_collection_notice" 
-					style="border-left: 3px solid <?php echo esc_attr( $border_color ); ?>;"
-					> 
-						<?php
-						if ( $notice['is_discount_logo'] ) {
-							?>
-								<div class="ultp-content-notice-discout-icon"> <img src="<?php echo esc_url( $notice['icon'] ); ?>"/>  </div>
-							<?php
-						} else {
-							?>
-								<div class="ultp-content-notice-icon"> <img src="<?php echo esc_url( $notice['icon'] ); ?>"/>  </div>
-							<?php
-						}
-						?>
-						
-						<div class="ultp-notice-content-wrapper">
-							<div class="">
-								<strong><?php printf( esc_html( $notice['content_heading'] ) ); ?> </strong>
-						<?php
-						printf(
-							wp_kses_post( $notice['content_subheading'] ),
-							'<strong>' . esc_html( $notice['discount_content'] ) . '</strong>'
-						);
-						?>
-							</div>
-							<div class="ultp-content-notice-buttons">
-							<?php if ( isset( $notice['is_discount_logo'] ) && $notice['is_discount_logo'] ) : ?>
-									<a class="ultp-content-discount_btn" href="<?php echo esc_url( $url ); ?>" target="_blank">
-										<?php echo esc_html( $notice['button_text'] ); ?>
-									</a>
-								<?php else : ?>
-									<a class="ultp-content-notice-btn button button-primary" href="<?php echo esc_url( $url ); ?>" target="_blank" style="background-color: <?php echo ! empty( $notice['background_color'] ) ? esc_attr( $notice['background_color'] ) : '#86a62c'; ?>;">
-									<?php echo esc_html( $notice['button_text'] ); ?>
-										
-									</a>
-								<?php endif; ?>
-							</div>
-						</div>
-						<a href=
-							<?php
-							echo esc_url(
-								add_query_arg(
-									$query_args
-								)
-							);
-							?>
-						class="ultp-content-notice-close"><span class="ultp-content-notice-close-icon dashicons dashicons-dismiss"> </span></a>
-					</div>
-								<?php
+			foreach ( $campaigns as $campaign ) {
+				try {
+					if ( $campaign instanceof Abstract_Campaign_Notice && $campaign->should_display() ) {
+						$this->active_campaigns[] = $campaign;
 					}
+				} catch ( \Throwable $e ) {
+					self::log_error( $e );
 				}
 			}
+		}
+
+		if ( '' === $type ) {
+			return $this->active_campaigns;
+		}
+		return array_values(
+			array_filter(
+				$this->active_campaigns,
+				function ( $campaign ) use ( $type ) {
+					return $campaign instanceof $type;
+				}
+			)
+		);
+	}
+
+	/**
+	 * Print every live campaign of one kind, or report whether there is one.
+	 *
+	 * @param string $type        Campaign class name.
+	 * @param bool   $return_bool True to only report whether one would show.
+	 * @return bool|void
+	 */
+	private function render_campaigns( $type, $return_bool ) {
+		$campaigns = $this->get_active_campaigns( $type );
+
+		if ( $return_bool ) { // Early return for Other plugin notice.
+			return ! empty( $campaigns );
+		}
+
+		foreach ( $campaigns as $campaign ) {
+			$this->render_safely( $campaign );
+		}
+	}
+
+	/**
+	 * Print one notice. It's buffered, so a notice that fails halfway leaves no broken markup behind.
+	 *
+	 * @param Notice_Type $notice Notice to print.
+	 * @return void
+	 */
+	private function render_safely( Notice_Type $notice ) {
+		ob_start();
+		try {
+			$notice->render();
+			ob_end_flush();
+		} catch ( \Throwable $e ) {
+			ob_end_clean();
+			self::log_error( $e );
+		}
+	}
+
+	/**
+	 * Record a notice failure when debugging. Notices are never worth breaking wp-admin for.
+	 *
+	 * @param \Throwable $e What went wrong.
+	 * @return void
+	 */
+	private static function log_error( \Throwable $e ) {
+		if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+			error_log( 'PostX notice: ' . $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine() ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Debug-only.
 		}
 	}
 }

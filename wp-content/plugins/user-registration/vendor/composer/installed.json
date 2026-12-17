@@ -148,17 +148,17 @@
         },
         {
             "name": "stripe/stripe-php",
-            "version": "v15.10.0",
-            "version_normalized": "15.10.0.0",
+            "version": "v19.4.1",
+            "version_normalized": "19.4.1.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/stripe/stripe-php.git",
-                "reference": "3df1a19a33477af9ead8984dbd84e8f637c36199"
+                "reference": "095384404587d07de2ad1154c389c4051c5ed92f"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/stripe/stripe-php/zipball/3df1a19a33477af9ead8984dbd84e8f637c36199",
-                "reference": "3df1a19a33477af9ead8984dbd84e8f637c36199",
+                "url": "https://api.github.com/repos/stripe/stripe-php/zipball/095384404587d07de2ad1154c389c4051c5ed92f",
+                "reference": "095384404587d07de2ad1154c389c4051c5ed92f",
                 "shasum": ""
             },
             "require": {
@@ -168,11 +168,11 @@
                 "php": ">=5.6.0"
             },
             "require-dev": {
-                "friendsofphp/php-cs-fixer": "3.5.0",
+                "friendsofphp/php-cs-fixer": "3.94.0",
                 "phpstan/phpstan": "^1.2",
                 "phpunit/phpunit": "^5.7 || ^9.0"
             },
-            "time": "2024-09-18T18:38:30+00:00",
+            "time": "2026-03-06T22:53:13+00:00",
             "type": "library",
             "extra": {
                 "branch-alias": {
@@ -204,23 +204,23 @@
             ],
             "support": {
                 "issues": "https://github.com/stripe/stripe-php/issues",
-                "source": "https://github.com/stripe/stripe-php/tree/v15.10.0"
+                "source": "https://github.com/stripe/stripe-php/tree/v19.4.1"
             },
             "install-path": "../stripe/stripe-php"
         },
         {
             "name": "themegrill/themegrill-sdk",
-            "version": "1.0.1",
-            "version_normalized": "1.0.1.0",
+            "version": "1.0.7",
+            "version_normalized": "1.0.7.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/themegrill/themegrill-sdk.git",
-                "reference": "bdcd3b56256ce3126054d0dabb22fe8563b0becc"
+                "reference": "791b6a71bcaff370f3e48199ba81428bf3799b03"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/themegrill/themegrill-sdk/zipball/bdcd3b56256ce3126054d0dabb22fe8563b0becc",
-                "reference": "bdcd3b56256ce3126054d0dabb22fe8563b0becc",
+                "url": "https://api.github.com/repos/themegrill/themegrill-sdk/zipball/791b6a71bcaff370f3e48199ba81428bf3799b03",
+                "reference": "791b6a71bcaff370f3e48199ba81428bf3799b03",
                 "shasum": ""
             },
             "require": {
@@ -229,7 +229,7 @@
             "require-dev": {
                 "yoast/phpunit-polyfills": "^4.0"
             },
-            "time": "2025-11-12T11:45:29+00:00",
+            "time": "2026-12-09T07:48:19+00:00",
             "type": "library",
             "installation-source": "dist",
             "notification-url": "https://packagist.org/downloads/",
@@ -243,10 +243,10 @@
                     "homepage": "https://themegrill.com"
                 }
             ],
-            "description": "ThemeGrill SDK",
+            "description": "A lightweight SDK that provides common functionality and shared features for ThemeGrill themes and plugins.",
             "support": {
                 "issues": "https://github.com/themegrill/themegrill-sdk/issues",
-                "source": "https://github.com/themegrill/themegrill-sdk/tree/v1.0.1"
+                "source": "https://github.com/themegrill/themegrill-sdk/tree/v1.0.7"
             },
             "install-path": "../themegrill/themegrill-sdk"
         }

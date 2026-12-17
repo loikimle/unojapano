@@ -548,6 +548,9 @@
 						$(".ur_save_form_action_button")
 							.find(".ur-spinner")
 							.remove();
+						if (!response.responseJSON) {
+							return;
+						}
 						if (response.responseJSON.success === true) {
 							var success_message =
 								user_registration_form_builder_data.i18n_admin
@@ -2955,6 +2958,13 @@
 									);
 								}
 
+								if (
+									typeof window.ur_toggle_field_sync_membership_visibility ===
+									"function"
+								) {
+									window.ur_toggle_field_sync_membership_visibility();
+								}
+
 								$.each(ul_node.find("li"), function () {
 									var $this = $(this);
 
@@ -3719,7 +3729,9 @@
 										);
 									}
 								});
-								$("#ur-draggabled .draggable")
+								// Several lists share the ur-draggabled id, and an id selector would
+								// only match the first, leaving later lists uninitialised.
+								$("ul.ur-registered-list .draggable")
 									.draggable({
 										connectToSortable: ".ur-grid-list-item",
 										containment: ".ur-registered-from",
@@ -6750,7 +6762,7 @@
 			handle_add_image_captcha_group: function ($this, $wrapper) {
 				var this_index = parseInt($this.attr("data-last-group")),
 					next_index = this_index + 1;
-				(captcha_unique = $this
+				((captcha_unique = $this
 					.closest("ul")
 					.attr("data-unique-captcha")),
 					(cloning_element = $this
@@ -6758,7 +6770,7 @@
 						.find('li[data-group="' + this_index + '"]')
 						.clone(true, true)),
 					(cloning_element_icons =
-						cloning_element.find(".icon-wrap"));
+						cloning_element.find(".icon-wrap")));
 
 				cloning_element.attr("data-group", next_index);
 				cloning_element
@@ -6994,8 +7006,12 @@
 		 */
 		$(document).ready(function () {
 			var date_flatpickrs = {};
+			var date_prev_arrow =
+				"<svg version='1.1' xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' viewBox='0 0 17 17'><g></g><path d='M5.207 8.471l7.146 7.147-0.707 0.707-7.853-7.854 7.854-7.853 0.707 0.707-7.147 7.146z' /></svg>";
+			var date_next_arrow =
+				"<svg version='1.1' xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' viewBox='0 0 17 17'><g></g><path d='M13.207 8.472l-7.854 7.854-0.707-0.707 7.146-7.146-7.146-7.148 0.707-0.707 7.854 7.854z' /></svg>";
 
-			$(document.body).on("click", ".ur-flatpickr-field", function () {
+			$(document.body).on("click", "input.ur-flatpickr-field", function () {
 				var field_id = $(this).data("id");
 				var date_flatpickr = date_flatpickrs[field_id];
 
@@ -7035,6 +7051,9 @@
 					$(this).attr("data-default-date", formated_date);
 					date_flatpickr = $(this).flatpickr({
 						disableMobile: true,
+						// Static arrows: flatpickr would otherwise read these from data attributes and write them via innerHTML.
+						prevArrow: date_prev_arrow,
+						nextArrow: date_next_arrow,
 						onChange: function (
 							selectedDates,
 							dateString,

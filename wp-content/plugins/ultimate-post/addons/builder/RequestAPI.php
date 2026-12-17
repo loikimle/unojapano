@@ -9,8 +9,6 @@
 
 namespace ULTP;
 
-use ULTP\Includes\Durbin\Xpo;
-
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -40,7 +38,7 @@ class RequestAPI {
 					'permission_callback' => function () {
 						return current_user_can( 'manage_options' );
 					},
-					'args'                => array(),
+					'args'                => Request_Validation::args( 'get_single_premade_callback' ),
 				),
 			)
 		);
@@ -54,7 +52,7 @@ class RequestAPI {
 					'permission_callback' => function () {
 						return current_user_can( 'manage_options' );
 					},
-					'args'                => array(),
+					'args'                => Request_Validation::args( 'condition_settings_action' ),
 				),
 			)
 		);
@@ -68,7 +66,7 @@ class RequestAPI {
 					'permission_callback' => function () {
 						return current_user_can( 'manage_options' );
 					},
-					'args'                => array(),
+					'args'                => Request_Validation::args( 'condition_save_action' ),
 				),
 			)
 		);
@@ -82,7 +80,35 @@ class RequestAPI {
 					'permission_callback' => function () {
 						return current_user_can( 'manage_options' );
 					},
-					'args'                => array(),
+					'args'                => Request_Validation::args( 'data_builder_action' ),
+				),
+			)
+		);
+		register_rest_route(
+			'ultp/v2',
+			'/builder_export/',
+			array(
+				array(
+					'methods'             => 'POST',
+					'callback'            => array( $this, 'builder_export_action' ),
+					'permission_callback' => function () {
+						return current_user_can( 'manage_options' );
+					},
+					'args'                => Request_Validation::args( 'builder_export_action' ),
+				),
+			)
+		);
+		register_rest_route(
+			'ultp/v2',
+			'/builder_import/',
+			array(
+				array(
+					'methods'             => 'POST',
+					'callback'            => array( $this, 'builder_import_action' ),
+					'permission_callback' => function () {
+						return current_user_can( 'manage_options' );
+					},
+					'args'                => Request_Validation::args( 'builder_import_action' ),
 				),
 			)
 		);
@@ -96,6 +122,10 @@ class RequestAPI {
 	 * @return ARRAY | Information of Builder Post
 	 */
 	public function data_builder_action( $server ) {
+		$valid = Request_Validation::validate( $server->get_params(), 'data_builder_action' );
+		if ( is_wp_error( $valid ) ) {
+			return $valid;
+		}
 		$post  = $server->get_params();
 		$s_pid = isset( $post['pid'] ) ? ultimate_post()->ultp_rest_sanitize_params( $post['pid'] ) : '';
 
@@ -112,7 +142,7 @@ class RequestAPI {
 			while ( $post_results->have_posts() ) {
 				$post_results->the_post();
 				$id          = get_the_ID();
-				$meta_type   = get_post_meta( $id, '__ultp_builder_type', true );
+				$meta_type   = get_post_meta( $id, '_ultp_builder_type', true );
 				$post_list[] = array(
 					'id'     => $id,
 					'title'  => get_the_title(),
@@ -133,12 +163,107 @@ class RequestAPI {
 			'defaults' => $this->builder_data(),
 		);
 		if ( $s_pid ) {
-			$post_meta   = get_post_meta( $s_pid, '__ultp_builder_type', true );
+			$post_meta   = get_post_meta( $s_pid, '_ultp_builder_type', true );
 			$arg['type'] = $post_meta ? $post_meta : 'archive';
 		}
 		return $arg;
 	}
 
+
+	/**
+	 * Builder template meta carried by export and import, keyed by its name in the export file.
+	 *
+	 * @var array
+	 */
+	private $transfer_meta = array(
+		'container_width' => '_ultp_container_width',
+		'sidebar'         => '_ultp_builder_sidebar',
+		'widget_area'     => '_ultp_builder_widget_area',
+	);
+
+	/**
+	 * Export one Site Builder template as data for a JSON file.
+	 *
+	 * Conditions are left out: they point at this site's posts, terms and authors. CSS is left out
+	 * too; import regenerates it from the blocks.
+	 *
+	 * @param \WP_REST_Request $server Request.
+	 * @return array|\WP_Error Export data.
+	 */
+	public function builder_export_action( $server ) {
+		$valid = Request_Validation::validate( $server->get_params(), 'builder_export_action' );
+		if ( is_wp_error( $valid ) ) {
+			return $valid;
+		}
+		$id   = absint( $server->get_param( 'id' ) );
+		$post = get_post( $id );
+		if ( ! $post || 'ultp_builder' !== $post->post_type ) {
+			return new \WP_Error( 'ultp_template_not_found', __( 'Template not found.', 'ultimate-post' ), array( 'status' => 404 ) );
+		}
+		$type = get_post_meta( $id, '_ultp_builder_type', true );
+		$meta = array();
+		foreach ( $this->transfer_meta as $key => $meta_key ) {
+			$meta[ $key ] = (string) get_post_meta( $id, $meta_key, true );
+		}
+		return array(
+			'success' => true,
+			'data'    => array(
+				'kind'    => 'ultp_builder_template',
+				'version' => 1,
+				'plugin'  => ULTP_VER,
+				'title'   => $post->post_title,
+				'type'    => $type ? $type : 'archive',
+				'content' => $post->post_content,
+				'meta'    => $meta,
+			),
+		);
+	}
+
+	/**
+	 * Import a Site Builder template from an export file, as a draft without conditions.
+	 *
+	 * The content goes through wp_insert_post(), so it is filtered like any post content for a user
+	 * without unfiltered_html. Block CSS is regenerated from the imported blocks.
+	 *
+	 * @param \WP_REST_Request $server Request.
+	 * @return array|\WP_Error New template ID.
+	 */
+	public function builder_import_action( $server ) {
+		$valid = Request_Validation::validate( $server->get_params(), 'builder_import_action' );
+		if ( is_wp_error( $valid ) ) {
+			return $valid;
+		}
+		$params  = $server->get_params();
+		$post_id = wp_insert_post(
+			array(
+				'post_type'    => 'ultp_builder',
+				'post_status'  => 'draft',
+				'post_title'   => sanitize_text_field( $params['title'] ),
+				'post_content' => wp_slash( $params['content'] ), // wp_insert_post() unslashes; block JSON escapes must keep their backslashes.
+				'post_author'  => get_current_user_id(),
+			),
+			true
+		);
+		if ( is_wp_error( $post_id ) ) {
+			return $post_id;
+		}
+		update_post_meta( $post_id, '_ultp_builder_type', sanitize_key( $params['type'] ) );
+		$meta = isset( $params['meta'] ) && is_array( $params['meta'] ) ? $params['meta'] : array();
+		foreach ( $this->transfer_meta as $key => $meta_key ) {
+			if ( isset( $meta[ $key ] ) && '' !== (string) $meta[ $key ] ) {
+				update_post_meta( $post_id, $meta_key, sanitize_text_field( (string) $meta[ $key ] ) );
+			}
+		}
+		$styles = Styles::regenerate_block_css( $post_id );
+		if ( is_wp_error( $styles ) ) {
+			return $styles;
+		}
+		return array(
+			'success' => true,
+			'id'      => $post_id,
+			'message' => __( 'Template imported as a draft. Set its conditions, then publish it.', 'ultimate-post' ),
+		);
+	}
 
 	/**
 	 * Get Add Default Condition Data
@@ -268,6 +393,10 @@ class RequestAPI {
 	 * @return ARRAY | Message of the Condition Success
 	 */
 	public function condition_save_action( $server ) {
+		$valid = Request_Validation::validate( $server->get_params(), 'condition_save_action' );
+		if ( is_wp_error( $valid ) ) {
+			return $valid;
+		}
 		$post       = $server->get_params();
 		$s_settings = isset( $post['settings'] ) ? ultimate_post()->ultp_rest_sanitize_params( $post['settings'] ) : '';
 
@@ -290,6 +419,10 @@ class RequestAPI {
 	 * @return ARRAY | Data of the Condition
 	 */
 	public function condition_settings_action( $server ) {
+		$valid = Request_Validation::validate( $server->get_params(), 'condition_settings_action' );
+		if ( is_wp_error( $valid ) ) {
+			return $valid;
+		}
 		global $wpdb;
 		$post           = $server->get_params();
 		$s_type         = isset( $post['type'] ) ? ultimate_post()->ultp_rest_sanitize_params( $post['type'] ) : '';
@@ -344,7 +477,20 @@ class RequestAPI {
 					$args['term_taxonomy_id'] = array( $s_term );
 					unset( $args['name__like'] );
 				}
+				$args['taxonomy'] = ultimate_post()->allowed_picker_taxonomies( $args['taxonomy'] );
+				if ( empty( $args['taxonomy'] ) ) {
+					return array(
+						'success' => true,
+						'data'    => array(),
+					);
+				}
 				$post_results = get_terms( $args );
+				if ( is_wp_error( $post_results ) ) {
+					return array(
+						'success' => true,
+						'data'    => array(),
+					);
+				}
 				$title        = '';
 				$data         = array();
 				if ( ! empty( $post_results ) ) {
@@ -363,19 +509,7 @@ class RequestAPI {
 				break;
 
 			case 'author':
-				$term         = $s_title_return ? $wpdb->esc_like( $s_term ) : '%' . $wpdb->esc_like( $s_term ) . '%';
-				$post_results = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-					$wpdb->prepare(
-						"SELECT ID, display_name 
-                        FROM $wpdb->users 
-                        WHERE user_login LIKE %s OR ID LIKE %s OR user_nicename LIKE %s OR user_email LIKE %s OR display_name LIKE %s LIMIT 10",
-						$term,
-						$term,
-						$term,
-						$term,
-						$term
-					)
-				);
+				$post_results = ultimate_post()->search_public_authors( $s_term, (bool) $s_title_return );
 				$title        = '';
 				$data         = array();
 				if ( ! empty( $post_results ) ) {
@@ -411,15 +545,12 @@ class RequestAPI {
 	 * @return ARRAY | Data of the Premade
 	 */
 	public function get_single_premade_callback( $server ) {
-
-		$is_active = ultimate_post()->is_lc_active();
-		$obj_count = wp_count_posts( 'ultp_builder' );
-		if ( ! $is_active ) {
-			$p_count = isset( $obj_count->publish ) ? $obj_count->publish : 0;
-			$d_count = isset( $obj_count->draft ) ? $obj_count->draft : 0;
-			if ( ( $p_count + $d_count ) > 0 ) {
-				return array( 'success' => false );
-			}
+		$valid = Request_Validation::validate( $server->get_params(), 'get_single_premade_callback' );
+		if ( is_wp_error( $valid ) ) {
+			return $valid;
+		}
+		if ( ! Functions::can_create_post_type( 'ultp_builder' ) ) {
+			return new \WP_Error( 'rest_forbidden', __( 'You are not allowed to create builder templates.', 'ultimate-post' ), array( 'status' => rest_authorization_required_code() ) );
 		}
 
 		$post         = $server->get_params();
@@ -427,13 +558,35 @@ class RequestAPI {
 		$api_endpoint = isset( $post['apiEndPoint'] ) ? sanitize_text_field( $post['apiEndPoint'] ) : '';
 		$s_type       = isset( $post['type'] ) ? ultimate_post()->ultp_rest_sanitize_params( $post['type'] ) : '';
 
-		if ( $id ) {
-			$import_single = array(
-				'id'      => $id,
-				'type'    => 'single',
-				'license' => Xpo::get_lc_key(),
+		// Every template, blank or imported, is created for a template type.
+		if ( ! is_string( $s_type ) || '' === $s_type ) {
+			return rest_ensure_response(
+				array(
+					'success' => false,
+					'message' => __( 'The template type is missing.', 'ultimate-post' ),
+				)
 			);
-			$response      = wp_remote_get(
+		}
+
+		if ( $id ) {
+			// SSRF protection: only the template service, over HTTPS.
+			if ( 0 !== strpos( $api_endpoint, 'https://' ) || ! ultimate_post()->is_allowed_template_endpoint( $api_endpoint ) ) {
+				return rest_ensure_response(
+					array(
+						'success' => false,
+						'message' => __( 'Invalid API endpoint. Only trusted domains are allowed.', 'ultimate-post' ),
+					)
+				);
+			}
+
+			$import_single = ultimate_post()->get_template_request_body(
+				array(
+					'id'   => $id,
+					'type' => 'single',
+				),
+				'builder_premade'
+			);
+			$response      = wp_safe_remote_post(
 				$api_endpoint . '/wp-json/importer/single',
 				array(
 					'method'  => 'POST',
@@ -442,10 +595,8 @@ class RequestAPI {
 				)
 			);
 
-			$response_data = json_decode( $response['body'] );
-
-			if ( ! $response_data->success ) {
-				wp_send_json(
+			if ( is_wp_error( $response ) ) {
+				return rest_ensure_response(
 					array(
 						'success' => false,
 						'data'    => 'Something went wrong:' . $response->get_error_message(),
@@ -453,8 +604,21 @@ class RequestAPI {
 				);
 			}
 
+			$response_data = json_decode( wp_remote_retrieve_body( $response ) );
+
+			if ( empty( $response_data->success ) || ! isset( $response_data->content[0]->content ) ) {
+				return rest_ensure_response(
+					array(
+						'success' => false,
+					)
+				);
+			}
+
 			$content = $response_data->content[0]->content;
 			$post_id = $this->set_post_content( $s_type, wp_slash( $content ) );
+			if ( is_wp_error( $post_id ) ) {
+				return $post_id;
+			}
 
 			return rest_ensure_response(
 				array(
@@ -464,6 +628,9 @@ class RequestAPI {
 			);
 		} else {
 			$post_id = $this->set_post_content( $s_type, '' );
+			if ( is_wp_error( $post_id ) ) {
+				return $post_id;
+			}
 			return array(
 				'success' => true,
 				'link'    => get_edit_post_link( $post_id ),
@@ -476,25 +643,32 @@ class RequestAPI {
 	 *
 	 * @since v.2.7.0
 	 * @param ARRAY
-	 * @return INT | Post ID
+	 * @return int|\WP_Error Post ID or creation error.
 	 */
 	public function set_post_content( $type, $body = '' ) {
+		if ( ! Functions::can_create_post_type( 'ultp_builder' ) ) {
+			return new \WP_Error( 'rest_forbidden', __( 'You are not allowed to create builder templates.', 'ultimate-post' ), array( 'status' => rest_authorization_required_code() ) );
+		}
 		$post_id  = wp_insert_post(
 			array(
 				'post_title'   => ucfirst( $type ) . ' Template',
 				'post_content' => $body,
 				'post_type'    => 'ultp_builder',
 				'post_status'  => 'draft',
-			)
+			),
+			true
 		);
+		if ( is_wp_error( $post_id ) || ! $post_id ) {
+			return is_wp_error( $post_id ) ? $post_id : new \WP_Error( 'ultp_insert_failed', __( 'The builder template could not be created.', 'ultimate-post' ), array( 'status' => 500 ) );
+		}
 		$settings = get_option( 'ultp_builder_conditions', array() );
 		switch ( $type ) {
 			case 'singular':
-				update_post_meta( $post_id, '__ultp_builder_type', 'singular' );
+				update_post_meta( $post_id, '_ultp_builder_type', 'singular' );
 				$settings['singular'][ $post_id ] = array( 'include/singular/post' );
 				break;
 			case 'front_page':
-				update_post_meta( $post_id, '__ultp_builder_type', 'front_page' );
+				update_post_meta( $post_id, '_ultp_builder_type', 'front_page' );
 				$settings['singular'][ $post_id ] = array( 'include/front_page' );
 				break;
 			case 'author':
@@ -503,20 +677,20 @@ class RequestAPI {
 			case 'search':
 			case 'archive':
 			case 'category':
-				update_post_meta( $post_id, '__ultp_builder_type', 'archive' );
+				update_post_meta( $post_id, '_ultp_builder_type', 'archive' );
 				$extra                           = $type != 'archive' ? '/' . $type : '';
 				$settings['archive'][ $post_id ] = array( 'include/archive' . $extra );
 				break;
 			case 'header':
-				update_post_meta( $post_id, '__ultp_builder_type', 'header' );
+				update_post_meta( $post_id, '_ultp_builder_type', 'header' );
 				$settings['header'][ $post_id ] = array( 'include/header/entire_site' );
 				break;
 			case 'footer':
-				update_post_meta( $post_id, '__ultp_builder_type', 'footer' );
+				update_post_meta( $post_id, '_ultp_builder_type', 'footer' );
 				$settings['footer'][ $post_id ] = array( 'include/footer/entire_site' );
 				break;
 			case '404':
-				update_post_meta( $post_id, '__ultp_builder_type', '404' );
+				update_post_meta( $post_id, '_ultp_builder_type', '404' );
 				$settings['404'][ $post_id ] = array( 'include/404' );
 				break;
 			default:

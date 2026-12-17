@@ -69,8 +69,6 @@ class WPSEO_Meta {
 	 * Meta box field definitions for the meta box form.
 	 *
 	 * {@internal
-	 * - Titles, help texts, description text and option labels are added via a translate_meta_boxes() method
-	 *   in the relevant child classes (WPSEO_Metabox and WPSEO_Social_admin) as they are only needed there.
 	 * - Beware: even though the meta keys are divided into subsets, they still have to be uniquely named!}}
 	 *
 	 * @var array
@@ -99,10 +97,10 @@ class WPSEO_Meta {
 	 *                                                     Currently only used by add-on plugins.
 	 */
 	public static $meta_fields = [
-		'general'  => [
+		'general'         => [
 			'focuskw' => [
-				'type'  => 'hidden',
-				'title' => '',
+				'type'         => 'hidden',
+				'title'        => '',
 			],
 			'title' => [
 				'type'          => 'hidden',
@@ -126,12 +124,24 @@ class WPSEO_Meta {
 				'type'          => 'hidden',
 				'default_value' => '0',
 			],
+			'seo_title_score' => [
+				'type'          => 'hidden',
+				'default_value' => '0',
+			],
+			'meta_description_score' => [
+				'type'          => 'hidden',
+				'default_value' => '0',
+			],
 			'is_cornerstone' => [
 				'type'          => 'hidden',
-				'default_value' => 'false',
+				'default_value' => '0',
+			],
+			'estimated-reading-time-minutes' => [
+				'type'          => 'hidden',
+				'default_value' => '',
 			],
 		],
-		'advanced' => [
+		'advanced'        => [
 			'meta-robots-noindex'  => [
 				'type'          => 'hidden',
 				'default_value' => '0', // = post-type default.
@@ -171,8 +181,8 @@ class WPSEO_Meta {
 				'default_value' => '',
 			],
 		],
-		'social'   => [],
-		'schema'   => [
+		'social'          => [],
+		'schema'          => [
 			'schema_page_type'    => [
 				'type'    => 'hidden',
 				'options' => Schema_Types::PAGE_TYPES,
@@ -183,10 +193,13 @@ class WPSEO_Meta {
 				'options'       => Schema_Types::ARTICLE_TYPES,
 			],
 		],
-		/* Fields we should validate & save, but not show on any form. */
-		'non_form' => [
-			'linkdex' => [
-				'type'          => null,
+		'content_planner' => [
+			'is_content_planner_banner_rendered'  => [
+				'type'          => 'hidden',
+				'default_value' => '0',
+			],
+			'is_content_planner_banner_dismissed' => [
+				'type'          => 'hidden',
 				'default_value' => '0',
 			],
 		],
@@ -264,6 +277,7 @@ class WPSEO_Meta {
 		foreach ( self::$meta_fields as $subset => $field_group ) {
 			foreach ( $field_group as $key => $field_def ) {
 
+				// Register for all post types: sanitise callback only, REST disabled.
 				register_meta(
 					'post',
 					self::$meta_prefix . $key,
@@ -402,6 +416,14 @@ class WPSEO_Meta {
 				}
 				break;
 
+			case ( in_array( $meta_key, [ self::$meta_prefix . 'seo_title_score', self::$meta_prefix . 'meta_description_score' ], true ) ):
+				// Per-field scores are 0-100 percentages; out-of-range input keeps the "never scored" default.
+				$int = WPSEO_Utils::validate_int( $meta_value );
+				if ( $int !== false && $int >= 0 && $int <= 100 ) {
+					$clean = (string) $int; // Convert to string to make sure default check works.
+				}
+				break;
+
 			case ( $field_def['type'] === 'checkbox' ):
 				// Only allow value if it's one of the predefined options.
 				if ( in_array( $meta_value, [ 'on', 'off' ], true ) ) {
@@ -445,6 +467,13 @@ class WPSEO_Meta {
 				 */
 				if ( $meta_value === 'true' ) {
 					$clean = '1';
+				}
+				break;
+
+			case ( strpos( $meta_key, self::$meta_prefix . 'primary_' ) === 0 ):
+				$int = WPSEO_Utils::validate_int( $meta_value );
+				if ( $int !== false && $int >= -1 ) {
+					$clean = (string) $int; // Cast to string to make sure default check works.
 				}
 				break;
 

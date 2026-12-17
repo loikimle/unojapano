@@ -50,10 +50,10 @@ if ( ! class_exists( 'Gutentor_Duplex_P6_T1' ) ) {
 		/**
 		 * Get Featured Single item data
 		 *
-		 * @param {string} $data
-		 * @param {array}  $post
-		 * @param {array}  $attributes
-		 * @return {mix}
+		 * @param object $post
+		 * @param array $attributes
+		 * @param int $index
+		 * @return string
 		 */
 		public function p6_template1_featured_woo_single_article( $post, $attributes, $index ) {
 			$output = '';
@@ -62,6 +62,9 @@ if ( ! class_exists( 'Gutentor_Duplex_P6_T1' ) ) {
 			}
 
 			$product               = wc_get_product( $post->ID );
+			if ( ! $product ) {
+				return $output;
+			}
 			$rating                = $product->get_average_rating();
 			$count                 = $product->get_rating_count();
 			$rating_html           = wc_get_rating_html( $rating, $count );
@@ -219,16 +222,19 @@ if ( ! class_exists( 'Gutentor_Duplex_P6_T1' ) ) {
 		/**
 		 * Get EDD Featured Single item data
 		 *
-		 * @param {string} $data
-		 * @param {array}  $post
-		 * @param {array}  $attributes
-		 * @return {mix}
+		 * @param object $post
+		 * @param array $attributes
+		 * @param int $index
+		 * @return string
 		 */
 		public function p6_template1_featured_edd_single_article( $post, $attributes, $index ) {
 			if ( ! gutentor_is_edd_active() ) {
 				return '';
 			}
 			$download              = edd_get_download( $post->ID );
+			if ( ! $download ) {
+				return '';
+			}
 			$output                = '';
 			$query_sorting         = array_key_exists( 'blockFPSortableItems', $attributes ) ? $attributes['blockFPSortableItems'] : false;
 			$enable_featured_image = ( isset( $attributes['pOnFPFImg'] ) ) ? $attributes['pOnFPFImg'] : false;
@@ -342,11 +348,11 @@ if ( ! class_exists( 'Gutentor_Duplex_P6_T1' ) ) {
 		/**
 		 * Content On Image Template 1
 		 *
-		 * @param {string} $data
-		 * @param {array}  $post
-		 * @param {array}  $attributes
-		 * @param {array}  $content
-		 * @return {mix}
+		 * @param string $output
+		 * @param WP_Query $the_query
+		 * @param array $attributes
+		 * @param array $content
+		 * @return string
 		 */
 		public function template_data( $output, $the_query, $attributes, $content ) {
 
